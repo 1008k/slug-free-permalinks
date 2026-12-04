@@ -95,6 +95,7 @@ $settings = array(
 	'post_types'      => array( 'post', 'studio_book' ),
 	'taxonomies'      => array( 'category', 'studio_genre' ),
 	'redirect_legacy' => true,
+	'custom_fields'   => array(),
 );
 
 update_option( $settings_option, $settings );
@@ -503,6 +504,7 @@ $legacy_settings = array(
 	'post_types'      => 'not-an-array',
 	'taxonomies'      => array( 'category', 'category' ),
 	'redirect_legacy' => false,
+	'custom_fields'   => array(),
 );
 update_option( $settings_option, $legacy_settings );
 
@@ -525,6 +527,7 @@ ptid_studio_assert_same(
 		'post_types'      => array(),
 		'taxonomies'      => array( 'category' ),
 		'redirect_legacy' => false,
+		'custom_fields'   => array(),
 	),
 	get_option( $settings_option ),
 	'Admin-side normalization must persist the normalized settings.'
@@ -535,6 +538,7 @@ $conflicting_settings = array(
 	'post_types'      => array( 'post' ),
 	'taxonomies'      => array( 'studio_post_route' ),
 	'redirect_legacy' => false,
+	'custom_fields'   => array(),
 );
 update_option( $settings_option, $conflicting_settings );
 $GLOBALS['wp_rewrite']->extra_rules['legacy-plugin-post-rule'] = 'index.php?post_type=post&p=$matches[1]&ptid_route=1';
@@ -548,6 +552,7 @@ ptid_studio_assert_same(
 		'post_types'      => array(),
 		'taxonomies'      => array(),
 		'redirect_legacy' => false,
+		'custom_fields'   => array(),
 	),
 	get_option( $settings_option ),
 	'Admin-side normalization must disable stored content types with conflicting rewrite slugs.'
@@ -573,6 +578,7 @@ $invalid_settings = array(
 	'post_types'      => array( 'post', 'page', 'not_registered' ),
 	'taxonomies'      => array( 'category', 'post_format', 'not_registered' ),
 	'redirect_legacy' => false,
+	'custom_fields'   => array(),
 );
 update_option( $settings_option, $invalid_settings );
 
@@ -584,6 +590,7 @@ ptid_studio_assert_same(
 		'post_types'      => array( 'post' ),
 		'taxonomies'      => array( 'category' ),
 		'redirect_legacy' => false,
+		'custom_fields'   => array(),
 	),
 	get_option( $settings_option ),
 	'Admin-side normalization must discard unavailable content types.'
@@ -593,5 +600,57 @@ ptid_studio_assert_same(
 	$get_settings->invoke( $read_only_plugin ),
 	'Admin-side normalization must refresh the request-local settings cache.'
 );
+
+// Exercise v2 identifiers without relying on the old ID-only settings.
+$v2_settings = array(
+	'structure'       => 'slash',
+	'post_types'      => array( 'studio_book' ),
+	'taxonomies'      => array(),
+	'redirect_legacy' => true,
+	'custom_fields'   => array(
+		'studio_book' => array( 'key' => '_studio_identifier', 'fallback' => 'id' ),
+		'post'        => array( 'key' => '_studio_identifier', 'fallback' => 'id' ),
+	),
+);
+$original_structure = get_option( 'permalink_structure' );
+update_option( $settings_option, $v2_settings );
+$GLOBALS['wp_rewrite']->set_permalink_structure( '/entry/%sfp_slug%.html' );
+$hooked_plugin->refresh_rewrite_rules_after_registration();
+flush_rewrite_rules( false );
+
+$identifier = 'ABC-' . $custom_post_id;
+update_post_meta( $custom_post_id, '_studio_identifier', $identifier );
+update_post_meta( $created_post_id, '_studio_identifier', '000' . $created_post_id );
+ptid_studio_assert_same( home_url( '/books/archive/' . $identifier ), untrailingslashit( get_permalink( $custom_post_id ) ), 'CPT must use the configured custom field.' );
+ptid_studio_assert_same( home_url( '/entry/000' . $created_post_id . '.html' ), get_permalink( $created_post_id ), 'Native custom tag must preserve leading zeroes.' );
+ptid_studio_assert_same( $custom_post_id, url_to_postid( get_permalink( $custom_post_id ) ), 'CPT custom URL must resolve to its post ID.' );
+ptid_studio_assert_same( $created_post_id, url_to_postid( get_permalink( $created_post_id ) ), 'Native custom URL must resolve to its post ID.' );
+
+$lookup = new ReflectionMethod( PTID_Permalink_Plugin::class, 'lookup_custom_identifier' );
+ptid_studio_assert_same( $custom_post_id, $lookup->invoke( $hooked_plugin, $identifier, 'studio_book', '_studio_identifier', 'id' ), 'Unique identifier must resolve.' );
+$duplicate_id = wp_insert_post(
+	array(
+		'post_title'  => 'Studio identifier collision ' . wp_generate_uuid4(),
+		'post_type'   => 'studio_book',
+		'post_status' => 'publish',
+	),
+	true
+);
+ptid_studio_assert_same( true, is_int( $duplicate_id ) && 0 < $duplicate_id, 'Collision fixture must be created.' );
+update_post_meta( $duplicate_id, '_studio_identifier', $identifier );
+ptid_studio_assert_same( 0, $lookup->invoke( $hooked_plugin, $identifier, 'studio_book', '_studio_identifier', 'id' ), 'Duplicate identifier must not resolve.' );
+ptid_studio_assert_same( 0, url_to_postid( get_permalink( $custom_post_id ) ), 'Ambiguous URL must not resolve through core.' );
+wp_delete_post( $duplicate_id, true );
+
+update_post_meta( $custom_post_id, '_studio_identifier', 'unsafe/value' );
+ptid_studio_assert_same( home_url( '/books/archive/' . $custom_post_id ), untrailingslashit( get_permalink( $custom_post_id ) ), 'Invalid custom field must fall back to ID.' );
+add_post_meta( $custom_post_id, '_studio_identifier', $identifier );
+ptid_studio_assert_same( home_url( '/books/archive/' . $custom_post_id ), untrailingslashit( get_permalink( $custom_post_id ) ), 'Multiple meta values must fall back to ID.' );
+delete_post_meta( $custom_post_id, '_studio_identifier' );
+delete_post_meta( $created_post_id, '_studio_identifier' );
+$GLOBALS['wp_rewrite']->set_permalink_structure( $original_structure );
+update_option( $settings_option, $settings );
+$hooked_plugin->refresh_rewrite_rules_after_registration();
+flush_rewrite_rules( false );
 
 echo "Slug-Free Permalinks Studio smoke tests passed.\n";
