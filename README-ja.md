@@ -97,7 +97,7 @@ Slug-Free Permalinksはパフォーマンスと予測可能な挙動を優先し
 1. WordPress管理画面で`Plugins > Add New`を開きます。
 2. `Slug-Free Permalinks`を検索します。
 3. `Install Now`をクリックし、その後有効化します。
-4. `Settings > Slug-Free Permalinks`で対象の投稿タイプ・タクソノミーとパーマリンク形式を選びます。
+4. `設定 > パーマリンク`のSlug-Free Permalinks欄で対象の投稿タイプ・タクソノミーとパーマリンク形式を選びます。
 
 手動インストールする場合は、`slug-free-permalinks`ディレクトリを`/wp-content/plugins/`に配置してから`Plugins`画面で有効化してください。
 
