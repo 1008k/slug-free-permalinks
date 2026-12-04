@@ -41,7 +41,7 @@ What you can configure:
 
 == A focused, predictable change ==
 
-Legacy slug redirects are optional and only run when WordPress can already resolve the request. Slug-Free Permalinks does not guess at every 404, so it avoids turning an ID-based permalink plugin into a site-wide slug lookup system.
+Legacy redirects are optional. Existing valid routes take priority; unresolved URLs in the other ID format (slash or hyphen) can redirect to the current format without site-wide slug guessing.
 
 The plugin is intended for new sites, structured-content sites, or projects that are still defining a permalink policy.
 
@@ -80,7 +80,7 @@ No. Only the post types and taxonomies you check in the settings screen are affe
 = Does it redirect every old slug URL? =
 
 No. Slug-Free Permalinks avoids aggressive 404 slug guessing.
-Redirects only run when WordPress can already resolve the request.
+Redirects use content WordPress can resolve, or an exact unresolved path in the other ID format. Existing valid routes take priority.
 
 This keeps the plugin lightweight and predictable.
 
