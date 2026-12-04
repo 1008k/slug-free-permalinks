@@ -31,7 +31,7 @@ The plugin only affects the post types and taxonomies you enable in the settings
 
 What you can configure:
 
-* Select individual public post types
+* Select individual public custom post types
 * Select individual public taxonomies
 * Use each selected type's registered rewrite slug for the ID-based route
 * Choose slash or hyphen based ID permalink format
@@ -110,9 +110,7 @@ For example, when Polylang exposes `/en/` as a language path, the plugin registe
 
 = How can I deactivate the plugin without changing regular post URLs? =
 
-When regular posts are enabled, the settings screen shows the equivalent WordPress Custom Structure for the current ID URL format. The displayed value follows the site's current trailing-slash policy.
-
-Copy that value to `Settings > Permalinks` before deactivating the plugin. Slug-Free Permalinks does not change WordPress permalink settings automatically.
+Regular posts use native WordPress permalink settings. Existing v1 sites retain their regular post route until explicitly migrated. Save the equivalent custom structure shown in Settings > Permalinks, then select the migration checkbox and save again. Verify existing URLs before deactivating the plugin. The plugin does not change WordPress permalink settings automatically.
 
 Custom post types and taxonomies have their own rewrite settings and need to be checked separately before deactivation.
 
