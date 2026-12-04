@@ -559,6 +559,28 @@ final class PTID_Permalink_Plugin {
 	public function sanitize_settings( $input ): array {
 		$previous = $this->get_settings();
 
+		if ( isset( $input['post_modes'] ) && is_array( $input['post_modes'] ) ) {
+			$input['post_types'] = array();
+			$fields              = array();
+			foreach ( $this->get_available_post_types() as $type => $object ) {
+				if ( 'post' === $type ) {
+					continue;
+				}
+				$mode = $input['post_modes'][ $type ] ?? '';
+				if ( 'id' === $mode || 'custom' === $mode ) {
+					$input['post_types'][] = $type;
+				}
+				if ( 'custom' === $mode ) {
+					$fields[ $type ] = $input['custom_fields'][ $type ] ?? array();
+					if ( array() === $this->normalize_custom_fields( $fields, array( $type ) ) ) {
+						add_settings_error( self::OPTION_NAME, 'ptid_invalid_meta_key', __( 'Enter a valid custom field name for each selected custom field identifier.', 'slug-free-permalinks' ) );
+						return $previous;
+					}
+				}
+			}
+			$input['custom_fields'] = $fields;
+		}
+
 		$settings  = array(
 			'structure'       => $this->sanitize_structure( $input['structure'] ?? '' ),
 			'post_types'      => $this->sanitize_enabled_items(
@@ -638,7 +660,7 @@ final class PTID_Permalink_Plugin {
 		$custom_targets_enabled = array() !== array_diff( $settings['post_types'], array( 'post' ) ) || array() !== $settings['taxonomies'];
 		$wp_permalink_structure = $this->get_legacy_post_structure( $settings['structure'] );
 		?>
-		<p><?php echo esc_html__( 'Regular posts use the WordPress permalink structure above. Choose the custom post types and taxonomies that should use ID-based URLs.', 'slug-free-permalinks' ); ?></p>
+		<p><?php echo esc_html__( 'Regular posts use the WordPress permalink structure above. Choose an identifier for each custom post type or taxonomy.', 'slug-free-permalinks' ); ?></p>
 		<table class="form-table" role="presentation">
 			<tbody>
 				<tr>
@@ -668,13 +690,41 @@ final class PTID_Permalink_Plugin {
 							<?php foreach ( $objects as $name => $object ) : ?>
 								<p>
 									<label for="<?php echo esc_attr( 'ptid-' . $group . '-' . $name ); ?>"><?php echo esc_html( $object->labels->singular_name . ' (' . $name . ')' ); ?></label><br />
-									<select id="<?php echo esc_attr( 'ptid-' . $group . '-' . $name ); ?>" name="<?php echo esc_attr( self::OPTION_NAME . '[' . $group . '][]' ); ?>">
-										<option value="" <?php selected( ! in_array( $name, $settings[ $group ], true ) ); ?>><?php esc_html_e( 'Default', 'slug-free-permalinks' ); ?></option>
-										<option value="<?php echo esc_attr( $name ); ?>" <?php selected( in_array( $name, $settings[ $group ], true ) ); ?>><?php esc_html_e( 'ID', 'slug-free-permalinks' ); ?></option>
-									</select>
+									<?php if ( 'post_types' === $group ) : ?>
+										<?php
+										$field = $settings['custom_fields'][ $name ] ?? array();
+										$mode  = array() !== $field ? 'custom' : ( in_array( $name, $settings['post_types'], true ) ? 'id' : '' );
+										?>
+										<select id="<?php echo esc_attr( 'ptid-' . $group . '-' . $name ); ?>" name="<?php echo esc_attr( self::OPTION_NAME . '[post_modes][' . $name . ']' ); ?>">
+											<option value="" <?php selected( $mode, '' ); ?>><?php esc_html_e( 'Default', 'slug-free-permalinks' ); ?></option>
+											<option value="id" <?php selected( $mode, 'id' ); ?>><?php esc_html_e( 'ID', 'slug-free-permalinks' ); ?></option>
+											<option value="custom" <?php selected( $mode, 'custom' ); ?>><?php esc_html_e( 'Custom field', 'slug-free-permalinks' ); ?></option>
+										</select>
+									<?php else : ?>
+										<select id="<?php echo esc_attr( 'ptid-' . $group . '-' . $name ); ?>" name="<?php echo esc_attr( self::OPTION_NAME . '[' . $group . '][]' ); ?>">
+											<option value="" <?php selected( ! in_array( $name, $settings[ $group ], true ) ); ?>><?php esc_html_e( 'Default', 'slug-free-permalinks' ); ?></option>
+											<option value="<?php echo esc_attr( $name ); ?>" <?php selected( in_array( $name, $settings[ $group ], true ) ); ?>><?php esc_html_e( 'ID', 'slug-free-permalinks' ); ?></option>
+										</select>
+									<?php endif; ?>
 									<?php $route_slug = 'post_types' === $group ? $this->get_post_type_route_slug( $name ) : $this->get_taxonomy_route_slug( $name ); ?>
 									<code><?php echo esc_html( '/' . user_trailingslashit( $this->build_id_path( $route_slug, 123 ) ) ); ?></code>
 								</p>
+								<?php if ( 'post_types' === $group ) : ?>
+									<details <?php if ( 'custom' === $mode ) : ?>open<?php endif; ?>>
+										<summary><?php esc_html_e( 'Custom field settings', 'slug-free-permalinks' ); ?></summary>
+										<p>
+											<label for="<?php echo esc_attr( 'ptid-key-' . $name ); ?>"><?php esc_html_e( 'Custom field name', 'slug-free-permalinks' ); ?></label><br />
+											<input type="text" id="<?php echo esc_attr( 'ptid-key-' . $name ); ?>" name="<?php echo esc_attr( self::OPTION_NAME . '[custom_fields][' . $name . '][key]' ); ?>" value="<?php echo esc_attr( $field['key'] ?? '' ); ?>" class="regular-text" />
+										</p>
+										<p>
+											<label for="<?php echo esc_attr( 'ptid-fallback-' . $name ); ?>"><?php esc_html_e( 'Fallback identifier', 'slug-free-permalinks' ); ?></label><br />
+											<select id="<?php echo esc_attr( 'ptid-fallback-' . $name ); ?>" name="<?php echo esc_attr( self::OPTION_NAME . '[custom_fields][' . $name . '][fallback]' ); ?>">
+												<option value="id" <?php selected( $field['fallback'] ?? 'id', 'id' ); ?>><?php esc_html_e( 'ID', 'slug-free-permalinks' ); ?></option>
+												<option value="slug" <?php selected( $field['fallback'] ?? 'id', 'slug' ); ?>><?php esc_html_e( 'Slug', 'slug-free-permalinks' ); ?></option>
+											</select>
+										</p>
+									</details>
+								<?php endif; ?>
 							<?php endforeach; ?>
 						</td>
 					</tr>
