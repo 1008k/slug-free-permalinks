@@ -104,6 +104,8 @@ final class PTID_Permalink_Plugin {
 		add_action( 'parse_request', array( $instance, 'resolve_custom_request' ), 9 );
 		add_action( 'parse_request', array( $instance, 'resolve_term_request' ) );
 		add_filter( 'pre_handle_404', array( $instance, 'handle_custom_404' ), 10, 2 );
+		add_filter( 'post_rewrite_rules', array( $instance, 'add_custom_post_pagination_rules' ) );
+		add_filter( 'url_to_postid', array( $instance, 'filter_url_to_postid' ) );
 		add_action( 'template_redirect', array( $instance, 'redirect_legacy_permalink' ), 9 );
 		add_action( 'admin_init', array( $instance, 'register_settings' ) );
 		add_action( 'admin_init', array( $instance, 'normalize_stored_settings' ) );
@@ -402,11 +404,47 @@ final class PTID_Permalink_Plugin {
 		$matched = array();
 		parse_str( (string) $wp->matched_query, $matched );
 		$native = isset( $matched['ptid_native_identifier'] );
-		if ( $native && in_array( 'post', $this->get_enabled_post_types(), true ) ) {
-			return;
-		}
+		
 		if ( ! $native && ( empty( $matched['ptid_route'] ) || ! isset( $matched['ptid_identifier'], $matched['post_type'] ) ) ) {
 			return;
+		}
+
+		$type = $native ? 'post' : (string) $matched['post_type'];
+		$id   = $this->resolve_matched_identifier( $matched, $wp->request );
+
+		// Do not permit request parameters to override the resolved object.
+		foreach ( array( 'name', 'pagename', 'page_id', 'attachment', 'attachment_id', 'taxonomy', 'term', 'ptid_taxonomy', 'ptid_term_id', 'error', 'year', 'monthnum', 'day', 'hour', 'minute', 'second', 'category_name', 'cat', 'tag', 'tag_id', 'author', 'author_name' ) as $var ) {
+			unset( $wp->query_vars[ $var ] );
+		}
+		foreach ( array( 'feed', 'embed', 'tb', 'page', 'cpage' ) as $endpoint ) {
+			if ( isset( $matched[ $endpoint ] ) ) {
+				$wp->query_vars[ $endpoint ] = $matched[ $endpoint ];
+			} else {
+				unset( $wp->query_vars[ $endpoint ] );
+			}
+		}
+		$wp->query_vars['post_type'] = $type;
+		$wp->query_vars['p']         = $id;
+		if ( ! $id ) {
+			$wp->query_vars['post__in'] = array( 0 );
+			$wp->query_vars['ptid_custom_not_found'] = true;
+		}
+	}
+
+	/**
+	 * Resolves a matched identifier and verifies its canonical path.
+	 *
+	 * @param array  $matched Matched rewrite variables.
+	 * @param string $request Path relative to site home.
+	 * @return int Resolved post ID.
+	 */
+	private function resolve_matched_identifier( array $matched, string $request ): int {
+		$native = isset( $matched['ptid_native_identifier'] );
+		if ( $native && in_array( 'post', $this->get_enabled_post_types(), true ) ) {
+			return 0;
+		}
+		if ( ! $native && ( empty( $matched['ptid_route'] ) || ! isset( $matched['ptid_identifier'], $matched['post_type'] ) ) ) {
+			return 0;
 		}
 
 		$type       = $native ? 'post' : (string) $matched['post_type'];
@@ -426,21 +464,95 @@ final class PTID_Permalink_Plugin {
 			if ( '' !== $home && str_starts_with( $path, $home . '/' ) ) {
 				$path = substr( $path, strlen( $home ) );
 			}
-			if ( ! $this->matches_custom_request_path( trim( $path, '/' ), trim( $wp->request, '/' ), $matched ) ) {
+			if ( ! $this->matches_custom_request_path( trim( $path, '/' ), trim( $request, '/' ), $matched ) ) {
 				$id = 0;
 			}
 		}
 
-		// Do not permit request parameters to override the resolved object.
-		foreach ( array( 'name', 'pagename', 'page_id', 'attachment', 'attachment_id', 'taxonomy', 'term', 'ptid_taxonomy', 'ptid_term_id', 'error', 'year', 'monthnum', 'day', 'hour', 'minute', 'second', 'category_name', 'cat', 'tag', 'tag_id', 'author', 'author_name' ) as $var ) {
-			unset( $wp->query_vars[ $var ] );
+		return $id;
+	}
+
+	/**
+	 * Complements native pagination rules when the custom tag is the only identifier.
+	 *
+	 * @param array $rules Post rewrite rules.
+	 * @return array Updated rules.
+	 */
+	public function add_custom_post_pagination_rules( array $rules ): array {
+		$structure = (string) get_option( 'permalink_structure', '' );
+		if ( false === strpos( $structure, '%sfp_slug%' ) ) {
+			return $rules;
 		}
-		$wp->query_vars['post_type'] = $type;
-		$wp->query_vars['p']         = $id;
-		if ( ! $id ) {
-			$wp->query_vars['post__in'] = array( 0 );
-			$wp->query_vars['ptid_custom_not_found'] = true;
+
+		// Core already generated a post pagination rule for this structure.
+		foreach ( $rules as $query ) {
+			if ( false !== strpos( $query, 'ptid_native_identifier=' ) && false !== strpos( $query, '&page=' ) ) {
+				return $rules;
+			}
 		}
+
+		$updated = array();
+		foreach ( $rules as $regex => $query ) {
+			if ( false !== strpos( $query, 'ptid_native_identifier=' )
+				&& false === strpos( $query, '&' )
+				&& preg_match( '#\\A(.+)/\\?\\$\\z#', $regex, $base )
+				&& preg_match_all( '/\\$matches\\[([0-9]+)\\]/', $query, $indices )
+			) {
+				$next_index = max( array_map( 'intval', $indices[1] ) ) + 1;
+
+				$updated[ $base[1] . '/([0-9]+)/?$' ] = $query . '&page=$matches[' . $next_index . ']';
+			}
+			$updated[ $regex ] = $query;
+		}
+
+		return $updated;
+	}
+
+
+	/**
+	 * Resolves verified custom permalinks for core consumers such as oEmbed.
+	 *
+	 * @param string $url Input URL.
+	 * @return string Original URL or equivalent native post query URL.
+	 */
+	public function filter_url_to_postid( string $url ): string {
+		$settings = $this->get_settings();
+		if ( array() === $settings['custom_fields'] && ! str_contains( (string) get_option( 'permalink_structure' ), '%sfp_slug%' ) ) {
+			return $url;
+		}
+
+		$home = wp_parse_url( home_url( '/' ) );
+		$parts = wp_parse_url( $url );
+		if ( ! is_array( $parts ) || ! is_array( $home ) || empty( $parts['host'] ) || strtolower( $parts['host'] ) !== strtolower( $home['host'] ?? '' ) || ( $parts['port'] ?? null ) !== ( $home['port'] ?? null ) ) {
+			return $url;
+		}
+		$path = trim( $parts['path'] ?? '', '/' );
+		$base = trim( $home['path'] ?? '', '/' );
+		if ( '' !== $base ) {
+			if ( ! str_starts_with( $path, $base . '/' ) ) {
+				return $url;
+			}
+			$path = substr( $path, strlen( $base ) + 1 );
+		}
+		if ( '' === $path ) {
+			return $url;
+		}
+
+		global $wp_rewrite;
+		foreach ( (array) $wp_rewrite->wp_rewrite_rules() as $regex => $query ) {
+			if ( 1 !== preg_match( '#^' . str_replace( '#', '\\#', $regex ) . '#', $path, $matches ) ) {
+				continue;
+			}
+			if ( ! str_contains( $query, 'ptid_identifier=' ) && ! str_contains( $query, 'ptid_native_identifier=' ) ) {
+				break;
+			}
+			$query = preg_replace( '/^.+?\\?/', '', $query );
+			parse_str( WP_MatchesMapRegex::apply( $query, $matches ), $vars );
+			$id = $this->resolve_matched_identifier( $vars, $path );
+			return $id ? add_query_arg( 'p', $id, home_url( '/' ) ) : '';
+		}
+
+		return $url;
 	}
 
 	/**
@@ -853,6 +965,10 @@ final class PTID_Permalink_Plugin {
 		|| ! $this->should_redirect_legacy_requests()
 		|| is_feed()
 		|| is_preview()
+		|| is_embed()
+		|| is_trackback()
+		|| get_query_var( 'page' ) > 1
+		|| get_query_var( 'cpage' ) > 0
 		|| headers_sent()
 		) {
 			return;
