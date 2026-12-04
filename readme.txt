@@ -4,7 +4,7 @@ Tags: permalinks, slugs, custom post types, taxonomy, urls
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 1.7.0
+Stable tag: 1.8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -35,13 +35,13 @@ What you can configure:
 * Select individual public taxonomies
 * Use each selected type's registered rewrite slug for the ID-based route
 * Choose slash or hyphen based ID permalink format
-* Optionally redirect legacy slug URLs to the current ID-based permalink when WordPress can resolve the request
+* Optionally redirect legacy slug and alternate ID-format URLs to the current ID-based permalink
 * Preserve Polylang language URLs using the language home URLs Polylang actually exposes
 * Flush rewrite rules automatically when settings change
 
 == A focused, predictable change ==
 
-Legacy slug redirects are optional and only run when WordPress can already resolve the request. Slug-Free Permalinks does not guess at every 404, so it avoids turning an ID-based permalink plugin into a site-wide slug lookup system.
+Legacy redirects are optional. Existing valid routes take priority; unresolved URLs in the other ID format (slash or hyphen) can redirect to the current format without site-wide slug guessing.
 
 The plugin is intended for new sites, structured-content sites, or projects that are still defining a permalink policy.
 
@@ -80,7 +80,7 @@ No. Only the post types and taxonomies you check in the settings screen are affe
 = Does it redirect every old slug URL? =
 
 No. Slug-Free Permalinks avoids aggressive 404 slug guessing.
-Redirects only run when WordPress can already resolve the request.
+Redirects use content WordPress can resolve, or an exact unresolved path in the other ID format. Existing valid routes take priority.
 
 This keeps the plugin lightweight and predictable.
 
@@ -122,6 +122,10 @@ Custom post types and taxonomies have their own rewrite settings and need to be 
 
 == Changelog ==
 
+= 1.8.0 =
+
+* Redirect unresolved URLs in the previous slash or hyphen ID format when legacy redirects are enabled
+
 = 1.7.0 =
 
 * Improve target selection and guidance on the settings screen
@@ -131,10 +135,5 @@ Custom post types and taxonomies have their own rewrite settings and need to be 
 
 * Add pre-deactivation guidance for preserving regular post ID URLs
 * Reduce rewrite checks and permalink processing overhead
-
-= 1.5.1 =
-
-* Update compatibility metadata for WordPress 7.1
-* Improve CI and distribution validation
 
 For the complete release history, see the [English changelog](https://happas.jp/en/slug-free-permalinks/).

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.8.0]
+
+- Redirect unresolved URLs in the previous slash or hyphen ID format when legacy redirects are enabled.
+
 ## [1.7.0]
 
 - Improve target selection and guidance on the settings screen.

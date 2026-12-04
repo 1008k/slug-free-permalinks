@@ -32,7 +32,7 @@ If a site already has a large volume of published content and established slug-b
 - Select individual public taxonomies with UI support
 - Use each selected type's registered rewrite slug for the ID-based route
 - Choose `/post/123/` or `/post-123/`
-- Optionally redirect legacy slug URLs to the current ID-based permalink
+- Optionally redirect legacy slug and alternate ID-format URLs to the current ID-based permalink
 - Preserve Polylang language URLs using the language home URLs Polylang actually exposes
 - Flush rewrite rules automatically when settings change
 
@@ -50,7 +50,7 @@ The plugin focuses on posts, custom post types, and taxonomies where ID-based pe
 
 No. Slug-Free Permalinks intentionally avoids aggressive 404-based slug guessing.
 
-Redirects only run when WordPress can already resolve the legacy request. This design keeps redirects lightweight, predictable, and compatible with standard WordPress routing.
+Redirects use content that WordPress already resolves. When enabled, unresolved URLs in the other ID format (slash or hyphen) can also redirect to the current format. Existing valid routes take priority; unrelated 404 URLs are not searched.
 
 ---
 

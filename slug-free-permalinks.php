@@ -3,7 +3,7 @@
  * Plugin Name: Slug-Free Permalinks
  * Plugin URI: https://happas.jp/en/slug-free-permalinks/
  * Description: Use ID-based permalinks for selected post types and taxonomies without managing slugs.
- * Version: 1.7.0
+ * Version: 1.8.0
  * Requires at least: 6.4
  * Requires PHP: 8.2
  * Author: Kodo
@@ -25,7 +25,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class PTID_Permalink_Plugin {
 
-	private const PLUGIN_VERSION                = '1.7.0';
+	private const PLUGIN_VERSION                = '1.8.0';
 	private const OPTION_NAME                   = 'ptid_permalink_settings';
 	private const MENU_SLUG                     = 'ptid-permalink-settings';
 	private const REWRITE_MARKER                = 'ptid_route=1';
@@ -102,7 +102,7 @@ final class PTID_Permalink_Plugin {
 		add_filter( 'term_link', array( $instance, 'filter_term_link' ), 10, 3 );
 		add_filter( 'query_vars', array( $instance, 'register_query_vars' ) );
 		add_action( 'parse_request', array( $instance, 'resolve_term_request' ) );
-		add_action( 'template_redirect', array( $instance, 'redirect_legacy_permalink' ) );
+		add_action( 'template_redirect', array( $instance, 'redirect_legacy_permalink' ), 9 );
 		add_action( 'admin_init', array( $instance, 'register_settings' ) );
 		add_action( 'admin_init', array( $instance, 'normalize_stored_settings' ) );
 		add_action( 'admin_menu', array( $instance, 'register_settings_page' ) );
@@ -664,7 +664,14 @@ final class PTID_Permalink_Plugin {
 
 		$target_url = '';
 
-		if ( is_singular() ) {
+		if ( is_404() ) {
+			$method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
+			if ( ! in_array( $method, array( 'get', 'head' ), true ) ) {
+				return;
+			}
+
+			$target_url = $this->get_previous_format_target( $this->get_current_request_url() );
+		} elseif ( is_singular() ) {
 			$post = get_queried_object();
 
 			if ( ! ( $post instanceof WP_Post ) ) {
@@ -712,8 +719,91 @@ final class PTID_Permalink_Plugin {
 			return;
 		}
 
-		wp_safe_redirect( $redirect_url, 301, 'Post Type ID Permalink' );
-		exit;
+		if ( wp_safe_redirect( $redirect_url, 301, 'Post Type ID Permalink' ) ) {
+			exit;
+		}
+	}
+
+	/**
+	 * Finds an accessible target for an exact previous-format ID path.
+	 *
+	 * @param string $current_url Request URL.
+	 * @return string Canonical target or an empty string.
+	 */
+	private function get_previous_format_target( string $current_url ): string {
+		if ( ! $this->should_redirect_legacy_requests() ) {
+			return '';
+		}
+
+		$path      = trim( (string) wp_parse_url( $current_url, PHP_URL_PATH ), '/' );
+		$home_path = trim( (string) wp_parse_url( (string) get_option( 'home' ), PHP_URL_PATH ), '/' );
+		if ( '' !== $home_path ) {
+			if ( 0 !== strpos( $path, $home_path . '/' ) ) {
+				return '';
+			}
+			$path = substr( $path, strlen( $home_path ) + 1 );
+		}
+
+		$separator = 'hyphen' === $this->get_permalink_structure() ? '/' : '-';
+		if ( 1 !== preg_match( '#^(.+)' . preg_quote( $separator, '#' ) . '([1-9][0-9]*)$#D', $path, $matches ) ) {
+			return '';
+		}
+
+		$route     = $matches[1];
+		$object_id = (int) $matches[2];
+		if ( (string) $object_id !== $matches[2] ) {
+			return '';
+		}
+
+		$targets = array();
+		foreach ( $this->get_rewrite_path_prefixes() as $prefix ) {
+			$base = '' === $prefix ? '' : trim( $prefix, '/' ) . '/';
+			foreach ( $this->get_enabled_post_types() as $post_type ) {
+				if ( $route !== $base . $this->get_post_type_route_slug( $post_type ) ) {
+					continue;
+				}
+
+				$post = get_post( $object_id );
+				if ( $post instanceof WP_Post && $post->post_type === $post_type && ( 'publish' === $post->post_status || ( 'private' === $post->post_status && current_user_can( 'read_post', $object_id ) ) ) ) {
+					$targets[] = get_permalink( $post );
+				}
+			}
+
+			foreach ( $this->get_enabled_taxonomies() as $taxonomy ) {
+				if ( $route !== $base . $this->get_taxonomy_route_slug( $taxonomy ) ) {
+					continue;
+				}
+
+				$term = get_term( $object_id, $taxonomy );
+				if ( $term instanceof WP_Term ) {
+					$targets[] = get_term_link( $term );
+				}
+			}
+		}
+
+		// Do not redirect ambiguous paths or cross-language URLs.
+		if ( 1 !== count( $targets ) || ! is_string( $targets[0] ) || '' === $targets[0] ) {
+			return '';
+		}
+
+		$target = $targets[0];
+		$parts  = wp_parse_url( $target );
+		$source = wp_parse_url( $current_url );
+		if ( ! is_array( $parts ) || ! is_array( $source ) || empty( $parts['path'] ) || empty( $source['path'] ) ) {
+			return '';
+		}
+
+		if ( strtolower( $parts['host'] ?? '' ) !== strtolower( $source['host'] ?? '' ) || ( $parts['port'] ?? null ) !== ( $source['port'] ?? null ) ) {
+			return '';
+		}
+
+		$current_separator = 'hyphen' === $this->get_permalink_structure() ? '-' : '/';
+		$previous_path     = preg_replace( '#' . preg_quote( $current_separator, '#' ) . '([1-9][0-9]*)/?$#D', $separator . '$1', $parts['path'] );
+		if ( ! is_string( $previous_path ) || trim( $previous_path, '/' ) !== trim( $source['path'], '/' ) ) {
+			return '';
+		}
+
+		return $target;
 	}
 
 	/**
