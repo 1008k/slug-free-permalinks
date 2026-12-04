@@ -4,7 +4,7 @@ Tags: permalinks, slugs, custom post types, taxonomy, urls
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 1.7.0
+Stable tag: 1.8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,10 @@ Custom post types and taxonomies have their own rewrite settings and need to be 
 
 == Changelog ==
 
+= 1.8.0 =
+
+* Redirect unresolved URLs in the previous slash or hyphen ID format when legacy redirects are enabled
+
 = 1.7.0 =
 
 * Improve target selection and guidance on the settings screen
@@ -131,10 +135,5 @@ Custom post types and taxonomies have their own rewrite settings and need to be 
 
 * Add pre-deactivation guidance for preserving regular post ID URLs
 * Reduce rewrite checks and permalink processing overhead
-
-= 1.5.1 =
-
-* Update compatibility metadata for WordPress 7.1
-* Improve CI and distribution validation
 
 For the complete release history, see the [English changelog](https://happas.jp/en/slug-free-permalinks/).
