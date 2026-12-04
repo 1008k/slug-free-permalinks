@@ -100,7 +100,9 @@ final class PTID_Permalink_Plugin {
 		add_filter( 'post_type_link', array( $instance, 'filter_permalink' ), 10, 2 );
 		add_filter( 'term_link', array( $instance, 'filter_term_link' ), 10, 3 );
 		add_filter( 'query_vars', array( $instance, 'register_query_vars' ) );
+		add_action( 'parse_request', array( $instance, 'resolve_custom_request' ), 9 );
 		add_action( 'parse_request', array( $instance, 'resolve_term_request' ) );
+		add_filter( 'pre_handle_404', array( $instance, 'handle_custom_404' ), 10, 2 );
 		add_action( 'template_redirect', array( $instance, 'redirect_legacy_permalink' ), 9 );
 		add_action( 'admin_init', array( $instance, 'register_settings' ) );
 		add_action( 'admin_init', array( $instance, 'normalize_stored_settings' ) );
@@ -160,7 +162,13 @@ final class PTID_Permalink_Plugin {
 
 		$post_type_slug = $this->get_post_type_route_slug( $post_context['post_type'] );
 
-		return $this->build_content_permalink( $post_type_slug, $post_context['ID'], $this->get_polylang_home_url_for_post( $post_context['ID'] ) );
+		$identifier = (string) $post_context['ID'];
+		$field      = $this->get_settings()['custom_fields'][ $post_context['post_type'] ] ?? null;
+		if ( null !== $field && $post instanceof WP_Post ) {
+			$identifier = $this->get_custom_identifier( $post, $field['key'], $field['fallback'] );
+		}
+
+		return $this->build_content_permalink( $post_type_slug, $identifier, $this->get_polylang_home_url_for_post( $post_context['ID'] ) );
 	}
 	/**
 	 * Validates one URL segment without changing its spelling.
@@ -227,7 +235,7 @@ final class PTID_Permalink_Plugin {
 		}
 
 		// Numeric identifiers can also be a different post's fallback ID.
-		if ( ctype_digit( $identifier ) && (string) (int) $identifier === $identifier ) {
+		if ( ctype_digit( $identifier ) && 0 < (int) $identifier && (string) (int) $identifier === $identifier ) {
 			$ids[] = (int) $identifier;
 		}
 
@@ -365,8 +373,68 @@ final class PTID_Permalink_Plugin {
 		$query_vars[] = 'ptid_taxonomy';
 		$query_vars[] = 'ptid_term_id';
 		$query_vars[] = 'ptid_route';
+		$query_vars[] = 'ptid_identifier';
 
 		return $query_vars;
+	}
+
+	/**
+	 * Resolves only a matched custom rewrite, not arbitrary query parameters.
+	 *
+	 * @param WP $wp Current WordPress request.
+	 */
+	public function resolve_custom_request( WP $wp ): void {
+		$matched = array();
+		parse_str( (string) $wp->matched_query, $matched );
+		if ( empty( $matched['ptid_route'] ) || ! isset( $matched['ptid_identifier'], $matched['post_type'] ) ) {
+			return;
+		}
+
+		$type       = (string) $matched['post_type'];
+		$identifier = (string) $matched['ptid_identifier'];
+		$field      = $this->get_settings()['custom_fields'][ $type ] ?? null;
+		$id         = null === $field ? 0 : $this->lookup_custom_identifier( $identifier, $type, $field['key'], $field['fallback'] );
+
+		if ( $id ) {
+			$path = (string) wp_parse_url( get_permalink( $id ), PHP_URL_PATH );
+			$home = rtrim( (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH ), '/' );
+			if ( '' !== $home && str_starts_with( $path, $home . '/' ) ) {
+				$path = substr( $path, strlen( $home ) );
+			}
+			if ( trim( $path, '/' ) !== trim( $wp->request, '/' ) ) {
+				$id = 0;
+			}
+		}
+
+		// Do not permit request parameters to override the resolved object.
+		foreach ( array( 'name', 'pagename', 'page_id', 'attachment', 'attachment_id', 'taxonomy', 'term', 'ptid_taxonomy', 'ptid_term_id', 'error' ) as $var ) {
+			unset( $wp->query_vars[ $var ] );
+		}
+		$wp->query_vars['post_type'] = $type;
+		$wp->query_vars['p']         = $id;
+		if ( ! $id ) {
+			$wp->query_vars['post__in'] = array( 0 );
+			$wp->query_vars['ptid_custom_not_found'] = true;
+		}
+	}
+
+	/**
+	 * Forces ambiguous or invalid custom routes to return 404.
+	 *
+	 * @param mixed    $preempt Existing preemption.
+	 * @param WP_Query $query   Main query.
+	 * @return mixed
+	 */
+	public function handle_custom_404( $preempt, WP_Query $query ) {
+		if ( ! $query->get( 'ptid_custom_not_found' ) ) {
+			return $preempt;
+		}
+		$query->set_404();
+		status_header( 404 );
+		nocache_headers();
+		remove_action( 'template_redirect', 'redirect_canonical' );
+		remove_action( 'template_redirect', 'wp_old_slug_redirect' );
+		return true;
 	}
 
 	/**
@@ -454,6 +522,7 @@ final class PTID_Permalink_Plugin {
 
 		if ( $settings !== $normalized ) {
 			update_option( self::OPTION_NAME, $normalized );
+			$this->prime_settings_cache( $normalized );
 			$this->register_rewrite_rules_for(
 				$normalized['structure'],
 				$normalized['post_types'],
@@ -461,7 +530,6 @@ final class PTID_Permalink_Plugin {
 				$this->has_enabled_targets( $normalized )
 			);
 			flush_rewrite_rules();
-			$this->prime_settings_cache( $normalized );
 			$this->persist_rewrite_state();
 		}
 	}
@@ -536,6 +604,7 @@ final class PTID_Permalink_Plugin {
 		}
 
 		$settings_changed = $previous !== $settings;
+		$this->prime_settings_cache( $settings );
 		if ( $settings_changed ) {
 			$this->register_rewrite_rules_for(
 				$settings['structure'],
@@ -545,8 +614,6 @@ final class PTID_Permalink_Plugin {
 			);
 			flush_rewrite_rules();
 		}
-
-		$this->prime_settings_cache( $settings );
 
 		if ( $settings_changed ) {
 			$this->persist_rewrite_state();
@@ -675,6 +742,9 @@ final class PTID_Permalink_Plugin {
 		$target_url = '';
 
 		if ( is_404() ) {
+			if ( get_query_var( 'ptid_custom_not_found' ) ) {
+				return;
+			}
 			$method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
 			if ( ! in_array( $method, array( 'get', 'head' ), true ) ) {
 				return;
@@ -769,7 +839,7 @@ final class PTID_Permalink_Plugin {
 		foreach ( $this->get_rewrite_path_prefixes() as $prefix ) {
 			$base = '' === $prefix ? '' : trim( $prefix, '/' ) . '/';
 			foreach ( $this->get_enabled_post_types() as $post_type ) {
-				if ( $route !== $base . $this->get_post_type_route_slug( $post_type ) ) {
+				if ( isset( $this->get_settings()['custom_fields'][ $post_type ] ) || $route !== $base . $this->get_post_type_route_slug( $post_type ) ) {
 					continue;
 				}
 
@@ -1087,7 +1157,7 @@ final class PTID_Permalink_Plugin {
 	 * @return array Normalized settings.
 	 */
 	private function normalize_settings( array $settings ): array {
-	$defaults = self::default_settings();
+		$defaults = self::default_settings();
 
 		$normalized = array(
 			'structure'       => $this->sanitize_structure( $settings['structure'] ?? $defaults['structure'] ),
@@ -1169,10 +1239,10 @@ final class PTID_Permalink_Plugin {
 	 * Builds an ID-based path segment.
 	 *
 	 * @param string $slug Content type slug.
-	 * @param int    $id   Content object ID.
+	 * @param string $id   Content object ID.
 	 * @return string ID-based relative path.
 	 */
-	private function build_id_path( string $slug, int $id ): string {
+	private function build_id_path( string $slug, string $id ): string {
 
 		if ( 'hyphen' === $this->get_permalink_structure() ) {
 			return $slug . '-' . $id;
@@ -1185,11 +1255,11 @@ final class PTID_Permalink_Plugin {
 	 * Builds an ID-based permalink from the site or language home URL.
 	 *
 	 * @param string $slug              Content type slug.
-	 * @param int    $id                Content object ID.
+	 * @param string $id                Content object ID.
 	 * @param string $language_home_url Optional language home URL.
 	 * @return string ID-based content permalink.
 	 */
-	private function build_content_permalink( string $slug, int $id, string $language_home_url = '' ): string {
+	private function build_content_permalink( string $slug, string $id, string $language_home_url = '' ): string {
 		$relative_id_path = user_trailingslashit( $this->build_id_path( $slug, $id ) );
 
 		if ( '' !== $language_home_url ) {
@@ -1526,6 +1596,137 @@ final class PTID_Permalink_Plugin {
 
 			foreach ( $post_types as $post_type ) {
 				$route_slug = preg_quote( $this->get_post_type_route_slug( $post_type ), '#' );
+				if ( isset( $this->get_settings()['custom_fields'][ $post_type ] ) ) {
+					add_rewrite_rule(
+						$prefix_pattern . $route_slug . $separator . '([A-Za-z0-9._~-]+)/?
+					$prefix_pattern . $route_slug . $separator . '([0-9]+)/?$',
+					'index.php?post_type=' . $post_type . '&p=$matches[1]&' . self::REWRITE_MARKER,
+					'top'
+				);
+			}
+
+			foreach ( $taxonomies as $taxonomy ) {
+				$route_slug = preg_quote( $this->get_taxonomy_route_slug( $taxonomy ), '#' );
+				add_rewrite_rule(
+					$prefix_pattern . $route_slug . $separator . '([0-9]+)/?$',
+					'index.php?ptid_taxonomy=' . $taxonomy . '&ptid_term_id=$matches[1]&' . self::REWRITE_MARKER,
+					'top'
+				);
+			}
+		}
+	}
+
+	/**
+	 * Removes rewrite rules previously registered by this plugin.
+	 */
+	private function remove_plugin_rewrite_rules(): void {
+		global $wp_rewrite;
+
+		foreach ( array( 'extra_rules_top', 'extra_rules' ) as $rules_property ) {
+			if ( ! isset( $wp_rewrite->{$rules_property} ) || ! is_array( $wp_rewrite->{$rules_property} ) ) {
+				continue;
+			}
+
+			foreach ( $wp_rewrite->{$rules_property} as $regex => $query ) {
+				if ( $this->is_plugin_rewrite_query( $query ) ) {
+					unset( $wp_rewrite->{$rules_property}[ $regex ] );
+				}
+			}
+		}
+	}
+
+	/**
+	 * Builds a signature for the rewrite rules generated by current settings.
+	 *
+	 * @param string $structure  Permalink structure name.
+	 * @param array  $post_types Enabled post type names.
+	 * @param array  $taxonomies Enabled taxonomy names.
+	 * @param bool   $enabled    Whether routing is enabled.
+	 * @return string Rewrite signature.
+	 */
+	private function build_rewrite_signature( string $structure, array $post_types, array $taxonomies, bool $enabled ): string {
+		$post_routes = array();
+		foreach ( $post_types as $post_type ) {
+			$post_routes[ $post_type ] = $this->get_post_type_route_slug( $post_type );
+		}
+
+		$taxonomy_routes = array();
+		foreach ( $taxonomies as $taxonomy ) {
+			$taxonomy_routes[ $taxonomy ] = $this->get_taxonomy_route_slug( $taxonomy );
+		}
+
+		return (string) wp_json_encode(
+			array(
+				'structure'       => $structure,
+				'enabled'         => $enabled,
+				'post_routes'     => $post_routes,
+				'custom_types'    => array_keys( $this->get_settings()['custom_fields'] ),
+				'taxonomy_routes' => $taxonomy_routes,
+				'path_prefixes'   => $this->get_rewrite_path_prefixes(),
+			)
+		);
+	}
+
+	/**
+	 * Persists the rewrite marker version and current rewrite signature.
+	 */
+	private function persist_rewrite_state(): void {
+		$structure  = $this->get_permalink_structure();
+		$post_types = $this->get_enabled_post_types();
+		$taxonomies = $this->get_enabled_taxonomies();
+		$enabled    = array() !== $post_types || array() !== $taxonomies;
+
+		update_option( self::REWRITE_MARKER_VERSION_OPTION, self::REWRITE_MARKER_VERSION, true );
+		update_option(
+			self::REWRITE_SIGNATURE_OPTION,
+			$this->build_rewrite_signature( $structure, $post_types, $taxonomies, $enabled ),
+			true
+		);
+	}
+
+	/**
+	 * Determines whether a query belongs to this plugin's rewrite rules.
+	 *
+	 * @param mixed $query Rewrite query value.
+	 * @return bool Whether the query belongs to this plugin.
+	 */
+	private function is_plugin_rewrite_query( $query ): bool {
+		if ( ! is_string( $query ) ) {
+			return false;
+		}
+
+		return false !== strpos( $query, '&' . self::REWRITE_MARKER )
+			&& (
+				0 === strpos( $query, 'index.php?ptid_taxonomy=' )
+				|| 0 === strpos( $query, 'index.php?post_type=' )
+			);
+	}
+
+	/**
+	 * Stores normalized settings in request-local caches.
+	 *
+	 * @param array $settings Normalized settings.
+	 * @return array Cached settings.
+	 */
+	private function prime_settings_cache( array $settings ): array {
+		$this->settings_cache            = wp_parse_args( $settings, self::default_settings() );
+		$this->enabled_post_types_cache  = null;
+		$this->enabled_taxonomies_cache  = null;
+		$this->permalink_structure_cache = null;
+
+		return $this->settings_cache;
+	}
+}
+
+PTID_Permalink_Plugin::bootstrap();
+register_activation_hook( __FILE__, array( 'PTID_Permalink_Plugin', 'activate' ) );
+register_deactivation_hook( __FILE__, array( 'PTID_Permalink_Plugin', 'deactivate' ) );
+,
+						'index.php?post_type=' . $post_type . '&ptid_identifier=$matches[1]&' . self::REWRITE_MARKER,
+						'top'
+					);
+					continue;
+				}
 				add_rewrite_rule(
 					$prefix_pattern . $route_slug . $separator . '([0-9]+)/?$',
 					'index.php?post_type=' . $post_type . '&p=$matches[1]&' . self::REWRITE_MARKER,
