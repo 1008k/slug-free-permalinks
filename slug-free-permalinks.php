@@ -458,9 +458,9 @@ final class PTID_Permalink_Plugin {
 		<table class="form-table" role="presentation">
 			<tbody>
 				<tr>
-					<th scope="row"><?php echo esc_html__( 'Permalink format', 'slug-free-permalinks' ); ?></th>
+					<th scope="row"><label for="ptid-structure"><?php echo esc_html__( 'Permalink format', 'slug-free-permalinks' ); ?></label></th>
 					<td>
-						<select name="<?php echo esc_attr( self::OPTION_NAME ); ?>[structure]">
+						<select id="ptid-structure" name="<?php echo esc_attr( self::OPTION_NAME ); ?>[structure]">
 							<option value="slash" <?php selected( $settings['structure'], 'slash' ); ?>>
 							<?php echo esc_html( '/{type}/123/' ); ?>
 							</option>
@@ -470,46 +470,31 @@ final class PTID_Permalink_Plugin {
 						</select>
 						<p class="description">
 							<?php echo esc_html__( '{type} is replaced with the post type or taxonomy rewrite slug.', 'slug-free-permalinks' ); ?>
-							<?php echo esc_html__( ' Example: /post/123/ or /post-123/.', 'slug-free-permalinks' ); ?>
+							<?php echo esc_html__( ' Examples below use the saved format.', 'slug-free-permalinks' ); ?>
 						</p>
 					</td>
 				</tr>
-				<tr>
-					<th scope="row"><?php echo esc_html__( 'Target custom post types', 'slug-free-permalinks' ); ?></th>
-					<td>
-						<fieldset>
-						<?php foreach ( $post_types as $post_type => $object ) : ?>
-								<label>
-									<input
-										name="<?php echo esc_attr( self::OPTION_NAME ); ?>[post_types][]"
-										type="checkbox"
-										value="<?php echo esc_attr( $post_type ); ?>"
-										<?php checked( in_array( $post_type, $settings['post_types'], true ) ); ?>
-									/>
-									<?php echo esc_html( $object->labels->singular_name . ' (' . $post_type . ')' ); ?>
-								</label><br />
+				<?php foreach ( array( 'post_types' => $post_types, 'taxonomies' => $taxonomies ) as $group => $objects ) : ?>
+					<?php if ( array() === $objects ) : ?>
+						<?php continue; ?>
+					<?php endif; ?>
+					<tr>
+						<th scope="row"><?php echo 'post_types' === $group ? esc_html__( 'Custom post types', 'slug-free-permalinks' ) : esc_html__( 'Taxonomies', 'slug-free-permalinks' ); ?></th>
+						<td>
+							<?php foreach ( $objects as $name => $object ) : ?>
+								<p>
+									<label for="<?php echo esc_attr( 'ptid-' . $group . '-' . $name ); ?>"><?php echo esc_html( $object->labels->singular_name . ' (' . $name . ')' ); ?></label><br />
+									<select id="<?php echo esc_attr( 'ptid-' . $group . '-' . $name ); ?>" name="<?php echo esc_attr( self::OPTION_NAME . '[' . $group . '][]' ); ?>">
+										<option value="" <?php selected( ! in_array( $name, $settings[ $group ], true ) ); ?>><?php esc_html_e( 'Default', 'slug-free-permalinks' ); ?></option>
+										<option value="<?php echo esc_attr( $name ); ?>" <?php selected( in_array( $name, $settings[ $group ], true ) ); ?>><?php esc_html_e( 'ID', 'slug-free-permalinks' ); ?></option>
+									</select>
+									<?php $route_slug = 'post_types' === $group ? $this->get_post_type_route_slug( $name ) : $this->get_taxonomy_route_slug( $name ); ?>
+									<code><?php echo esc_html( '/' . $this->build_id_path( $route_slug, 123 ) ); ?></code>
+								</p>
 							<?php endforeach; ?>
-						</fieldset>
-					</td>
-				</tr>
-				<tr>
-					<th scope="row"><?php echo esc_html__( 'Target taxonomies', 'slug-free-permalinks' ); ?></th>
-					<td>
-						<fieldset>
-						<?php foreach ( $taxonomies as $taxonomy => $object ) : ?>
-								<label>
-									<input
-										name="<?php echo esc_attr( self::OPTION_NAME ); ?>[taxonomies][]"
-										type="checkbox"
-										value="<?php echo esc_attr( $taxonomy ); ?>"
-										<?php checked( in_array( $taxonomy, $settings['taxonomies'], true ) ); ?>
-									/>
-									<?php echo esc_html( $object->labels->singular_name . ' (' . $taxonomy . ')' ); ?>
-								</label><br />
-							<?php endforeach; ?>
-						</fieldset>
-					</td>
-				</tr>
+						</td>
+					</tr>
+				<?php endforeach; ?>
 				<tr>
 					<th scope="row"><?php echo esc_html__( 'Redirect legacy permalinks', 'slug-free-permalinks' ); ?></th>
 					<td>
