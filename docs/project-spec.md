@@ -30,7 +30,7 @@ Slug-Free Permalinks は、選択した公開投稿タイプと公開タクソ�
 - 公開タクソノミーを個別選択 → 選んだカテゴリーやタグなどだけを同じ形式にできます。
 - 登録済み rewrite slug を使用 → カスタム投稿タイプやタクソノミーの ID ベース URL にも登録済みの rewrite slug を使います。
 - スラッシュ形式・ハイフン形式の選択 → `/post/123/` または `/post-123/` を選べます。
-- 旧スラッグ URL の任意リダイレクト → WordPress が解決できる旧 URL を、現在の ID ベース URL へ転送できます。
+- 旧URLの任意リダイレクト → WordPressが解決できる旧URLと未解決の旧ID形式を、現在のIDベースURLへ転送できます。
 - Polylang の言語 URL を維持 → Polylang が実際に公開している言語ホーム URL を基準に、ID ベース URL と rewrite rule を構成します。
 
 ### 選ばれる理由
