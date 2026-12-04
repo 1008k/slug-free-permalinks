@@ -502,6 +502,7 @@ final class PTID_Permalink_Plugin {
 				array_keys( $this->get_available_taxonomies() )
 			),
 			'redirect_legacy' => ! empty( $input['redirect_legacy'] ),
+			'custom_fields'   => array(),
 		);
 		// Regular posts are managed by WordPress, except for existing v1 installations.
 		$settings['post_types'] = array_values( array_diff( $settings['post_types'], array( 'post' ) ) );
@@ -526,6 +527,7 @@ final class PTID_Permalink_Plugin {
 				}
 			}
 		}
+		$settings['custom_fields'] = $this->normalize_custom_fields( $input['custom_fields'] ?? array(), $settings['post_types'] );
 		$conflicts = $this->get_route_slug_conflicts( $settings['post_types'], $settings['taxonomies'] );
 
 		if ( array() !== $conflicts ) {
@@ -825,6 +827,7 @@ final class PTID_Permalink_Plugin {
 			'post_types'      => array(),
 			'taxonomies'      => array(),
 			'redirect_legacy' => false,
+			'custom_fields'   => array(),
 		);
 	}
 
@@ -1046,6 +1049,7 @@ final class PTID_Permalink_Plugin {
 
 		$settings['post_types'] = array_values( array_diff( $settings['post_types'], $conflicting_types ) );
 		$settings['taxonomies'] = array_values( array_diff( $settings['taxonomies'], $conflicting_types ) );
+		$settings['custom_fields'] = $this->normalize_custom_fields( $settings['custom_fields'], $settings['post_types'] );
 
 		return $settings;
 	}
@@ -1083,9 +1087,9 @@ final class PTID_Permalink_Plugin {
 	 * @return array Normalized settings.
 	 */
 	private function normalize_settings( array $settings ): array {
-		$defaults = self::default_settings();
+	$defaults = self::default_settings();
 
-		return array(
+		$normalized = array(
 			'structure'       => $this->sanitize_structure( $settings['structure'] ?? $defaults['structure'] ),
 			'post_types'      => $this->sanitize_enabled_items(
 				$settings['post_types'] ?? $defaults['post_types'],
@@ -1097,6 +1101,42 @@ final class PTID_Permalink_Plugin {
 			),
 			'redirect_legacy' => ! empty( $settings['redirect_legacy'] ),
 		);
+		$normalized['custom_fields'] = $this->normalize_custom_fields( $settings['custom_fields'] ?? array(), $normalized['post_types'] );
+		return $normalized;
+	}
+
+	/**
+	 * Normalizes explicitly selected custom field configurations.
+	 *
+	 * @param mixed $fields     Submitted or saved field settings.
+	 * @param array $post_types Enabled custom post types.
+	 * @return array Valid configurations keyed by post type.
+	 */
+	private function normalize_custom_fields( $fields, array $post_types ): array {
+		if ( ! is_array( $fields ) ) {
+			return array();
+		}
+
+		$result = array();
+		foreach ( $post_types as $post_type ) {
+			if ( 'post' === $post_type || ! isset( $fields[ $post_type ] ) || ! is_array( $fields[ $post_type ] ) ) {
+				continue;
+			}
+
+			$field = $fields[ $post_type ];
+			$key   = $field['key'] ?? '';
+			if ( ! is_string( $key ) || '' === $key || strlen( $key ) > 255 || sanitize_text_field( $key ) !== $key ) {
+				continue;
+			}
+
+			$result[ $post_type ] = array(
+				'key'      => $key,
+				'fallback' => 'slug' === ( $field['fallback'] ?? '' ) ? 'slug' : 'id',
+			);
+		}
+
+		ksort( $result );
+		return $result;
 	}
 
 	/**
