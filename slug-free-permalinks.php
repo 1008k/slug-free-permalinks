@@ -102,6 +102,7 @@ final class PTID_Permalink_Plugin {
 		add_filter( 'term_link', array( $instance, 'filter_term_link' ), 10, 3 );
 		add_filter( 'query_vars', array( $instance, 'register_query_vars' ) );
 		add_action( 'parse_request', array( $instance, 'resolve_term_request' ) );
+		add_action( 'template_redirect', array( $instance, 'redirect_previous_id_format' ), 9 );
 		add_action( 'template_redirect', array( $instance, 'redirect_legacy_permalink' ) );
 		add_action( 'admin_init', array( $instance, 'register_settings' ) );
 		add_action( 'admin_init', array( $instance, 'normalize_stored_settings' ) );
@@ -714,6 +715,105 @@ final class PTID_Permalink_Plugin {
 
 		wp_safe_redirect( $redirect_url, 301, 'Post Type ID Permalink' );
 		exit;
+	}
+
+	/**
+	 * Redirects an unresolved request for the other ID URL format.
+	 */
+	public function redirect_previous_id_format(): void {
+		if ( ! is_404() || is_admin() || ! $this->should_redirect_legacy_requests() || is_preview() || headers_sent() ) {
+			return;
+		}
+
+		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
+		if ( ! in_array( $method, array( 'get', 'head' ), true ) ) {
+			return;
+		}
+
+		$current_url = $this->get_current_request_url();
+		$target_url  = $this->get_previous_format_target( $current_url );
+		if ( '' === $target_url ) {
+			return;
+		}
+
+		$redirect_url = $this->append_current_query_args( $target_url, $current_url );
+		if ( $this->should_redirect_to_target( $current_url, $redirect_url ) && wp_safe_redirect( $redirect_url, 301, 'Slug-Free Permalinks' ) ) {
+			exit;
+		}
+	}
+
+	/**
+	 * Finds a public target for an exact previous-format ID path.
+	 *
+	 * @param string $current_url Request URL.
+	 * @return string Canonical target or an empty string.
+	 */
+	private function get_previous_format_target( string $current_url ): string {
+		if ( ! $this->should_redirect_legacy_requests() ) {
+			return '';
+		}
+
+		$path      = trim( (string) wp_parse_url( $current_url, PHP_URL_PATH ), '/' );
+		$home_path = trim( (string) wp_parse_url( (string) get_option( 'home' ), PHP_URL_PATH ), '/' );
+		if ( '' !== $home_path ) {
+			if ( 0 !== strpos( $path, $home_path . '/' ) ) {
+				return '';
+			}
+			$path = substr( $path, strlen( $home_path ) + 1 );
+		}
+
+		$separator = 'hyphen' === $this->get_permalink_structure() ? '/' : '-';
+		$targets   = array();
+		foreach ( $this->get_rewrite_path_prefixes() as $prefix ) {
+			$base = '' === $prefix ? '' : trim( $prefix, '/' ) . '/';
+			foreach ( $this->get_enabled_post_types() as $post_type ) {
+				$slug = $this->get_post_type_route_slug( $post_type );
+				if ( 1 !== preg_match( '#^' . preg_quote( $base . $slug . $separator, '#' ) . '([1-9][0-9]*)$#D', $path, $matches ) ) {
+					continue;
+				}
+
+				$post = get_post( (int) $matches[1] );
+				if ( $post instanceof WP_Post && $post->post_type === $post_type && 'publish' === $post->post_status && (string) $post->ID === $matches[1] ) {
+					$targets[] = get_permalink( $post );
+				}
+			}
+
+			foreach ( $this->get_enabled_taxonomies() as $taxonomy ) {
+				$slug = $this->get_taxonomy_route_slug( $taxonomy );
+				if ( 1 !== preg_match( '#^' . preg_quote( $base . $slug . $separator, '#' ) . '([1-9][0-9]*)$#D', $path, $matches ) ) {
+					continue;
+				}
+
+				$term = get_term( (int) $matches[1], $taxonomy );
+				if ( $term instanceof WP_Term && (string) $term->term_id === $matches[1] ) {
+					$targets[] = get_term_link( $term );
+				}
+			}
+		}
+
+		// Do not redirect ambiguous paths or cross-language URLs.
+		if ( 1 !== count( $targets ) || ! is_string( $targets[0] ) || '' === $targets[0] ) {
+			return '';
+		}
+
+		$target = $targets[0];
+		$parts  = wp_parse_url( $target );
+		$source = wp_parse_url( $current_url );
+		if ( ! is_array( $parts ) || ! is_array( $source ) || empty( $parts['path'] ) || empty( $source['path'] ) ) {
+			return '';
+		}
+
+		if ( strtolower( $parts['host'] ?? '' ) !== strtolower( $source['host'] ?? '' ) || ( $parts['port'] ?? null ) !== ( $source['port'] ?? null ) ) {
+			return '';
+		}
+
+		$current_separator = 'hyphen' === $this->get_permalink_structure() ? '-' : '/';
+		$previous_path     = preg_replace( '#' . preg_quote( $current_separator, '#' ) . '([1-9][0-9]*)/?$#D', $separator . '$1', $parts['path'] );
+		if ( ! is_string( $previous_path ) || trim( $previous_path, '/' ) !== trim( $source['path'], '/' ) ) {
+			return '';
+		}
+
+		return $target;
 	}
 
 	/**
