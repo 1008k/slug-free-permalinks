@@ -388,6 +388,29 @@ final class PTID_Permalink_Plugin {
 			),
 			'redirect_legacy' => ! empty( $input['redirect_legacy'] ),
 		);
+		// Regular posts are managed by WordPress, except for existing v1 installations.
+		$settings['post_types'] = array_values( array_diff( $settings['post_types'], array( 'post' ) ) );
+		if ( in_array( 'post', $previous['post_types'], true ) ) {
+			$expected = $this->get_legacy_post_structure( $previous['structure'] );
+			$submitted = isset( $_POST['permalink_structure'] ) && is_string( $_POST['permalink_structure'] )
+				? sanitize_text_field( wp_unslash( $_POST['permalink_structure'] ) )
+				: '';
+			$selection = isset( $_POST['selection'] ) && is_string( $_POST['selection'] )
+				? sanitize_text_field( wp_unslash( $_POST['selection'] ) )
+				: '';
+
+			$migrate = ! empty( $input['migrate_posts'] );
+			if ( $migrate && $expected === get_option( 'permalink_structure' ) && $expected === $submitted && 'custom' === $selection ) {
+				// The native structure is already saved; removing the legacy route does not depend on a later write.
+			} else {
+				$settings['post_types'][] = 'post';
+				sort( $settings['post_types'] );
+				if ( $migrate || $settings['structure'] !== $previous['structure'] ) {
+					add_settings_error( self::OPTION_NAME, 'ptid_post_migration', __( 'Save the matching WordPress custom structure and complete the regular post migration before changing the ID format.', 'slug-free-permalinks' ) );
+					return $previous;
+				}
+			}
+		}
 		$conflicts = $this->get_route_slug_conflicts( $settings['post_types'], $settings['taxonomies'] );
 
 		if ( array() !== $conflicts ) {
@@ -425,15 +448,13 @@ final class PTID_Permalink_Plugin {
 
 		$settings               = $this->get_settings();
 		$post_types             = $this->get_available_post_types();
+		unset( $post_types['post'] );
 		$taxonomies             = $this->get_available_taxonomies();
 		$post_enabled           = in_array( 'post', $settings['post_types'], true );
 		$custom_targets_enabled = array() !== array_diff( $settings['post_types'], array( 'post' ) ) || array() !== $settings['taxonomies'];
-		$wp_permalink_structure = '/' . user_trailingslashit(
-			'hyphen' === $settings['structure'] ? 'post-%post_id%' : 'post/%post_id%',
-			'single'
-		);
+		$wp_permalink_structure = $this->get_legacy_post_structure( $settings['structure'] );
 		?>
-		<p><?php echo esc_html__( 'Checked post types and taxonomies will use the selected ID based permalink format. Clear all checks to disable. Rewrite rules are flushed automatically when settings change.', 'slug-free-permalinks' ); ?></p>
+		<p><?php echo esc_html__( 'Regular posts use the WordPress permalink structure above. Choose the custom post types and taxonomies that should use ID-based URLs.', 'slug-free-permalinks' ); ?></p>
 		<table class="form-table" role="presentation">
 			<tbody>
 				<tr>
@@ -454,7 +475,7 @@ final class PTID_Permalink_Plugin {
 					</td>
 				</tr>
 				<tr>
-					<th scope="row"><?php echo esc_html__( 'Target post types', 'slug-free-permalinks' ); ?></th>
+					<th scope="row"><?php echo esc_html__( 'Target custom post types', 'slug-free-permalinks' ); ?></th>
 					<td>
 						<fieldset>
 						<?php foreach ( $post_types as $post_type => $object ) : ?>
@@ -507,14 +528,31 @@ final class PTID_Permalink_Plugin {
 		</table>
 
 		<?php if ( $post_enabled ) : ?>
-			<p><?php echo esc_html__( 'To keep the current ID URL format for regular posts, set the following value as the Custom Structure under Settings > Permalinks before deactivating this plugin.', 'slug-free-permalinks' ); ?>
+			<p><?php echo esc_html__( 'Regular posts still use the legacy plugin route. Set and save the following WordPress Custom Structure to keep their current URLs.', 'slug-free-permalinks' ); ?>
 				<code><?php echo esc_html( $wp_permalink_structure ); ?></code>
 			</p>
+			<?php if ( $wp_permalink_structure === get_option( 'permalink_structure' ) ) : ?>
+				<p><label>
+					<input type="checkbox" name="<?php echo esc_attr( self::OPTION_NAME ); ?>[migrate_posts]" value="1" />
+					<?php echo esc_html__( 'Use the saved WordPress structure for regular posts instead of the legacy plugin route.', 'slug-free-permalinks' ); ?>
+				</label></p>
+			<?php endif; ?>
 		<?php endif; ?>
 		<?php if ( $custom_targets_enabled ) : ?>
 			<p class="description"><?php echo esc_html__( 'Custom post types and taxonomies are not controlled by the regular WordPress post permalink setting. Check their rewrite settings before deactivating the plugin.', 'slug-free-permalinks' ); ?></p>
 		<?php endif; ?>
 		<?php
+	}
+
+	/**
+	 * Returns the native equivalent of the existing regular post route.
+	 *
+	 * @param string $structure Legacy ID format.
+	 * @return string Native permalink structure.
+	 */
+	private function get_legacy_post_structure( string $structure ): string {
+		$separator = 'hyphen' === $structure ? '-' : '/';
+		return '/' . user_trailingslashit( $this->get_post_type_route_slug( 'post' ) . $separator . '%post_id%', 'single' );
 	}
 
 	/**
