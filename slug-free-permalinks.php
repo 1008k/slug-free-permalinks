@@ -489,7 +489,7 @@ final class PTID_Permalink_Plugin {
 										<option value="<?php echo esc_attr( $name ); ?>" <?php selected( in_array( $name, $settings[ $group ], true ) ); ?>><?php esc_html_e( 'ID', 'slug-free-permalinks' ); ?></option>
 									</select>
 									<?php $route_slug = 'post_types' === $group ? $this->get_post_type_route_slug( $name ) : $this->get_taxonomy_route_slug( $name ); ?>
-									<code><?php echo esc_html( '/' . $this->build_id_path( $route_slug, 123 ) ); ?></code>
+									<code><?php echo esc_html( '/' . user_trailingslashit( $this->build_id_path( $route_slug, 123 ) ) ); ?></code>
 								</p>
 							<?php endforeach; ?>
 						</td>
