@@ -102,8 +102,7 @@ final class PTID_Permalink_Plugin {
 		add_filter( 'term_link', array( $instance, 'filter_term_link' ), 10, 3 );
 		add_filter( 'query_vars', array( $instance, 'register_query_vars' ) );
 		add_action( 'parse_request', array( $instance, 'resolve_term_request' ) );
-		add_action( 'template_redirect', array( $instance, 'redirect_previous_id_format' ), 9 );
-		add_action( 'template_redirect', array( $instance, 'redirect_legacy_permalink' ) );
+		add_action( 'template_redirect', array( $instance, 'redirect_legacy_permalink' ), 9 );
 		add_action( 'admin_init', array( $instance, 'register_settings' ) );
 		add_action( 'admin_init', array( $instance, 'normalize_stored_settings' ) );
 		add_action( 'admin_menu', array( $instance, 'register_settings_page' ) );
@@ -665,7 +664,14 @@ final class PTID_Permalink_Plugin {
 
 		$target_url = '';
 
-		if ( is_singular() ) {
+		if ( is_404() ) {
+			$method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
+			if ( ! in_array( $method, array( 'get', 'head' ), true ) ) {
+				return;
+			}
+
+			$target_url = $this->get_previous_format_target( $this->get_current_request_url() );
+		} elseif ( is_singular() ) {
 			$post = get_queried_object();
 
 			if ( ! ( $post instanceof WP_Post ) ) {
@@ -713,37 +719,13 @@ final class PTID_Permalink_Plugin {
 			return;
 		}
 
-		wp_safe_redirect( $redirect_url, 301, 'Post Type ID Permalink' );
-		exit;
-	}
-
-	/**
-	 * Redirects an unresolved request for the other ID URL format.
-	 */
-	public function redirect_previous_id_format(): void {
-		if ( ! is_404() || is_admin() || ! $this->should_redirect_legacy_requests() || is_preview() || headers_sent() ) {
-			return;
-		}
-
-		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
-		if ( ! in_array( $method, array( 'get', 'head' ), true ) ) {
-			return;
-		}
-
-		$current_url = $this->get_current_request_url();
-		$target_url  = $this->get_previous_format_target( $current_url );
-		if ( '' === $target_url ) {
-			return;
-		}
-
-		$redirect_url = $this->append_current_query_args( $target_url, $current_url );
-		if ( $this->should_redirect_to_target( $current_url, $redirect_url ) && wp_safe_redirect( $redirect_url, 301, 'Slug-Free Permalinks' ) ) {
+		if ( wp_safe_redirect( $redirect_url, 301, 'Post Type ID Permalink' ) ) {
 			exit;
 		}
 	}
 
 	/**
-	 * Finds a public target for an exact previous-format ID path.
+	 * Finds an accessible target for an exact previous-format ID path.
 	 *
 	 * @param string $current_url Request URL.
 	 * @return string Canonical target or an empty string.
@@ -763,29 +745,37 @@ final class PTID_Permalink_Plugin {
 		}
 
 		$separator = 'hyphen' === $this->get_permalink_structure() ? '/' : '-';
-		$targets   = array();
+		if ( 1 !== preg_match( '#^(.+)' . preg_quote( $separator, '#' ) . '([1-9][0-9]*)$#D', $path, $matches ) ) {
+			return '';
+		}
+
+		$route     = $matches[1];
+		$object_id = (int) $matches[2];
+		if ( (string) $object_id !== $matches[2] ) {
+			return '';
+		}
+
+		$targets = array();
 		foreach ( $this->get_rewrite_path_prefixes() as $prefix ) {
 			$base = '' === $prefix ? '' : trim( $prefix, '/' ) . '/';
 			foreach ( $this->get_enabled_post_types() as $post_type ) {
-				$slug = $this->get_post_type_route_slug( $post_type );
-				if ( 1 !== preg_match( '#^' . preg_quote( $base . $slug . $separator, '#' ) . '([1-9][0-9]*)$#D', $path, $matches ) ) {
+				if ( $route !== $base . $this->get_post_type_route_slug( $post_type ) ) {
 					continue;
 				}
 
-				$post = get_post( (int) $matches[1] );
-				if ( $post instanceof WP_Post && $post->post_type === $post_type && 'publish' === $post->post_status && (string) $post->ID === $matches[1] ) {
+				$post = get_post( $object_id );
+				if ( $post instanceof WP_Post && $post->post_type === $post_type && ( 'publish' === $post->post_status || ( 'private' === $post->post_status && current_user_can( 'read_post', $object_id ) ) ) ) {
 					$targets[] = get_permalink( $post );
 				}
 			}
 
 			foreach ( $this->get_enabled_taxonomies() as $taxonomy ) {
-				$slug = $this->get_taxonomy_route_slug( $taxonomy );
-				if ( 1 !== preg_match( '#^' . preg_quote( $base . $slug . $separator, '#' ) . '([1-9][0-9]*)$#D', $path, $matches ) ) {
+				if ( $route !== $base . $this->get_taxonomy_route_slug( $taxonomy ) ) {
 					continue;
 				}
 
-				$term = get_term( (int) $matches[1], $taxonomy );
-				if ( $term instanceof WP_Term && (string) $term->term_id === $matches[1] ) {
+				$term = get_term( $object_id, $taxonomy );
+				if ( $term instanceof WP_Term ) {
 					$targets[] = get_term_link( $term );
 				}
 			}
