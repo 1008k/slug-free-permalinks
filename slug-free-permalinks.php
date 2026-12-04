@@ -434,77 +434,77 @@ final class PTID_Permalink_Plugin {
 		);
 		?>
 		<p><?php echo esc_html__( 'Checked post types and taxonomies will use the selected ID based permalink format. Clear all checks to disable. Rewrite rules are flushed automatically when settings change.', 'slug-free-permalinks' ); ?></p>
-				<table class="form-table" role="presentation">
-					<tbody>
-						<tr>
-							<th scope="row"><?php echo esc_html__( 'Permalink format', 'slug-free-permalinks' ); ?></th>
-							<td>
-								<select name="<?php echo esc_attr( self::OPTION_NAME ); ?>[structure]">
-									<option value="slash" <?php selected( $settings['structure'], 'slash' ); ?>>
-									<?php echo esc_html( '/{type}/123/' ); ?>
-									</option>
-									<option value="hyphen" <?php selected( $settings['structure'], 'hyphen' ); ?>>
-									<?php echo esc_html( '/{type}-123/' ); ?>
-									</option>
-								</select>
-								<p class="description">
-									<?php echo esc_html__( '{type} is replaced with the post type or taxonomy rewrite slug.', 'slug-free-permalinks' ); ?>
-									<?php echo esc_html__( ' Example: /post/123/ or /post-123/.', 'slug-free-permalinks' ); ?>
-								</p>
-							</td>
-						</tr>
-						<tr>
-							<th scope="row"><?php echo esc_html__( 'Target post types', 'slug-free-permalinks' ); ?></th>
-							<td>
-								<fieldset>
-								<?php foreach ( $post_types as $post_type => $object ) : ?>
-										<label>
-											<input
-												name="<?php echo esc_attr( self::OPTION_NAME ); ?>[post_types][]"
-												type="checkbox"
-												value="<?php echo esc_attr( $post_type ); ?>"
-												<?php checked( in_array( $post_type, $settings['post_types'], true ) ); ?>
-											/>
-											<?php echo esc_html( $object->labels->singular_name . ' (' . $post_type . ')' ); ?>
-										</label><br />
-									<?php endforeach; ?>
-								</fieldset>
-							</td>
-						</tr>
-						<tr>
-							<th scope="row"><?php echo esc_html__( 'Target taxonomies', 'slug-free-permalinks' ); ?></th>
-							<td>
-								<fieldset>
-								<?php foreach ( $taxonomies as $taxonomy => $object ) : ?>
-										<label>
-											<input
-												name="<?php echo esc_attr( self::OPTION_NAME ); ?>[taxonomies][]"
-												type="checkbox"
-												value="<?php echo esc_attr( $taxonomy ); ?>"
-												<?php checked( in_array( $taxonomy, $settings['taxonomies'], true ) ); ?>
-											/>
-											<?php echo esc_html( $object->labels->singular_name . ' (' . $taxonomy . ')' ); ?>
-										</label><br />
-									<?php endforeach; ?>
-								</fieldset>
-							</td>
-						</tr>
-						<tr>
-							<th scope="row"><?php echo esc_html__( 'Redirect legacy permalinks', 'slug-free-permalinks' ); ?></th>
-							<td>
+		<table class="form-table" role="presentation">
+			<tbody>
+				<tr>
+					<th scope="row"><?php echo esc_html__( 'Permalink format', 'slug-free-permalinks' ); ?></th>
+					<td>
+						<select name="<?php echo esc_attr( self::OPTION_NAME ); ?>[structure]">
+							<option value="slash" <?php selected( $settings['structure'], 'slash' ); ?>>
+							<?php echo esc_html( '/{type}/123/' ); ?>
+							</option>
+							<option value="hyphen" <?php selected( $settings['structure'], 'hyphen' ); ?>>
+							<?php echo esc_html( '/{type}-123/' ); ?>
+							</option>
+						</select>
+						<p class="description">
+							<?php echo esc_html__( '{type} is replaced with the post type or taxonomy rewrite slug.', 'slug-free-permalinks' ); ?>
+							<?php echo esc_html__( ' Example: /post/123/ or /post-123/.', 'slug-free-permalinks' ); ?>
+						</p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php echo esc_html__( 'Target post types', 'slug-free-permalinks' ); ?></th>
+					<td>
+						<fieldset>
+						<?php foreach ( $post_types as $post_type => $object ) : ?>
 								<label>
 									<input
-										name="<?php echo esc_attr( self::OPTION_NAME ); ?>[redirect_legacy]"
+										name="<?php echo esc_attr( self::OPTION_NAME ); ?>[post_types][]"
 										type="checkbox"
-										value="1"
-									<?php checked( ! empty( $settings['redirect_legacy'] ) ); ?>
+										value="<?php echo esc_attr( $post_type ); ?>"
+										<?php checked( in_array( $post_type, $settings['post_types'], true ) ); ?>
 									/>
-								<?php echo esc_html__( 'Redirect legacy permalinks', 'slug-free-permalinks' ); ?>
-								</label>
-							</td>
-						</tr>
-					</tbody>
-				</table>
+									<?php echo esc_html( $object->labels->singular_name . ' (' . $post_type . ')' ); ?>
+								</label><br />
+							<?php endforeach; ?>
+						</fieldset>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php echo esc_html__( 'Target taxonomies', 'slug-free-permalinks' ); ?></th>
+					<td>
+						<fieldset>
+						<?php foreach ( $taxonomies as $taxonomy => $object ) : ?>
+								<label>
+									<input
+										name="<?php echo esc_attr( self::OPTION_NAME ); ?>[taxonomies][]"
+										type="checkbox"
+										value="<?php echo esc_attr( $taxonomy ); ?>"
+										<?php checked( in_array( $taxonomy, $settings['taxonomies'], true ) ); ?>
+									/>
+									<?php echo esc_html( $object->labels->singular_name . ' (' . $taxonomy . ')' ); ?>
+								</label><br />
+							<?php endforeach; ?>
+						</fieldset>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php echo esc_html__( 'Redirect legacy permalinks', 'slug-free-permalinks' ); ?></th>
+					<td>
+						<label>
+							<input
+								name="<?php echo esc_attr( self::OPTION_NAME ); ?>[redirect_legacy]"
+								type="checkbox"
+								value="1"
+							<?php checked( ! empty( $settings['redirect_legacy'] ) ); ?>
+							/>
+						<?php echo esc_html__( 'Redirect legacy permalinks', 'slug-free-permalinks' ); ?>
+						</label>
+					</td>
+				</tr>
+			</tbody>
+		</table>
 
 		<?php if ( $post_enabled ) : ?>
 			<p><?php echo esc_html__( 'To keep the current ID URL format for regular posts, set the following value as the Custom Structure under Settings > Permalinks before deactivating this plugin.', 'slug-free-permalinks' ); ?>
