@@ -35,7 +35,7 @@ What you can configure:
 * Select individual public taxonomies
 * Use each selected type's registered rewrite slug for the ID-based route
 * Choose slash or hyphen based ID permalink format
-* Optionally redirect legacy slug URLs to the current ID-based permalink when WordPress can resolve the request
+* Optionally redirect legacy slug and alternate ID-format URLs to the current ID-based permalink
 * Preserve Polylang language URLs using the language home URLs Polylang actually exposes
 * Flush rewrite rules automatically when settings change
 
