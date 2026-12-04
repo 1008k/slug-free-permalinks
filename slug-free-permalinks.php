@@ -27,7 +27,6 @@ final class PTID_Permalink_Plugin {
 
 	private const PLUGIN_VERSION                = '1.8.0';
 	private const OPTION_NAME                   = 'ptid_permalink_settings';
-	private const MENU_SLUG                     = 'ptid-permalink-settings';
 	private const REWRITE_MARKER                = 'ptid_route=1';
 	private const REWRITE_MARKER_VERSION        = '2';
 	private const REWRITE_MARKER_VERSION_OPTION = 'ptid_rewrite_marker_version';
@@ -105,8 +104,7 @@ final class PTID_Permalink_Plugin {
 		add_action( 'template_redirect', array( $instance, 'redirect_legacy_permalink' ), 9 );
 		add_action( 'admin_init', array( $instance, 'register_settings' ) );
 		add_action( 'admin_init', array( $instance, 'normalize_stored_settings' ) );
-		add_action( 'admin_menu', array( $instance, 'register_settings_page' ) );
-		add_action( 'admin_enqueue_scripts', array( $instance, 'enqueue_admin_assets' ) );
+		add_action( 'load-options-permalink.php', array( $instance, 'save_permalink_settings' ) );
 		add_filter(
 			'plugin_action_links_' . plugin_basename( __FILE__ ),
 			array( $instance, 'add_settings_link' )
@@ -295,12 +293,31 @@ final class PTID_Permalink_Plugin {
 	 * Registers the plugin setting and its sanitizer.
 	 */
 	public function register_settings(): void {
-
-		register_setting(
-			'ptid_permalink_settings_group',
-			self::OPTION_NAME,
-			array( $this, 'sanitize_settings' )
+		add_settings_section(
+			'ptid_permalink_settings',
+			__( 'Slug-Free Permalinks', 'slug-free-permalinks' ),
+			array( $this, 'render_settings_page' ),
+			'permalink'
 		);
+	}
+
+	/**
+	 * Saves plugin settings from the native permalink form.
+	 */
+	public function save_permalink_settings(): void {
+		if ( ! current_user_can( 'manage_options' ) || ! isset( $_POST[ self::OPTION_NAME ] ) ) {
+			return;
+		}
+
+		check_admin_referer( 'update-permalink' );
+
+		// All fields are validated against the registered content types in sanitize_settings().
+		$input = wp_unslash( $_POST[ self::OPTION_NAME ] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		if ( ! is_array( $input ) ) {
+			return;
+		}
+
+		update_option( self::OPTION_NAME, $this->sanitize_settings( $input ) );
 	}
 
 	/**
@@ -335,52 +352,13 @@ final class PTID_Permalink_Plugin {
 	}
 
 	/**
-	 * Registers the settings page.
-	 */
-	public function register_settings_page(): void {
-		add_options_page(
-			__( 'Slug-Free Permalinks', 'slug-free-permalinks' ),
-			__( 'Slug-Free Permalinks', 'slug-free-permalinks' ),
-			'manage_options',
-			self::MENU_SLUG,
-			array( $this, 'render_settings_page' )
-		);
-	}
-
-	/**
-	 * Enqueues assets only on the plugin settings screen.
-	 *
-	 * @param string $hook_suffix Current admin page hook suffix.
-	 */
-	public function enqueue_admin_assets( string $hook_suffix ): void {
-		if ( 'settings_page_' . self::MENU_SLUG !== $hook_suffix ) {
-			return;
-		}
-
-		wp_enqueue_style(
-			'slug-free-permalinks-admin',
-			plugins_url( 'assets/admin.css', __FILE__ ),
-			array(),
-			self::PLUGIN_VERSION
-		);
-
-		wp_enqueue_script(
-			'slug-free-permalinks-admin',
-			plugins_url( 'assets/admin.js', __FILE__ ),
-			array(),
-			self::PLUGIN_VERSION,
-			true
-		);
-	}
-
-	/**
 	 * Adds a settings link to the Plugins screen.
 	 *
 	 * @param array $links Existing plugin action links.
 	 * @return array Filtered plugin action links.
 	 */
 	public function add_settings_link( array $links ): array {
-		$url = admin_url( 'options-general.php?page=' . self::MENU_SLUG );
+		$url = admin_url( 'options-permalink.php' );
 		array_unshift(
 			$links,
 			'<a href="' . esc_url( $url ) . '">' . esc_html__( 'Settings', 'slug-free-permalinks' ) . '</a>'
@@ -449,24 +427,13 @@ final class PTID_Permalink_Plugin {
 		$post_types             = $this->get_available_post_types();
 		$taxonomies             = $this->get_available_taxonomies();
 		$post_enabled           = in_array( 'post', $settings['post_types'], true );
-		$custom_targets_enabled = array() !== array_diff(
-			$settings['post_types'],
-			array( 'post' )
-		) || array() !== $settings['taxonomies'];
+		$custom_targets_enabled = array() !== array_diff( $settings['post_types'], array( 'post' ) ) || array() !== $settings['taxonomies'];
 		$wp_permalink_structure = '/' . user_trailingslashit(
 			'hyphen' === $settings['structure'] ? 'post-%post_id%' : 'post/%post_id%',
 			'single'
 		);
 		?>
-		<div class="wrap">
-			<h1><?php echo esc_html__( 'Slug-Free Permalinks', 'slug-free-permalinks' ); ?></h1>
-			<?php settings_errors( self::OPTION_NAME ); ?>
-			<p><?php echo esc_html__( 'Checked post types and taxonomies will use the selected ID based permalink format. Clear all checks to disable. Rewrite rules are flushed automatically when settings change.', 'slug-free-permalinks' ); ?></p>
-
-			<div class="ptid-admin-layout">
-				<div class="ptid-admin-main">
-					<form action="options.php" method="post">
-			<?php settings_fields( 'ptid_permalink_settings_group' ); ?>
+		<p><?php echo esc_html__( 'Checked post types and taxonomies will use the selected ID based permalink format. Clear all checks to disable. Rewrite rules are flushed automatically when settings change.', 'slug-free-permalinks' ); ?></p>
 				<table class="form-table" role="presentation">
 					<tbody>
 						<tr>
@@ -489,9 +456,9 @@ final class PTID_Permalink_Plugin {
 						<tr>
 							<th scope="row"><?php echo esc_html__( 'Target post types', 'slug-free-permalinks' ); ?></th>
 							<td>
-								<fieldset class="ptid-target-list">
+								<fieldset>
 								<?php foreach ( $post_types as $post_type => $object ) : ?>
-										<label class="ptid-target-list__item">
+										<label>
 											<input
 												name="<?php echo esc_attr( self::OPTION_NAME ); ?>[post_types][]"
 												type="checkbox"
@@ -499,7 +466,7 @@ final class PTID_Permalink_Plugin {
 												<?php checked( in_array( $post_type, $settings['post_types'], true ) ); ?>
 											/>
 											<?php echo esc_html( $object->labels->singular_name . ' (' . $post_type . ')' ); ?>
-										</label>
+										</label><br />
 									<?php endforeach; ?>
 								</fieldset>
 							</td>
@@ -507,9 +474,9 @@ final class PTID_Permalink_Plugin {
 						<tr>
 							<th scope="row"><?php echo esc_html__( 'Target taxonomies', 'slug-free-permalinks' ); ?></th>
 							<td>
-								<fieldset class="ptid-target-list">
+								<fieldset>
 								<?php foreach ( $taxonomies as $taxonomy => $object ) : ?>
-										<label class="ptid-target-list__item">
+										<label>
 											<input
 												name="<?php echo esc_attr( self::OPTION_NAME ); ?>[taxonomies][]"
 												type="checkbox"
@@ -517,7 +484,7 @@ final class PTID_Permalink_Plugin {
 												<?php checked( in_array( $taxonomy, $settings['taxonomies'], true ) ); ?>
 											/>
 											<?php echo esc_html( $object->labels->singular_name . ' (' . $taxonomy . ')' ); ?>
-										</label>
+										</label><br />
 									<?php endforeach; ?>
 								</fieldset>
 							</td>
@@ -532,119 +499,22 @@ final class PTID_Permalink_Plugin {
 										value="1"
 									<?php checked( ! empty( $settings['redirect_legacy'] ) ); ?>
 									/>
-								<?php echo esc_html__( 'Redirect old slug based URLs to the current ID based permalink when WordPress can resolve the request.', 'slug-free-permalinks' ); ?>
+								<?php echo esc_html__( 'Redirect legacy permalinks', 'slug-free-permalinks' ); ?>
 								</label>
 							</td>
 						</tr>
 					</tbody>
 				</table>
-			<?php submit_button(); ?>
-					</form>
 
-			<?php if ( $post_enabled || $custom_targets_enabled ) : ?>
-				<details class="ptid-deactivation-guide">
-					<summary><?php echo esc_html__( 'Before deactivating', 'slug-free-permalinks' ); ?></summary>
-					<div class="ptid-deactivation-guide__body">
-						<?php if ( $post_enabled ) : ?>
-							<p>
-								<?php echo esc_html__( 'To keep the current ID URL format for regular posts, set the following value as the Custom Structure under Settings > Permalinks before deactivating this plugin.', 'slug-free-permalinks' ); ?>
-							</p>
-							<p>
-								<label for="ptid-wordpress-permalink-structure">
-									<strong><?php echo esc_html__( 'WordPress custom structure', 'slug-free-permalinks' ); ?></strong>
-								</label>
-							</p>
-							<p>
-								<input
-									id="ptid-wordpress-permalink-structure"
-									class="regular-text code"
-									type="text"
-									value="<?php echo esc_attr( $wp_permalink_structure ); ?>"
-									readonly
-								/>
-								<button
-									id="ptid-copy-wordpress-permalink-structure"
-									class="button"
-									type="button"
-									data-copy-text="<?php echo esc_attr( $wp_permalink_structure ); ?>"
-								>
-									<?php echo esc_html__( 'Copy', 'slug-free-permalinks' ); ?>
-								</button>
-								<a class="button" href="<?php echo esc_url( admin_url( 'options-permalink.php' ) ); ?>">
-									<?php echo esc_html__( 'Open Permalink Settings', 'slug-free-permalinks' ); ?>
-								</a>
-							</p>
-						<?php endif; ?>
-
-						<?php if ( $custom_targets_enabled ) : ?>
-							<p>
-								<?php echo esc_html__( 'Custom post types and taxonomies are not controlled by the regular WordPress post permalink setting. Check their rewrite settings before deactivating the plugin.', 'slug-free-permalinks' ); ?>
-							</p>
-						<?php endif; ?>
-					</div>
-				</details>
-			<?php endif; ?>
-				</div>
-
-				<aside class="ptid-admin-sidebar" aria-label="<?php echo esc_attr__( 'Helpful links', 'slug-free-permalinks' ); ?>">
-					<?php echo $this->render_helpful_links(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Markup is escaped in render_helpful_links(). ?>
-				</aside>
-			</div>
-		</div>
-			<?php
-	}
-
-	/**
-	 * Renders helpful links for the plugin settings screen.
-	 *
-	 * @return string Escaped sidebar markup.
-	 */
-	private function render_helpful_links(): string {
-		$locale            = get_user_locale();
-		$official_site_url = 0 === strpos( $locale, 'ja' )
-			? 'https://happas.jp/slug-free-permalinks/'
-			: 'https://happas.jp/en/slug-free-permalinks/';
-
-		$links = array(
-			array(
-				'title'       => __( 'Official site', 'slug-free-permalinks' ),
-				'description' => __( 'See the feature overview, installation steps, FAQ, and recent changes.', 'slug-free-permalinks' ),
-				'url'         => $official_site_url,
-				'label'       => __( 'Visit official site', 'slug-free-permalinks' ),
-			),
-			array(
-				'title'       => __( 'Introduction article', 'slug-free-permalinks' ),
-				'description' => __( 'Read why the plugin uses ID-based URLs and how the design works.', 'slug-free-permalinks' ),
-				'url'         => 'https://happas.jp/blog/post/84/',
-				'label'       => __( 'Read article', 'slug-free-permalinks' ),
-			),
-			array(
-				'title'       => __( 'Share feedback', 'slug-free-permalinks' ),
-				'description' => __( 'If the plugin helps your site, feedback on WordPress.org is appreciated.', 'slug-free-permalinks' ),
-				'url'         => 'https://wordpress.org/support/plugin/slug-free-permalinks/reviews/',
-				'label'       => __( 'Open reviews', 'slug-free-permalinks' ),
-			),
-		);
-
-		$markup = '<section class="ptid-side-card">';
-
-		foreach ( $links as $index => $link ) {
-			if ( 0 < $index ) {
-				$markup .= '<hr class="ptid-side-card__divider">';
-			}
-
-			$markup .= sprintf(
-				'<div class="ptid-side-card__section"><h2>%1$s</h2><p>%2$s</p><p><a class="button button-secondary" href="%3$s" target="_blank" rel="noopener noreferrer">%4$s</a></p></div>',
-				esc_html( $link['title'] ),
-				esc_html( $link['description'] ),
-				esc_url( $link['url'] ),
-				esc_html( $link['label'] )
-			);
-		}
-
-		$markup .= '</section>';
-
-		return $markup;
+		<?php if ( $post_enabled ) : ?>
+			<p><?php echo esc_html__( 'To keep the current ID URL format for regular posts, set the following value as the Custom Structure under Settings > Permalinks before deactivating this plugin.', 'slug-free-permalinks' ); ?>
+				<code><?php echo esc_html( $wp_permalink_structure ); ?></code>
+			</p>
+		<?php endif; ?>
+		<?php if ( $custom_targets_enabled ) : ?>
+			<p class="description"><?php echo esc_html__( 'Custom post types and taxonomies are not controlled by the regular WordPress post permalink setting. Check their rewrite settings before deactivating the plugin.', 'slug-free-permalinks' ); ?></p>
+		<?php endif; ?>
+		<?php
 	}
 
 	/**
