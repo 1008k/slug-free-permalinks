@@ -32,7 +32,7 @@ If a site already has a large volume of published content and established slug-b
 - Select individual public taxonomies with UI support
 - Use each selected type's registered rewrite slug for the ID-based route
 - Choose `/post/123/` or `/post-123/`
-- Optionally redirect legacy slug URLs to the current ID-based permalink
+- Optionally redirect legacy slug and alternate ID-format URLs to the current ID-based permalink
 - Preserve Polylang language URLs using the language home URLs Polylang actually exposes
 - Flush rewrite rules automatically when settings change
 
