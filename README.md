@@ -50,7 +50,7 @@ The plugin focuses on posts, custom post types, and taxonomies where ID-based pe
 
 No. Slug-Free Permalinks intentionally avoids aggressive 404-based slug guessing.
 
-Redirects only run when WordPress can already resolve the legacy request. This design keeps redirects lightweight, predictable, and compatible with standard WordPress routing.
+Redirects use content that WordPress already resolves. When enabled, unresolved URLs in the other ID format (slash or hyphen) can also redirect to the current format. Existing valid routes take priority; unrelated 404 URLs are not searched.
 
 ---
 
