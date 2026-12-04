@@ -144,7 +144,7 @@ final class PTID_Permalink_Plugin {
 	 */
 	public function filter_permalink( string $post_link, $post ): string {
 
-		if ( $post instanceof WP_Post && 'post' === $post->post_type && str_contains( $post_link, '%sfp_slug%' ) ) {
+		if ( $post instanceof WP_Post && 'post' === $post->post_type && ! in_array( 'post', $this->get_enabled_post_types(), true ) && str_contains( $post_link, '%sfp_slug%' ) ) {
 			$field = $this->get_settings()['custom_fields']['post'] ?? null;
 			$identifier = null === $field ? (string) $post->ID : $this->get_custom_identifier( $post, $field['key'], $field['fallback'] );
 			return str_replace( '%sfp_slug%', $identifier, $post_link );
@@ -171,7 +171,7 @@ final class PTID_Permalink_Plugin {
 
 		$identifier = (string) $post_context['ID'];
 		$field      = $this->get_settings()['custom_fields'][ $post_context['post_type'] ] ?? null;
-		if ( null !== $field && $post instanceof WP_Post ) {
+		if ( 'post' !== $post_context['post_type'] && null !== $field && $post instanceof WP_Post ) {
 			$identifier = $this->get_custom_identifier( $post, $field['key'], $field['fallback'] );
 		}
 
@@ -402,6 +402,9 @@ final class PTID_Permalink_Plugin {
 		$matched = array();
 		parse_str( (string) $wp->matched_query, $matched );
 		$native = isset( $matched['ptid_native_identifier'] );
+		if ( $native && in_array( 'post', $this->get_enabled_post_types(), true ) ) {
+			return;
+		}
 		if ( ! $native && ( empty( $matched['ptid_route'] ) || ! isset( $matched['ptid_identifier'], $matched['post_type'] ) ) ) {
 			return;
 		}
@@ -423,7 +426,7 @@ final class PTID_Permalink_Plugin {
 			if ( '' !== $home && str_starts_with( $path, $home . '/' ) ) {
 				$path = substr( $path, strlen( $home ) );
 			}
-			if ( trim( $path, '/' ) !== trim( $wp->request, '/' ) ) {
+			if ( ! $this->matches_custom_request_path( trim( $path, '/' ), trim( $wp->request, '/' ), $matched ) ) {
 				$id = 0;
 			}
 		}
@@ -438,6 +441,33 @@ final class PTID_Permalink_Plugin {
 			$wp->query_vars['post__in'] = array( 0 );
 			$wp->query_vars['ptid_custom_not_found'] = true;
 		}
+	}
+
+	/**
+	 * Checks the canonical path and core-recognized single post endpoints.
+	 *
+	 * @param string $canonical Canonical relative path.
+	 * @param string $request Requested relative path.
+	 * @param array  $vars Matched rewrite variables.
+	 * @return bool Whether the path belongs to the resolved post.
+	 */
+	private function matches_custom_request_path( string $canonical, string $request, array $vars ): bool {
+		if ( $canonical === $request ) {
+			return true;
+		}
+
+		global $wp_rewrite;
+		if ( ! empty( $vars['feed'] ) && in_array( $vars['feed'], array_merge( array( 'feed' ), $wp_rewrite->feeds ), true ) ) {
+			$feed_base = trim( $wp_rewrite->feed_base, '/' );
+			if ( in_array( $request, array( $canonical . '/' . $feed_base, $canonical . '/' . $feed_base . '/' . $vars['feed'], $canonical . '/' . $vars['feed'] ), true ) ) {
+				return true;
+			}
+		}
+
+		return ( ! empty( $vars['embed'] ) && $request === $canonical . '/embed' )
+			|| ( ! empty( $vars['tb'] ) && $request === $canonical . '/trackback' )
+			|| ( ! empty( $vars['page'] ) && 1 < absint( $vars['page'] ) && $request === $canonical . '/' . absint( $vars['page'] ) )
+			|| ( ! empty( $vars['cpage'] ) && $request === $canonical . '/' . $wp_rewrite->comments_pagination_base . '-' . absint( $vars['cpage'] ) );
 	}
 
 	/**
@@ -1685,9 +1715,15 @@ final class PTID_Permalink_Plugin {
 
 			foreach ( $post_types as $post_type ) {
 				$route_slug = preg_quote( $this->get_post_type_route_slug( $post_type ), '#' );
-				if ( isset( $this->get_settings()['custom_fields'][ $post_type ] ) ) {
+				if ( 'post' !== $post_type && isset( $this->get_settings()['custom_fields'][ $post_type ] ) ) {
 					add_rewrite_rule(
-						$prefix_pattern . $route_slug . $separator . '([A-Za-z0-9._~-]+)/?
+						$prefix_pattern . $route_slug . $separator . '([A-Za-z0-9._~-]+)/?$',
+						'index.php?post_type=' . $post_type . '&ptid_identifier=$matches[1]&' . self::REWRITE_MARKER,
+						'top'
+					);
+					continue;
+				}
+				add_rewrite_rule(
 					$prefix_pattern . $route_slug . $separator . '([0-9]+)/?$',
 					'index.php?post_type=' . $post_type . '&p=$matches[1]&' . self::REWRITE_MARKER,
 					'top'
