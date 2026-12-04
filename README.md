@@ -95,7 +95,7 @@ These are the supported minimum versions. Older WordPress and PHP releases are o
 1. In the WordPress admin screen, go to `Plugins > Add New`.
 2. Search for `Slug-Free Permalinks`.
 3. Click `Install Now`, then activate the plugin.
-4. Go to `Settings > Slug-Free Permalinks`.
+4. Go to `Settings > Permalinks` and find the Slug-Free Permalinks section.
 5. Choose the permalink format and the target post types or taxonomies.
 
 For manual installation, upload the `slug-free-permalinks` folder to `/wp-content/plugins/` and activate it from the `Plugins` screen.
