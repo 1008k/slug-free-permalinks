@@ -92,6 +92,7 @@ final class PTID_Permalink_Plugin {
 	 */
 	public static function bootstrap(): void {
 		$instance = new self();
+		add_action( 'init', array( $instance, 'register_custom_rewrite_tag' ), 9 );
 		add_action( 'init', array( $instance, 'register_rewrite_rules' ), 99 );
 		add_action( 'registered_post_type', array( $instance, 'refresh_rewrite_rules_after_registration' ), 10, 0 );
 		add_action( 'registered_taxonomy', array( $instance, 'refresh_rewrite_rules_after_registration' ), 10, 0 );
@@ -143,6 +144,12 @@ final class PTID_Permalink_Plugin {
 	 */
 	public function filter_permalink( string $post_link, $post ): string {
 
+		if ( $post instanceof WP_Post && 'post' === $post->post_type && str_contains( $post_link, '%sfp_slug%' ) ) {
+			$field = $this->get_settings()['custom_fields']['post'] ?? null;
+			$identifier = null === $field ? (string) $post->ID : $this->get_custom_identifier( $post, $field['key'], $field['fallback'] );
+			return str_replace( '%sfp_slug%', $identifier, $post_link );
+		}
+
 		if ( ! $this->is_feature_enabled() ) {
 			return $post_link;
 		}
@@ -170,6 +177,13 @@ final class PTID_Permalink_Plugin {
 
 		return $this->build_content_permalink( $post_type_slug, $identifier, $this->get_polylang_home_url_for_post( $post_context['ID'] ) );
 	}
+	/**
+	 * Registers the extension tag for the native permalink editor and rewrite engine.
+	 */
+	public function register_custom_rewrite_tag(): void {
+		add_rewrite_tag( '%sfp_slug%', '([^/]+)', 'ptid_native_identifier=' );
+	}
+
 	/**
 	 * Validates one URL segment without changing its spelling.
 	 *
@@ -374,6 +388,7 @@ final class PTID_Permalink_Plugin {
 		$query_vars[] = 'ptid_term_id';
 		$query_vars[] = 'ptid_route';
 		$query_vars[] = 'ptid_identifier';
+		$query_vars[] = 'ptid_native_identifier';
 
 		return $query_vars;
 	}
@@ -386,14 +401,21 @@ final class PTID_Permalink_Plugin {
 	public function resolve_custom_request( WP $wp ): void {
 		$matched = array();
 		parse_str( (string) $wp->matched_query, $matched );
-		if ( empty( $matched['ptid_route'] ) || ! isset( $matched['ptid_identifier'], $matched['post_type'] ) ) {
+		$native = isset( $matched['ptid_native_identifier'] );
+		if ( ! $native && ( empty( $matched['ptid_route'] ) || ! isset( $matched['ptid_identifier'], $matched['post_type'] ) ) ) {
 			return;
 		}
 
-		$type       = (string) $matched['post_type'];
-		$identifier = (string) $matched['ptid_identifier'];
+		$type       = $native ? 'post' : (string) $matched['post_type'];
+		$identifier = (string) ( $native ? $matched['ptid_native_identifier'] : $matched['ptid_identifier'] );
 		$field      = $this->get_settings()['custom_fields'][ $type ] ?? null;
 		$id         = null === $field ? 0 : $this->lookup_custom_identifier( $identifier, $type, $field['key'], $field['fallback'] );
+		if ( $native && null === $field && ctype_digit( $identifier ) && 0 < (int) $identifier && (string) (int) $identifier === $identifier ) {
+			$post = get_post( (int) $identifier );
+			if ( $post instanceof WP_Post && 'post' === $post->post_type && ( 'publish' === $post->post_status || ( 'private' === $post->post_status && current_user_can( 'read_post', $post->ID ) ) ) ) {
+				$id = $post->ID;
+			}
+		}
 
 		if ( $id ) {
 			$path = (string) wp_parse_url( get_permalink( $id ), PHP_URL_PATH );
@@ -407,7 +429,7 @@ final class PTID_Permalink_Plugin {
 		}
 
 		// Do not permit request parameters to override the resolved object.
-		foreach ( array( 'name', 'pagename', 'page_id', 'attachment', 'attachment_id', 'taxonomy', 'term', 'ptid_taxonomy', 'ptid_term_id', 'error' ) as $var ) {
+		foreach ( array( 'name', 'pagename', 'page_id', 'attachment', 'attachment_id', 'taxonomy', 'term', 'ptid_taxonomy', 'ptid_term_id', 'error', 'year', 'monthnum', 'day', 'hour', 'minute', 'second', 'category_name', 'cat', 'tag', 'tag_id', 'author', 'author_name' ) as $var ) {
 			unset( $wp->query_vars[ $var ] );
 		}
 		$wp->query_vars['post_type'] = $type;
@@ -578,6 +600,9 @@ final class PTID_Permalink_Plugin {
 					}
 				}
 			}
+			if ( isset( $input['custom_fields']['post'] ) ) {
+				$fields['post'] = $input['custom_fields']['post'];
+			}
 			$input['custom_fields'] = $fields;
 		}
 
@@ -663,6 +688,20 @@ final class PTID_Permalink_Plugin {
 		<p><?php echo esc_html__( 'Regular posts use the WordPress permalink structure above. Choose an identifier for each custom post type or taxonomy.', 'slug-free-permalinks' ); ?></p>
 		<table class="form-table" role="presentation">
 			<tbody>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Regular post custom field', 'slug-free-permalinks' ); ?></th>
+					<td>
+						<p class="description"><?php esc_html_e( 'Use %sfp_slug% in the WordPress custom structure above to enable this identifier. Choose a field whose values may be publicly visible in URLs.', 'slug-free-permalinks' ); ?></p>
+						<?php $native_field = $settings['custom_fields']['post'] ?? array(); ?>
+						<p><label for="ptid-native-key"><?php esc_html_e( 'Custom field name', 'slug-free-permalinks' ); ?></label><br />
+						<input type="text" id="ptid-native-key" name="<?php echo esc_attr( self::OPTION_NAME . '[custom_fields][post][key]' ); ?>" value="<?php echo esc_attr( $native_field['key'] ?? '' ); ?>" class="regular-text" /></p>
+						<p><label for="ptid-native-fallback"><?php esc_html_e( 'Fallback identifier', 'slug-free-permalinks' ); ?></label><br />
+						<select id="ptid-native-fallback" name="<?php echo esc_attr( self::OPTION_NAME . '[custom_fields][post][fallback]' ); ?>">
+							<option value="id" <?php selected( $native_field['fallback'] ?? 'id', 'id' ); ?>><?php esc_html_e( 'ID', 'slug-free-permalinks' ); ?></option>
+							<option value="slug" <?php selected( $native_field['fallback'] ?? 'id', 'slug' ); ?>><?php esc_html_e( 'Slug', 'slug-free-permalinks' ); ?></option>
+						</select></p>
+					</td>
+				</tr>
 				<tr>
 					<th scope="row"><label for="ptid-structure"><?php echo esc_html__( 'Permalink format', 'slug-free-permalinks' ); ?></label></th>
 					<td>
@@ -1238,8 +1277,8 @@ final class PTID_Permalink_Plugin {
 		}
 
 		$result = array();
-		foreach ( $post_types as $post_type ) {
-			if ( 'post' === $post_type || ! isset( $fields[ $post_type ] ) || ! is_array( $fields[ $post_type ] ) ) {
+		foreach ( array_unique( array_merge( array( 'post' ), $post_types ) ) as $post_type ) {
+			if ( ! isset( $fields[ $post_type ] ) || ! is_array( $fields[ $post_type ] ) ) {
 				continue;
 			}
 
@@ -1711,134 +1750,6 @@ final class PTID_Permalink_Plugin {
 				'enabled'         => $enabled,
 				'post_routes'     => $post_routes,
 				'custom_types'    => array_keys( $this->get_settings()['custom_fields'] ),
-				'taxonomy_routes' => $taxonomy_routes,
-				'path_prefixes'   => $this->get_rewrite_path_prefixes(),
-			)
-		);
-	}
-
-	/**
-	 * Persists the rewrite marker version and current rewrite signature.
-	 */
-	private function persist_rewrite_state(): void {
-		$structure  = $this->get_permalink_structure();
-		$post_types = $this->get_enabled_post_types();
-		$taxonomies = $this->get_enabled_taxonomies();
-		$enabled    = array() !== $post_types || array() !== $taxonomies;
-
-		update_option( self::REWRITE_MARKER_VERSION_OPTION, self::REWRITE_MARKER_VERSION, true );
-		update_option(
-			self::REWRITE_SIGNATURE_OPTION,
-			$this->build_rewrite_signature( $structure, $post_types, $taxonomies, $enabled ),
-			true
-		);
-	}
-
-	/**
-	 * Determines whether a query belongs to this plugin's rewrite rules.
-	 *
-	 * @param mixed $query Rewrite query value.
-	 * @return bool Whether the query belongs to this plugin.
-	 */
-	private function is_plugin_rewrite_query( $query ): bool {
-		if ( ! is_string( $query ) ) {
-			return false;
-		}
-
-		return false !== strpos( $query, '&' . self::REWRITE_MARKER )
-			&& (
-				0 === strpos( $query, 'index.php?ptid_taxonomy=' )
-				|| 0 === strpos( $query, 'index.php?post_type=' )
-			);
-	}
-
-	/**
-	 * Stores normalized settings in request-local caches.
-	 *
-	 * @param array $settings Normalized settings.
-	 * @return array Cached settings.
-	 */
-	private function prime_settings_cache( array $settings ): array {
-		$this->settings_cache            = wp_parse_args( $settings, self::default_settings() );
-		$this->enabled_post_types_cache  = null;
-		$this->enabled_taxonomies_cache  = null;
-		$this->permalink_structure_cache = null;
-
-		return $this->settings_cache;
-	}
-}
-
-PTID_Permalink_Plugin::bootstrap();
-register_activation_hook( __FILE__, array( 'PTID_Permalink_Plugin', 'activate' ) );
-register_deactivation_hook( __FILE__, array( 'PTID_Permalink_Plugin', 'deactivate' ) );
-,
-						'index.php?post_type=' . $post_type . '&ptid_identifier=$matches[1]&' . self::REWRITE_MARKER,
-						'top'
-					);
-					continue;
-				}
-				add_rewrite_rule(
-					$prefix_pattern . $route_slug . $separator . '([0-9]+)/?$',
-					'index.php?post_type=' . $post_type . '&p=$matches[1]&' . self::REWRITE_MARKER,
-					'top'
-				);
-			}
-
-			foreach ( $taxonomies as $taxonomy ) {
-				$route_slug = preg_quote( $this->get_taxonomy_route_slug( $taxonomy ), '#' );
-				add_rewrite_rule(
-					$prefix_pattern . $route_slug . $separator . '([0-9]+)/?$',
-					'index.php?ptid_taxonomy=' . $taxonomy . '&ptid_term_id=$matches[1]&' . self::REWRITE_MARKER,
-					'top'
-				);
-			}
-		}
-	}
-
-	/**
-	 * Removes rewrite rules previously registered by this plugin.
-	 */
-	private function remove_plugin_rewrite_rules(): void {
-		global $wp_rewrite;
-
-		foreach ( array( 'extra_rules_top', 'extra_rules' ) as $rules_property ) {
-			if ( ! isset( $wp_rewrite->{$rules_property} ) || ! is_array( $wp_rewrite->{$rules_property} ) ) {
-				continue;
-			}
-
-			foreach ( $wp_rewrite->{$rules_property} as $regex => $query ) {
-				if ( $this->is_plugin_rewrite_query( $query ) ) {
-					unset( $wp_rewrite->{$rules_property}[ $regex ] );
-				}
-			}
-		}
-	}
-
-	/**
-	 * Builds a signature for the rewrite rules generated by current settings.
-	 *
-	 * @param string $structure  Permalink structure name.
-	 * @param array  $post_types Enabled post type names.
-	 * @param array  $taxonomies Enabled taxonomy names.
-	 * @param bool   $enabled    Whether routing is enabled.
-	 * @return string Rewrite signature.
-	 */
-	private function build_rewrite_signature( string $structure, array $post_types, array $taxonomies, bool $enabled ): string {
-		$post_routes = array();
-		foreach ( $post_types as $post_type ) {
-			$post_routes[ $post_type ] = $this->get_post_type_route_slug( $post_type );
-		}
-
-		$taxonomy_routes = array();
-		foreach ( $taxonomies as $taxonomy ) {
-			$taxonomy_routes[ $taxonomy ] = $this->get_taxonomy_route_slug( $taxonomy );
-		}
-
-		return (string) wp_json_encode(
-			array(
-				'structure'       => $structure,
-				'enabled'         => $enabled,
-				'post_routes'     => $post_routes,
 				'taxonomy_routes' => $taxonomy_routes,
 				'path_prefixes'   => $this->get_rewrite_path_prefixes(),
 			)
