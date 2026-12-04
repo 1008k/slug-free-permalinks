@@ -406,6 +406,50 @@ foreach ( array( '/%year%/%monthnum%/%postname%/', '/%category%/%postname%/' ) a
 $GLOBALS['wp_rewrite']->set_permalink_structure( $original_wp_structure );
 update_option( $settings_option, $settings );
 
+// Exercise alternate-format resolution without replacing native rewrite rules.
+$previous_target = new ReflectionMethod( PTID_Permalink_Plugin::class, 'get_previous_format_target' );
+$previous_target->setAccessible( true );
+foreach ( array( 'slash', 'hyphen' ) as $format ) {
+	$format_settings              = $settings;
+	$format_settings['structure'] = $format;
+	update_option( $settings_option, $format_settings );
+	$format_plugin = new PTID_Permalink_Plugin();
+	$current_sep   = 'slash' === $format ? '/' : '-';
+	$previous_sep  = 'slash' === $format ? '-' : '/';
+
+	foreach ( array( 'post' => $created_post_id, 'books/archive' => $custom_post_id, 'category' => $term_id, 'genres/archive' => $custom_term_id ) as $slug => $id ) {
+		ptid_studio_assert_same(
+			home_url( '/' . $slug . $current_sep . $id . '/' ),
+			$previous_target->invoke( $format_plugin, home_url( '/' . $slug . $previous_sep . $id . '/?utm_source=legacy' ) ),
+			'Previous ID format must resolve to the current canonical URL.'
+		);
+	}
+
+	ptid_studio_assert_same(
+		'',
+		$previous_target->invoke( $format_plugin, home_url( '/unknown' . $previous_sep . $created_post_id . '/' ) ),
+		'Unrelated routes must not be redirected.'
+	);
+	ptid_studio_assert_same(
+		'',
+		$previous_target->invoke( $format_plugin, home_url( '/books/archive' . $previous_sep . $created_post_id . '/' ) ),
+		'Previous format must not resolve a post from another post type.'
+	);
+	ptid_studio_assert_same(
+		'',
+		$previous_target->invoke( $format_plugin, home_url( '/en/post' . $previous_sep . $created_post_id . '/' ) ),
+		'A language prefix must match the canonical URL.'
+	);
+	$format_settings['redirect_legacy'] = false;
+	update_option( $settings_option, $format_settings );
+	ptid_studio_assert_same(
+		'',
+		$previous_target->invoke( new PTID_Permalink_Plugin(), home_url( '/post' . $previous_sep . $created_post_id . '/' ) ),
+		'Disabled legacy redirects must not resolve the previous format.'
+	);
+}
+update_option( $settings_option, $settings );
+
 $legacy_settings = array(
 	'structure'       => 'unexpected-format',
 	'post_types'      => 'not-an-array',
