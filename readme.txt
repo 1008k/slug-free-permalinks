@@ -63,7 +63,7 @@ Known limitations:
 1. In the WordPress admin screen, go to `Plugins > Add New`.
 2. Search for `Slug-Free Permalinks`.
 3. Click `Install Now`, then activate the plugin.
-4. Go to `Settings > Slug-Free Permalinks`.
+4. Go to `Settings > Permalinks` and find the Slug-Free Permalinks section.
 5. Choose a permalink format.
 6. Check the post types and taxonomies you want to convert to ID-based permalinks.
 7. Optionally enable legacy permalink redirects.
