@@ -163,6 +163,121 @@ final class PTID_Permalink_Plugin {
 		return $this->build_content_permalink( $post_type_slug, $post_context['ID'], $this->get_polylang_home_url_for_post( $post_context['ID'] ) );
 	}
 	/**
+	 * Validates one URL segment without changing its spelling.
+	 *
+	 * @param mixed $value Stored value or requested identifier.
+	 * @return bool Whether the value is usable.
+	 */
+	private function is_valid_identifier( $value ): bool {
+		return is_string( $value ) && strlen( $value ) <= 200
+			&& '.' !== $value && '..' !== $value
+			&& 1 === preg_match( '/\\A[A-Za-z0-9._~-]+\\z/D', $value );
+	}
+
+	/**
+	 * Reads a single existing metadata value or returns the configured fallback.
+	 *
+	 * @param WP_Post $post     Post object.
+	 * @param string  $meta_key Metadata key.
+	 * @param string  $fallback Fallback mode.
+	 * @return string URL identifier.
+	 */
+	private function get_custom_identifier( WP_Post $post, string $meta_key, string $fallback ): string {
+		$values = get_post_meta( $post->ID, $meta_key, false );
+		if ( 1 === count( $values ) && $this->is_valid_identifier( $values[0] ) ) {
+			return $values[0];
+		}
+
+		if ( 'slug' === $fallback && $this->is_valid_identifier( $post->post_name ) ) {
+			return $post->post_name;
+		}
+
+		return (string) $post->ID;
+	}
+
+	/**
+	 * Finds a unique identifier owner within a single post type.
+	 *
+	 * @param string $identifier Requested identifier.
+	 * @param string $post_type  Target post type.
+	 * @param string $meta_key   Metadata key.
+	 * @param string $fallback   Fallback mode.
+	 * @return int Post ID, or zero when missing or ambiguous.
+	 */
+	private function lookup_custom_identifier( string $identifier, string $post_type, string $meta_key, string $fallback ): int {
+		if ( '' === $meta_key || ! $this->is_valid_identifier( $identifier ) ) {
+			return 0;
+		}
+
+		// Never truncate a candidate set and then assume its remaining owner is unique.
+		$limit = 100;
+		$ids   = get_posts(
+			array(
+				'post_type'        => $post_type,
+				'post_status'      => array( 'publish', 'private' ),
+				'meta_key'         => $meta_key, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Scoped to a configured identifier route.
+				'meta_value'       => $identifier, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Scoped to a configured identifier route.
+				'posts_per_page'   => $limit,
+				'fields'           => 'ids',
+				'suppress_filters' => true,
+			)
+		);
+		if ( count( $ids ) >= $limit ) {
+			return 0;
+		}
+
+		// Numeric identifiers can also be a different post's fallback ID.
+		if ( ctype_digit( $identifier ) && (string) (int) $identifier === $identifier ) {
+			$ids[] = (int) $identifier;
+		}
+
+		// Slug lookups must include every candidate, including hierarchical CPTs.
+		$slug_ids = get_posts(
+			array(
+				'post_type'        => $post_type,
+				'post_status'      => array( 'publish', 'private' ),
+				'post_name__in'    => array( $identifier ),
+				'posts_per_page'   => $limit,
+				'fields'           => 'ids',
+				'suppress_filters' => true,
+			)
+		);
+		if ( count( $slug_ids ) >= $limit ) {
+			return 0;
+		}
+
+		$owner = 0;
+		foreach ( array_unique( array_merge( $ids, $slug_ids ) ) as $id ) {
+			$post = get_post( (int) $id );
+			if ( ! ( $post instanceof WP_Post ) || $post_type !== $post->post_type || ! in_array( $post->post_status, array( 'publish', 'private' ), true ) ) {
+				continue;
+			}
+
+			if ( $identifier !== $this->get_custom_identifier( $post, $meta_key, $fallback ) ) {
+				continue;
+			}
+
+			if ( 0 !== $owner ) {
+				return 0;
+			}
+			$owner = (int) $post->ID;
+		}
+
+		if ( 0 !== $owner ) {
+			foreach ( $slug_ids as $id ) {
+				if ( (int) $id !== $owner ) {
+					return 0;
+				}
+			}
+			if ( 'private' === get_post_status( $owner ) && ! current_user_can( 'read_post', $owner ) ) {
+				return 0;
+			}
+		}
+
+		return $owner;
+	}
+
+	/**
 	 * Replaces a term permalink with its configured ID-based form.
 	 *
 	 * @param string  $term_link Existing term permalink.
