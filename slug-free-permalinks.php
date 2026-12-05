@@ -27,7 +27,6 @@ final class PTID_Permalink_Plugin {
 
 	private const PLUGIN_VERSION                = '1.8.0';
 	private const OPTION_NAME                   = 'ptid_permalink_settings';
-	private const MENU_SLUG                     = 'ptid-permalink-settings';
 	private const REWRITE_MARKER                = 'ptid_route=1';
 	private const REWRITE_MARKER_VERSION        = '2';
 	private const REWRITE_MARKER_VERSION_OPTION = 'ptid_rewrite_marker_version';
@@ -93,6 +92,7 @@ final class PTID_Permalink_Plugin {
 	 */
 	public static function bootstrap(): void {
 		$instance = new self();
+		add_action( 'init', array( $instance, 'register_custom_rewrite_tag' ), 9 );
 		add_action( 'init', array( $instance, 'register_rewrite_rules' ), 99 );
 		add_action( 'registered_post_type', array( $instance, 'refresh_rewrite_rules_after_registration' ), 10, 0 );
 		add_action( 'registered_taxonomy', array( $instance, 'refresh_rewrite_rules_after_registration' ), 10, 0 );
@@ -101,12 +101,15 @@ final class PTID_Permalink_Plugin {
 		add_filter( 'post_type_link', array( $instance, 'filter_permalink' ), 10, 2 );
 		add_filter( 'term_link', array( $instance, 'filter_term_link' ), 10, 3 );
 		add_filter( 'query_vars', array( $instance, 'register_query_vars' ) );
+		add_action( 'parse_request', array( $instance, 'resolve_custom_request' ), 9 );
 		add_action( 'parse_request', array( $instance, 'resolve_term_request' ) );
+		add_filter( 'pre_handle_404', array( $instance, 'handle_custom_404' ), 10, 2 );
+		add_filter( 'post_rewrite_rules', array( $instance, 'add_custom_post_pagination_rules' ) );
+		add_filter( 'url_to_postid', array( $instance, 'filter_url_to_postid' ) );
 		add_action( 'template_redirect', array( $instance, 'redirect_legacy_permalink' ), 9 );
 		add_action( 'admin_init', array( $instance, 'register_settings' ) );
 		add_action( 'admin_init', array( $instance, 'normalize_stored_settings' ) );
-		add_action( 'admin_menu', array( $instance, 'register_settings_page' ) );
-		add_action( 'admin_enqueue_scripts', array( $instance, 'enqueue_admin_assets' ) );
+		add_action( 'load-options-permalink.php', array( $instance, 'save_permalink_settings' ) );
 		add_filter(
 			'plugin_action_links_' . plugin_basename( __FILE__ ),
 			array( $instance, 'add_settings_link' )
@@ -143,6 +146,12 @@ final class PTID_Permalink_Plugin {
 	 */
 	public function filter_permalink( string $post_link, $post ): string {
 
+		if ( $post instanceof WP_Post && 'post' === $post->post_type && ! in_array( 'post', $this->get_enabled_post_types(), true ) && str_contains( $post_link, '%sfp_slug%' ) ) {
+			$field = $this->get_settings()['custom_fields']['post'] ?? null;
+			$identifier = null === $field ? (string) $post->ID : $this->get_custom_identifier( $post, $field['key'], $field['fallback'] );
+			return str_replace( '%sfp_slug%', $identifier, $post_link );
+		}
+
 		if ( ! $this->is_feature_enabled() ) {
 			return $post_link;
 		}
@@ -162,8 +171,136 @@ final class PTID_Permalink_Plugin {
 
 		$post_type_slug = $this->get_post_type_route_slug( $post_context['post_type'] );
 
-		return $this->build_content_permalink( $post_type_slug, $post_context['ID'], $this->get_polylang_home_url_for_post( $post_context['ID'] ) );
+		$identifier = (string) $post_context['ID'];
+		$field      = $this->get_settings()['custom_fields'][ $post_context['post_type'] ] ?? null;
+		if ( 'post' !== $post_context['post_type'] && null !== $field && $post instanceof WP_Post ) {
+			$identifier = $this->get_custom_identifier( $post, $field['key'], $field['fallback'] );
+		}
+
+		return $this->build_content_permalink( $post_type_slug, $identifier, $this->get_polylang_home_url_for_post( $post_context['ID'] ) );
 	}
+	/**
+	 * Registers the extension tag for the native permalink editor and rewrite engine.
+	 */
+	public function register_custom_rewrite_tag(): void {
+		add_rewrite_tag( '%sfp_slug%', '([^/]+)', 'ptid_native_identifier=' );
+	}
+
+	/**
+	 * Validates one URL segment without changing its spelling.
+	 *
+	 * @param mixed $value Stored value or requested identifier.
+	 * @return bool Whether the value is usable.
+	 */
+	private function is_valid_identifier( $value ): bool {
+		return is_string( $value ) && strlen( $value ) <= 200
+			&& '.' !== $value && '..' !== $value
+			&& 1 === preg_match( '/\\A[A-Za-z0-9._~-]+\\z/D', $value );
+	}
+
+	/**
+	 * Reads a single existing metadata value or returns the configured fallback.
+	 *
+	 * @param WP_Post $post     Post object.
+	 * @param string  $meta_key Metadata key.
+	 * @param string  $fallback Fallback mode.
+	 * @return string URL identifier.
+	 */
+	private function get_custom_identifier( WP_Post $post, string $meta_key, string $fallback ): string {
+		$values = get_post_meta( $post->ID, $meta_key, false );
+		if ( 1 === count( $values ) && $this->is_valid_identifier( $values[0] ) ) {
+			return $values[0];
+		}
+
+		if ( 'slug' === $fallback && $this->is_valid_identifier( $post->post_name ) ) {
+			return $post->post_name;
+		}
+
+		return (string) $post->ID;
+	}
+
+	/**
+	 * Finds a unique identifier owner within a single post type.
+	 *
+	 * @param string $identifier Requested identifier.
+	 * @param string $post_type  Target post type.
+	 * @param string $meta_key   Metadata key.
+	 * @param string $fallback   Fallback mode.
+	 * @return int Post ID, or zero when missing or ambiguous.
+	 */
+	private function lookup_custom_identifier( string $identifier, string $post_type, string $meta_key, string $fallback ): int {
+		if ( '' === $meta_key || ! $this->is_valid_identifier( $identifier ) ) {
+			return 0;
+		}
+
+		// Never truncate a candidate set and then assume its remaining owner is unique.
+		$limit = 100;
+		$ids   = get_posts(
+			array(
+				'post_type'        => $post_type,
+				'post_status'      => array( 'publish', 'private' ),
+				'meta_key'         => $meta_key, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Scoped to a configured identifier route.
+				'meta_value'       => $identifier, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Scoped to a configured identifier route.
+				'posts_per_page'   => $limit,
+				'fields'           => 'ids',
+				'suppress_filters' => true,
+			)
+		);
+		if ( count( $ids ) >= $limit ) {
+			return 0;
+		}
+
+		// Numeric identifiers can also be a different post's fallback ID.
+		if ( ctype_digit( $identifier ) && 0 < (int) $identifier && (string) (int) $identifier === $identifier ) {
+			$ids[] = (int) $identifier;
+		}
+
+		// Slug lookups must include every candidate, including hierarchical CPTs.
+		$slug_ids = get_posts(
+			array(
+				'post_type'        => $post_type,
+				'post_status'      => array( 'publish', 'private' ),
+				'post_name__in'    => array( $identifier ),
+				'posts_per_page'   => $limit,
+				'fields'           => 'ids',
+				'suppress_filters' => true,
+			)
+		);
+		if ( count( $slug_ids ) >= $limit ) {
+			return 0;
+		}
+
+		$owner = 0;
+		foreach ( array_unique( array_merge( $ids, $slug_ids ) ) as $id ) {
+			$post = get_post( (int) $id );
+			if ( ! ( $post instanceof WP_Post ) || $post_type !== $post->post_type || ! in_array( $post->post_status, array( 'publish', 'private' ), true ) ) {
+				continue;
+			}
+
+			if ( $identifier !== $this->get_custom_identifier( $post, $meta_key, $fallback ) ) {
+				continue;
+			}
+
+			if ( 0 !== $owner ) {
+				return 0;
+			}
+			$owner = (int) $post->ID;
+		}
+
+		if ( 0 !== $owner ) {
+			foreach ( $slug_ids as $id ) {
+				if ( (int) $id !== $owner ) {
+					return 0;
+				}
+			}
+			if ( 'private' === get_post_status( $owner ) && ! current_user_can( 'read_post', $owner ) ) {
+				return 0;
+			}
+		}
+
+		return $owner;
+	}
+
 	/**
 	 * Replaces a term permalink with its configured ID-based form.
 	 *
@@ -203,12 +340,8 @@ final class PTID_Permalink_Plugin {
 		$this->register_rewrite_rules_for( $structure, $post_types, $taxonomies, $enabled );
 		$this->rewrite_rules_registered = true;
 
-		if (
-			(string) get_option( self::REWRITE_SIGNATURE_OPTION, '' ) !== $signature
-			|| self::REWRITE_MARKER_VERSION !== (string) get_option( self::REWRITE_MARKER_VERSION_OPTION, '' )
-		) {
-			$this->rewrite_rules_flush_pending = true;
-		}
+		$this->rewrite_rules_flush_pending = (string) get_option( self::REWRITE_SIGNATURE_OPTION, '' ) !== $signature
+			|| self::REWRITE_MARKER_VERSION !== (string) get_option( self::REWRITE_MARKER_VERSION_OPTION, '' );
 	}
 
 	/**
@@ -252,8 +385,226 @@ final class PTID_Permalink_Plugin {
 		$query_vars[] = 'ptid_taxonomy';
 		$query_vars[] = 'ptid_term_id';
 		$query_vars[] = 'ptid_route';
+		$query_vars[] = 'ptid_identifier';
+		$query_vars[] = 'ptid_native_identifier';
+		$query_vars[] = 'ptid_previous_format';
 
 		return $query_vars;
+	}
+
+	/**
+	 * Resolves only a matched custom rewrite, not arbitrary query parameters.
+	 *
+	 * @param WP $wp Current WordPress request.
+	 */
+	public function resolve_custom_request( WP $wp ): void {
+		$matched = array();
+		parse_str( (string) $wp->matched_query, $matched );
+		$native = isset( $matched['ptid_native_identifier'] );
+		
+		if ( ! $native && ( empty( $matched['ptid_route'] ) || ! isset( $matched['ptid_identifier'], $matched['post_type'] ) ) ) {
+			return;
+		}
+
+		$type = $native ? 'post' : (string) $matched['post_type'];
+		$id   = $this->resolve_matched_identifier( $matched, $wp->request );
+
+		// Do not permit request parameters to override the resolved object.
+		foreach ( array( 'name', 'pagename', 'page_id', 'attachment', 'attachment_id', 'taxonomy', 'term', 'ptid_taxonomy', 'ptid_term_id', 'error', 'year', 'monthnum', 'day', 'hour', 'minute', 'second', 'category_name', 'cat', 'tag', 'tag_id', 'author', 'author_name' ) as $var ) {
+			unset( $wp->query_vars[ $var ] );
+		}
+		foreach ( array( 'feed', 'embed', 'tb', 'page', 'cpage' ) as $endpoint ) {
+			if ( isset( $matched[ $endpoint ] ) ) {
+				$wp->query_vars[ $endpoint ] = $matched[ $endpoint ];
+			} else {
+				unset( $wp->query_vars[ $endpoint ] );
+			}
+		}
+		$wp->query_vars['post_type'] = $type;
+		$wp->query_vars['p']         = $id;
+		if ( ! $id ) {
+			$wp->query_vars['post__in'] = array( 0 );
+			$wp->query_vars['ptid_custom_not_found'] = true;
+		}
+	}
+
+	/**
+	 * Resolves a matched identifier and verifies its canonical path.
+	 *
+	 * @param array  $matched Matched rewrite variables.
+	 * @param string $request Path relative to site home.
+	 * @return int Resolved post ID.
+	 */
+	private function resolve_matched_identifier( array $matched, string $request ): int {
+		$native = isset( $matched['ptid_native_identifier'] );
+		if ( $native && in_array( 'post', $this->get_enabled_post_types(), true ) ) {
+			return 0;
+		}
+		if ( ! $native && ( empty( $matched['ptid_route'] ) || ! isset( $matched['ptid_identifier'], $matched['post_type'] ) ) ) {
+			return 0;
+		}
+
+		$type       = $native ? 'post' : (string) $matched['post_type'];
+		$identifier = (string) ( $native ? $matched['ptid_native_identifier'] : $matched['ptid_identifier'] );
+		$field      = $this->get_settings()['custom_fields'][ $type ] ?? null;
+		$id         = null === $field ? 0 : $this->lookup_custom_identifier( $identifier, $type, $field['key'], $field['fallback'] );
+		if ( $native && null === $field && ctype_digit( $identifier ) && 0 < (int) $identifier && (string) (int) $identifier === $identifier ) {
+			$post = get_post( (int) $identifier );
+			if ( $post instanceof WP_Post && 'post' === $post->post_type && ( 'publish' === $post->post_status || ( 'private' === $post->post_status && current_user_can( 'read_post', $post->ID ) ) ) ) {
+				$id = $post->ID;
+			}
+		}
+
+		if ( $id ) {
+			$path = (string) wp_parse_url( get_permalink( $id ), PHP_URL_PATH );
+			$home = rtrim( (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH ), '/' );
+			if ( '' !== $home && str_starts_with( $path, $home . '/' ) ) {
+				$path = substr( $path, strlen( $home ) );
+			}
+			if ( ! $native && ! empty( $matched['ptid_previous_format'] ) && $this->should_redirect_legacy_requests() ) {
+				$current = 'hyphen' === $this->get_permalink_structure() ? '-' : '/';
+				$other   = '-' === $current ? '/' : '-';
+				$suffix  = $current . $identifier;
+				$path    = rtrim( $path, '/' );
+				if ( str_ends_with( $path, $suffix ) ) {
+					$path = substr( $path, 0, -strlen( $suffix ) ) . $other . $identifier;
+				}
+			}
+			if ( ! $this->matches_custom_request_path( trim( $path, '/' ), trim( $request, '/' ), $matched ) ) {
+				$id = 0;
+			}
+		}
+
+		return $id;
+	}
+
+	/**
+	 * Complements native pagination rules when the custom tag is the only identifier.
+	 *
+	 * @param array $rules Post rewrite rules.
+	 * @return array Updated rules.
+	 */
+	public function add_custom_post_pagination_rules( array $rules ): array {
+		$structure = (string) get_option( 'permalink_structure', '' );
+		if ( false === strpos( $structure, '%sfp_slug%' ) ) {
+			return $rules;
+		}
+
+		// Core already generated a post pagination rule for this structure.
+		foreach ( $rules as $query ) {
+			if ( false !== strpos( $query, 'ptid_native_identifier=' ) && false !== strpos( $query, '&page=' ) ) {
+				return $rules;
+			}
+		}
+
+		$updated = array();
+		foreach ( $rules as $regex => $query ) {
+			if ( false !== strpos( $query, 'ptid_native_identifier=' )
+				&& false === strpos( $query, '&' )
+				&& preg_match( '#\\A(.+)/\\?\\$\\z#', $regex, $base )
+				&& preg_match_all( '/\\$matches\\[([0-9]+)\\]/', $query, $indices )
+			) {
+				$next_index = max( array_map( 'intval', $indices[1] ) ) + 1;
+
+				$updated[ $base[1] . '/([0-9]+)/?$' ] = $query . '&page=$matches[' . $next_index . ']';
+			}
+			$updated[ $regex ] = $query;
+		}
+
+		return $updated;
+	}
+
+
+	/**
+	 * Resolves verified custom permalinks for core consumers such as oEmbed.
+	 *
+	 * @param string $url Input URL.
+	 * @return string Original URL or equivalent native post query URL.
+	 */
+	public function filter_url_to_postid( string $url ): string {
+		$settings = $this->get_settings();
+		if ( array() === $settings['custom_fields'] && ! str_contains( (string) get_option( 'permalink_structure' ), '%sfp_slug%' ) ) {
+			return $url;
+		}
+
+		$home = wp_parse_url( home_url( '/' ) );
+		$parts = wp_parse_url( $url );
+		if ( ! is_array( $parts ) || ! is_array( $home ) || empty( $parts['host'] ) || strtolower( $parts['host'] ) !== strtolower( $home['host'] ?? '' ) || ( $parts['port'] ?? null ) !== ( $home['port'] ?? null ) ) {
+			return $url;
+		}
+		$path = trim( $parts['path'] ?? '', '/' );
+		$base = trim( $home['path'] ?? '', '/' );
+		if ( '' !== $base ) {
+			if ( ! str_starts_with( $path, $base . '/' ) ) {
+				return $url;
+			}
+			$path = substr( $path, strlen( $base ) + 1 );
+		}
+		if ( '' === $path ) {
+			return $url;
+		}
+
+		global $wp_rewrite;
+		foreach ( (array) $wp_rewrite->wp_rewrite_rules() as $regex => $query ) {
+			if ( 1 !== preg_match( '#^' . str_replace( '#', '\\#', $regex ) . '#', $path, $matches ) ) {
+				continue;
+			}
+			if ( ! str_contains( $query, 'ptid_identifier=' ) && ! str_contains( $query, 'ptid_native_identifier=' ) ) {
+				break;
+			}
+			$query = preg_replace( '/^.+?\\?/', '', $query );
+			parse_str( WP_MatchesMapRegex::apply( $query, $matches ), $vars );
+			$id = $this->resolve_matched_identifier( $vars, $path );
+			return $id ? add_query_arg( 'p', $id, home_url( '/' ) ) : '';
+		}
+
+		return $url;
+	}
+
+	/**
+	 * Checks the canonical path and core-recognized single post endpoints.
+	 *
+	 * @param string $canonical Canonical relative path.
+	 * @param string $request Requested relative path.
+	 * @param array  $vars Matched rewrite variables.
+	 * @return bool Whether the path belongs to the resolved post.
+	 */
+	private function matches_custom_request_path( string $canonical, string $request, array $vars ): bool {
+		if ( $canonical === $request ) {
+			return true;
+		}
+
+		global $wp_rewrite;
+		if ( ! empty( $vars['feed'] ) && in_array( $vars['feed'], array_merge( array( 'feed' ), $wp_rewrite->feeds ), true ) ) {
+			$feed_base = trim( $wp_rewrite->feed_base, '/' );
+			if ( in_array( $request, array( $canonical . '/' . $feed_base, $canonical . '/' . $feed_base . '/' . $vars['feed'], $canonical . '/' . $vars['feed'] ), true ) ) {
+				return true;
+			}
+		}
+
+		return ( ! empty( $vars['embed'] ) && $request === $canonical . '/embed' )
+			|| ( ! empty( $vars['tb'] ) && $request === $canonical . '/trackback' )
+			|| ( ! empty( $vars['page'] ) && 1 < absint( $vars['page'] ) && $request === $canonical . '/' . absint( $vars['page'] ) )
+			|| ( ! empty( $vars['cpage'] ) && $request === $canonical . '/' . $wp_rewrite->comments_pagination_base . '-' . absint( $vars['cpage'] ) );
+	}
+
+	/**
+	 * Forces ambiguous or invalid custom routes to return 404.
+	 *
+	 * @param mixed    $preempt Existing preemption.
+	 * @param WP_Query $query   Main query.
+	 * @return mixed
+	 */
+	public function handle_custom_404( $preempt, WP_Query $query ) {
+		if ( ! $query->get( 'ptid_custom_not_found' ) ) {
+			return $preempt;
+		}
+		$query->set_404();
+		status_header( 404 );
+		nocache_headers();
+		remove_action( 'template_redirect', 'redirect_canonical' );
+		remove_action( 'template_redirect', 'wp_old_slug_redirect' );
+		return true;
 	}
 
 	/**
@@ -295,12 +646,38 @@ final class PTID_Permalink_Plugin {
 	 * Registers the plugin setting and its sanitizer.
 	 */
 	public function register_settings(): void {
-
-		register_setting(
-			'ptid_permalink_settings_group',
-			self::OPTION_NAME,
-			array( $this, 'sanitize_settings' )
+		add_settings_section(
+			'ptid_permalink_settings',
+			__( 'Slug-Free Permalinks', 'slug-free-permalinks' ),
+			array( $this, 'render_settings_page' ),
+			'permalink'
 		);
+	}
+
+	/**
+	 * Saves plugin settings from the native permalink form.
+	 */
+	public function save_permalink_settings(): void {
+		if ( ! current_user_can( 'manage_options' ) || ! isset( $_POST[ self::OPTION_NAME ] ) ) {
+			return;
+		}
+
+		check_admin_referer( 'update-permalink' );
+
+		// All fields are validated against the registered content types in sanitize_settings().
+		$input = wp_unslash( $_POST[ self::OPTION_NAME ] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		if ( ! is_array( $input ) ) {
+			return;
+		}
+
+		$input['native_structure'] = isset( $_POST['permalink_structure'] ) && is_string( $_POST['permalink_structure'] )
+			? sanitize_text_field( wp_unslash( $_POST['permalink_structure'] ) )
+			: '';
+		$input['native_selection'] = isset( $_POST['selection'] ) && is_string( $_POST['selection'] )
+			? sanitize_text_field( wp_unslash( $_POST['selection'] ) )
+			: '';
+
+		$this->store_settings( $this->sanitize_settings( $input ) );
 	}
 
 	/**
@@ -321,56 +698,28 @@ final class PTID_Permalink_Plugin {
 		}
 
 		if ( $settings !== $normalized ) {
-			update_option( self::OPTION_NAME, $normalized );
-			$this->register_rewrite_rules_for(
-				$normalized['structure'],
-				$normalized['post_types'],
-				$normalized['taxonomies'],
-				$this->has_enabled_targets( $normalized )
-			);
-			flush_rewrite_rules();
-			$this->prime_settings_cache( $normalized );
-			$this->persist_rewrite_state();
+			$this->store_settings( $normalized );
 		}
 	}
 
 	/**
-	 * Registers the settings page.
-	 */
-	public function register_settings_page(): void {
-		add_options_page(
-			__( 'Slug-Free Permalinks', 'slug-free-permalinks' ),
-			__( 'Slug-Free Permalinks', 'slug-free-permalinks' ),
-			'manage_options',
-			self::MENU_SLUG,
-			array( $this, 'render_settings_page' )
-		);
-	}
-
-	/**
-	 * Enqueues assets only on the plugin settings screen.
+	 * Persists settings before refreshing request-local state and rewrite rules.
 	 *
-	 * @param string $hook_suffix Current admin page hook suffix.
+	 * @param array $settings Validated settings.
 	 */
-	public function enqueue_admin_assets( string $hook_suffix ): void {
-		if ( 'settings_page_' . self::MENU_SLUG !== $hook_suffix ) {
+	private function store_settings( array $settings ): void {
+		if ( get_option( self::OPTION_NAME ) === $settings ) {
 			return;
 		}
 
-		wp_enqueue_style(
-			'slug-free-permalinks-admin',
-			plugins_url( 'assets/admin.css', __FILE__ ),
-			array(),
-			self::PLUGIN_VERSION
-		);
+		if ( ! update_option( self::OPTION_NAME, $settings ) ) {
+			add_settings_error( self::OPTION_NAME, 'ptid_save_failed', __( 'Could not save permalink settings.', 'slug-free-permalinks' ) );
+			return;
+		}
 
-		wp_enqueue_script(
-			'slug-free-permalinks-admin',
-			plugins_url( 'assets/admin.js', __FILE__ ),
-			array(),
-			self::PLUGIN_VERSION,
-			true
-		);
+		$this->prime_settings_cache( $settings );
+		$this->register_rewrite_rules();
+		$this->flush_pending_rewrite_rules();
 	}
 
 	/**
@@ -380,7 +729,7 @@ final class PTID_Permalink_Plugin {
 	 * @return array Filtered plugin action links.
 	 */
 	public function add_settings_link( array $links ): array {
-		$url = admin_url( 'options-general.php?page=' . self::MENU_SLUG );
+		$url = admin_url( 'options-permalink.php' );
 		array_unshift(
 			$links,
 			'<a href="' . esc_url( $url ) . '">' . esc_html__( 'Settings', 'slug-free-permalinks' ) . '</a>'
@@ -397,41 +746,66 @@ final class PTID_Permalink_Plugin {
 	 */
 	public function sanitize_settings( $input ): array {
 		$previous = $this->get_settings();
+		if ( ! is_array( $input ) ) {
+			return $previous;
+		}
 
-		$settings  = array(
-			'structure'       => $this->sanitize_structure( $input['structure'] ?? '' ),
-			'post_types'      => $this->sanitize_enabled_items(
-				$input['post_types'] ?? array(),
-				array_keys( $this->get_available_post_types() )
-			),
-			'taxonomies'      => $this->sanitize_enabled_items(
-				$input['taxonomies'] ?? array(),
-				array_keys( $this->get_available_taxonomies() )
-			),
-			'redirect_legacy' => ! empty( $input['redirect_legacy'] ),
-		);
+		if ( isset( $input['post_modes'] ) && is_array( $input['post_modes'] ) ) {
+			$input['post_types'] = array();
+			$fields              = array();
+			foreach ( $this->get_available_post_types() as $type => $object ) {
+				if ( 'post' === $type ) {
+					continue;
+				}
+				$mode = $input['post_modes'][ $type ] ?? '';
+				if ( 'id' === $mode || 'custom' === $mode ) {
+					$input['post_types'][] = $type;
+				}
+				if ( 'custom' === $mode ) {
+					$fields[ $type ] = $input['custom_fields'][ $type ] ?? array();
+					if ( ! isset( $this->normalize_custom_fields( $fields, array( $type ) )[ $type ] ) ) {
+						add_settings_error( self::OPTION_NAME, 'ptid_invalid_meta_key', __( 'Enter a valid custom field name for each selected custom field identifier.', 'slug-free-permalinks' ) );
+						return $previous;
+					}
+				}
+			}
+			if ( isset( $input['custom_fields']['post'] ) ) {
+				$fields['post'] = $input['custom_fields']['post'];
+			}
+			$input['custom_fields'] = $fields;
+		}
+
+		$settings = $this->normalize_settings( $input );
+		// New installations use the native post structure. Existing v1 routes require explicit migration.
+		$settings['post_types'] = array_values( array_diff( $settings['post_types'], array( 'post' ) ) );
+		if ( in_array( 'post', $previous['post_types'], true ) ) {
+			$expected = $this->get_legacy_post_structure( $previous['structure'] );
+			$migrate  = ! empty( $input['migrate_posts'] );
+			$matching = $expected === get_option( 'permalink_structure' )
+				&& $expected === ( $input['native_structure'] ?? '' )
+				&& 'custom' === ( $input['native_selection'] ?? '' );
+
+			if ( ! $migrate || ! $matching ) {
+				if ( $migrate || $settings['structure'] !== $previous['structure'] ) {
+					add_settings_error( self::OPTION_NAME, 'ptid_post_migration', __( 'Save the matching WordPress custom structure and complete the regular post migration before changing the ID format.', 'slug-free-permalinks' ) );
+					return $previous;
+				}
+				$settings['post_types'][] = 'post';
+				sort( $settings['post_types'] );
+			}
+		}
+
+		$native_key = $input['custom_fields']['post']['key'] ?? '';
+		if ( '' !== $native_key && ! isset( $settings['custom_fields']['post'] ) ) {
+			add_settings_error( self::OPTION_NAME, 'ptid_invalid_meta_key', __( 'Enter a valid custom field name for each selected custom field identifier.', 'slug-free-permalinks' ) );
+			return $previous;
+		}
+
 		$conflicts = $this->get_route_slug_conflicts( $settings['post_types'], $settings['taxonomies'] );
 
 		if ( array() !== $conflicts ) {
 			$this->add_route_slug_conflict_errors( $conflicts );
 			return $previous;
-		}
-
-		$settings_changed = $previous !== $settings;
-		if ( $settings_changed ) {
-			$this->register_rewrite_rules_for(
-				$settings['structure'],
-				$settings['post_types'],
-				$settings['taxonomies'],
-				$this->has_enabled_targets( $settings )
-			);
-			flush_rewrite_rules();
-		}
-
-		$this->prime_settings_cache( $settings );
-
-		if ( $settings_changed ) {
-			$this->persist_rewrite_state();
 		}
 
 		return $settings;
@@ -447,204 +821,138 @@ final class PTID_Permalink_Plugin {
 
 		$settings               = $this->get_settings();
 		$post_types             = $this->get_available_post_types();
+		unset( $post_types['post'] );
 		$taxonomies             = $this->get_available_taxonomies();
 		$post_enabled           = in_array( 'post', $settings['post_types'], true );
-		$custom_targets_enabled = array() !== array_diff(
-			$settings['post_types'],
-			array( 'post' )
-		) || array() !== $settings['taxonomies'];
-		$wp_permalink_structure = '/' . user_trailingslashit(
-			'hyphen' === $settings['structure'] ? 'post-%post_id%' : 'post/%post_id%',
-			'single'
-		);
+		$custom_targets_enabled = array() !== array_diff( $settings['post_types'], array( 'post' ) ) || array() !== $settings['taxonomies'];
+		$wp_permalink_structure = $this->get_legacy_post_structure( $settings['structure'] );
 		?>
-		<div class="wrap">
-			<h1><?php echo esc_html__( 'Slug-Free Permalinks', 'slug-free-permalinks' ); ?></h1>
-			<?php settings_errors( self::OPTION_NAME ); ?>
-			<p><?php echo esc_html__( 'Checked post types and taxonomies will use the selected ID based permalink format. Clear all checks to disable. Rewrite rules are flushed automatically when settings change.', 'slug-free-permalinks' ); ?></p>
-
-			<div class="ptid-admin-layout">
-				<div class="ptid-admin-main">
-					<form action="options.php" method="post">
-			<?php settings_fields( 'ptid_permalink_settings_group' ); ?>
-				<table class="form-table" role="presentation">
-					<tbody>
-						<tr>
-							<th scope="row"><?php echo esc_html__( 'Permalink format', 'slug-free-permalinks' ); ?></th>
-							<td>
-								<select name="<?php echo esc_attr( self::OPTION_NAME ); ?>[structure]">
-									<option value="slash" <?php selected( $settings['structure'], 'slash' ); ?>>
-									<?php echo esc_html( '/{type}/123/' ); ?>
-									</option>
-									<option value="hyphen" <?php selected( $settings['structure'], 'hyphen' ); ?>>
-									<?php echo esc_html( '/{type}-123/' ); ?>
-									</option>
-								</select>
-								<p class="description">
-									<?php echo esc_html__( '{type} is replaced with the post type or taxonomy rewrite slug.', 'slug-free-permalinks' ); ?>
-									<?php echo esc_html__( ' Example: /post/123/ or /post-123/.', 'slug-free-permalinks' ); ?>
+		<p><?php echo esc_html__( 'Regular posts use the WordPress permalink structure above. Choose an identifier for each custom post type or taxonomy.', 'slug-free-permalinks' ); ?></p>
+		<table class="form-table" role="presentation">
+			<tbody>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Regular post custom field', 'slug-free-permalinks' ); ?></th>
+					<td>
+						<p class="description"><?php esc_html_e( 'Use %sfp_slug% in the WordPress custom structure above to enable this identifier. Choose a field whose values may be publicly visible in URLs.', 'slug-free-permalinks' ); ?></p>
+						<?php $native_field = $settings['custom_fields']['post'] ?? array(); ?>
+						<p><label for="ptid-native-key"><?php esc_html_e( 'Custom field name', 'slug-free-permalinks' ); ?></label><br />
+						<input type="text" id="ptid-native-key" name="<?php echo esc_attr( self::OPTION_NAME . '[custom_fields][post][key]' ); ?>" value="<?php echo esc_attr( $native_field['key'] ?? '' ); ?>" class="regular-text" /></p>
+						<p><label for="ptid-native-fallback"><?php esc_html_e( 'Fallback identifier', 'slug-free-permalinks' ); ?></label><br />
+						<select id="ptid-native-fallback" name="<?php echo esc_attr( self::OPTION_NAME . '[custom_fields][post][fallback]' ); ?>">
+							<option value="id" <?php selected( $native_field['fallback'] ?? 'id', 'id' ); ?>><?php esc_html_e( 'ID', 'slug-free-permalinks' ); ?></option>
+							<option value="slug" <?php selected( $native_field['fallback'] ?? 'id', 'slug' ); ?>><?php esc_html_e( 'Slug', 'slug-free-permalinks' ); ?></option>
+						</select></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="ptid-structure"><?php echo esc_html__( 'Permalink format', 'slug-free-permalinks' ); ?></label></th>
+					<td>
+						<select id="ptid-structure" name="<?php echo esc_attr( self::OPTION_NAME ); ?>[structure]">
+							<option value="slash" <?php selected( $settings['structure'], 'slash' ); ?>>
+							<?php echo esc_html( '/{type}/123/' ); ?>
+							</option>
+							<option value="hyphen" <?php selected( $settings['structure'], 'hyphen' ); ?>>
+							<?php echo esc_html( '/{type}-123/' ); ?>
+							</option>
+						</select>
+						<p class="description">
+							<?php echo esc_html__( '{type} is replaced with the post type or taxonomy rewrite slug.', 'slug-free-permalinks' ); ?>
+							<?php echo esc_html__( ' Examples below use the saved format.', 'slug-free-permalinks' ); ?>
+						</p>
+					</td>
+				</tr>
+				<?php foreach ( array( 'post_types' => $post_types, 'taxonomies' => $taxonomies ) as $group => $objects ) : ?>
+					<?php if ( array() === $objects ) : ?>
+						<?php continue; ?>
+					<?php endif; ?>
+					<tr>
+						<th scope="row"><?php echo 'post_types' === $group ? esc_html__( 'Custom post types', 'slug-free-permalinks' ) : esc_html__( 'Taxonomies', 'slug-free-permalinks' ); ?></th>
+						<td>
+							<?php foreach ( $objects as $name => $object ) : ?>
+								<p>
+									<label for="<?php echo esc_attr( 'ptid-' . $group . '-' . $name ); ?>"><?php echo esc_html( $object->labels->singular_name . ' (' . $name . ')' ); ?></label><br />
+									<?php if ( 'post_types' === $group ) : ?>
+										<?php
+										$field = $settings['custom_fields'][ $name ] ?? array();
+										$mode  = array() !== $field ? 'custom' : ( in_array( $name, $settings['post_types'], true ) ? 'id' : '' );
+										?>
+										<select id="<?php echo esc_attr( 'ptid-' . $group . '-' . $name ); ?>" name="<?php echo esc_attr( self::OPTION_NAME . '[post_modes][' . $name . ']' ); ?>">
+											<option value="" <?php selected( $mode, '' ); ?>><?php esc_html_e( 'Default', 'slug-free-permalinks' ); ?></option>
+											<option value="id" <?php selected( $mode, 'id' ); ?>><?php esc_html_e( 'ID', 'slug-free-permalinks' ); ?></option>
+											<option value="custom" <?php selected( $mode, 'custom' ); ?>><?php esc_html_e( 'Custom field', 'slug-free-permalinks' ); ?></option>
+										</select>
+									<?php else : ?>
+										<select id="<?php echo esc_attr( 'ptid-' . $group . '-' . $name ); ?>" name="<?php echo esc_attr( self::OPTION_NAME . '[' . $group . '][]' ); ?>">
+											<option value="" <?php selected( ! in_array( $name, $settings[ $group ], true ) ); ?>><?php esc_html_e( 'Default', 'slug-free-permalinks' ); ?></option>
+											<option value="<?php echo esc_attr( $name ); ?>" <?php selected( in_array( $name, $settings[ $group ], true ) ); ?>><?php esc_html_e( 'ID', 'slug-free-permalinks' ); ?></option>
+										</select>
+									<?php endif; ?>
+									<?php $route_slug = 'post_types' === $group ? $this->get_post_type_route_slug( $name ) : $this->get_taxonomy_route_slug( $name ); ?>
+									<code><?php echo esc_html( '/' . user_trailingslashit( $this->build_id_path( $route_slug, 123 ) ) ); ?></code>
 								</p>
-							</td>
-						</tr>
-						<tr>
-							<th scope="row"><?php echo esc_html__( 'Target post types', 'slug-free-permalinks' ); ?></th>
-							<td>
-								<fieldset class="ptid-target-list">
-								<?php foreach ( $post_types as $post_type => $object ) : ?>
-										<label class="ptid-target-list__item">
-											<input
-												name="<?php echo esc_attr( self::OPTION_NAME ); ?>[post_types][]"
-												type="checkbox"
-												value="<?php echo esc_attr( $post_type ); ?>"
-												<?php checked( in_array( $post_type, $settings['post_types'], true ) ); ?>
-											/>
-											<?php echo esc_html( $object->labels->singular_name . ' (' . $post_type . ')' ); ?>
-										</label>
-									<?php endforeach; ?>
-								</fieldset>
-							</td>
-						</tr>
-						<tr>
-							<th scope="row"><?php echo esc_html__( 'Target taxonomies', 'slug-free-permalinks' ); ?></th>
-							<td>
-								<fieldset class="ptid-target-list">
-								<?php foreach ( $taxonomies as $taxonomy => $object ) : ?>
-										<label class="ptid-target-list__item">
-											<input
-												name="<?php echo esc_attr( self::OPTION_NAME ); ?>[taxonomies][]"
-												type="checkbox"
-												value="<?php echo esc_attr( $taxonomy ); ?>"
-												<?php checked( in_array( $taxonomy, $settings['taxonomies'], true ) ); ?>
-											/>
-											<?php echo esc_html( $object->labels->singular_name . ' (' . $taxonomy . ')' ); ?>
-										</label>
-									<?php endforeach; ?>
-								</fieldset>
-							</td>
-						</tr>
-						<tr>
-							<th scope="row"><?php echo esc_html__( 'Redirect legacy permalinks', 'slug-free-permalinks' ); ?></th>
-							<td>
-								<label>
-									<input
-										name="<?php echo esc_attr( self::OPTION_NAME ); ?>[redirect_legacy]"
-										type="checkbox"
-										value="1"
-									<?php checked( ! empty( $settings['redirect_legacy'] ) ); ?>
-									/>
-								<?php echo esc_html__( 'Redirect old slug based URLs to the current ID based permalink when WordPress can resolve the request.', 'slug-free-permalinks' ); ?>
-								</label>
-							</td>
-						</tr>
-					</tbody>
-				</table>
-			<?php submit_button(); ?>
-					</form>
+								<?php if ( 'post_types' === $group ) : ?>
+									<details <?php if ( 'custom' === $mode ) : ?>open<?php endif; ?>>
+										<summary><?php esc_html_e( 'Custom field settings', 'slug-free-permalinks' ); ?></summary>
+										<p>
+											<label for="<?php echo esc_attr( 'ptid-key-' . $name ); ?>"><?php esc_html_e( 'Custom field name', 'slug-free-permalinks' ); ?></label><br />
+											<input type="text" id="<?php echo esc_attr( 'ptid-key-' . $name ); ?>" name="<?php echo esc_attr( self::OPTION_NAME . '[custom_fields][' . $name . '][key]' ); ?>" value="<?php echo esc_attr( $field['key'] ?? '' ); ?>" class="regular-text" />
+										</p>
+										<p>
+											<label for="<?php echo esc_attr( 'ptid-fallback-' . $name ); ?>"><?php esc_html_e( 'Fallback identifier', 'slug-free-permalinks' ); ?></label><br />
+											<select id="<?php echo esc_attr( 'ptid-fallback-' . $name ); ?>" name="<?php echo esc_attr( self::OPTION_NAME . '[custom_fields][' . $name . '][fallback]' ); ?>">
+												<option value="id" <?php selected( $field['fallback'] ?? 'id', 'id' ); ?>><?php esc_html_e( 'ID', 'slug-free-permalinks' ); ?></option>
+												<option value="slug" <?php selected( $field['fallback'] ?? 'id', 'slug' ); ?>><?php esc_html_e( 'Slug', 'slug-free-permalinks' ); ?></option>
+											</select>
+										</p>
+									</details>
+								<?php endif; ?>
+							<?php endforeach; ?>
+						</td>
+					</tr>
+				<?php endforeach; ?>
+				<tr>
+					<th scope="row"><?php echo esc_html__( 'Redirect legacy permalinks', 'slug-free-permalinks' ); ?></th>
+					<td>
+						<label>
+							<input
+								name="<?php echo esc_attr( self::OPTION_NAME ); ?>[redirect_legacy]"
+								type="checkbox"
+								value="1"
+							<?php checked( ! empty( $settings['redirect_legacy'] ) ); ?>
+							/>
+						<?php echo esc_html__( 'Redirect legacy permalinks', 'slug-free-permalinks' ); ?>
+						</label>
+					</td>
+				</tr>
+			</tbody>
+		</table>
 
-			<?php if ( $post_enabled || $custom_targets_enabled ) : ?>
-				<details class="ptid-deactivation-guide">
-					<summary><?php echo esc_html__( 'Before deactivating', 'slug-free-permalinks' ); ?></summary>
-					<div class="ptid-deactivation-guide__body">
-						<?php if ( $post_enabled ) : ?>
-							<p>
-								<?php echo esc_html__( 'To keep the current ID URL format for regular posts, set the following value as the Custom Structure under Settings > Permalinks before deactivating this plugin.', 'slug-free-permalinks' ); ?>
-							</p>
-							<p>
-								<label for="ptid-wordpress-permalink-structure">
-									<strong><?php echo esc_html__( 'WordPress custom structure', 'slug-free-permalinks' ); ?></strong>
-								</label>
-							</p>
-							<p>
-								<input
-									id="ptid-wordpress-permalink-structure"
-									class="regular-text code"
-									type="text"
-									value="<?php echo esc_attr( $wp_permalink_structure ); ?>"
-									readonly
-								/>
-								<button
-									id="ptid-copy-wordpress-permalink-structure"
-									class="button"
-									type="button"
-									data-copy-text="<?php echo esc_attr( $wp_permalink_structure ); ?>"
-								>
-									<?php echo esc_html__( 'Copy', 'slug-free-permalinks' ); ?>
-								</button>
-								<a class="button" href="<?php echo esc_url( admin_url( 'options-permalink.php' ) ); ?>">
-									<?php echo esc_html__( 'Open Permalink Settings', 'slug-free-permalinks' ); ?>
-								</a>
-							</p>
-						<?php endif; ?>
-
-						<?php if ( $custom_targets_enabled ) : ?>
-							<p>
-								<?php echo esc_html__( 'Custom post types and taxonomies are not controlled by the regular WordPress post permalink setting. Check their rewrite settings before deactivating the plugin.', 'slug-free-permalinks' ); ?>
-							</p>
-						<?php endif; ?>
-					</div>
-				</details>
+		<?php if ( $post_enabled ) : ?>
+			<p><?php echo esc_html__( 'Regular posts still use the legacy plugin route. Set and save the following WordPress Custom Structure to keep their current URLs.', 'slug-free-permalinks' ); ?>
+				<code><?php echo esc_html( $wp_permalink_structure ); ?></code>
+			</p>
+			<?php if ( $wp_permalink_structure === get_option( 'permalink_structure' ) ) : ?>
+				<p><label>
+					<input type="checkbox" name="<?php echo esc_attr( self::OPTION_NAME ); ?>[migrate_posts]" value="1" />
+					<?php echo esc_html__( 'Use the saved WordPress structure for regular posts instead of the legacy plugin route.', 'slug-free-permalinks' ); ?>
+				</label></p>
 			<?php endif; ?>
-				</div>
-
-				<aside class="ptid-admin-sidebar" aria-label="<?php echo esc_attr__( 'Helpful links', 'slug-free-permalinks' ); ?>">
-					<?php echo $this->render_helpful_links(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Markup is escaped in render_helpful_links(). ?>
-				</aside>
-			</div>
-		</div>
-			<?php
+		<?php endif; ?>
+		<?php if ( $custom_targets_enabled ) : ?>
+			<p class="description"><?php echo esc_html__( 'Custom post types and taxonomies are not controlled by the regular WordPress post permalink setting. Check their rewrite settings before deactivating the plugin.', 'slug-free-permalinks' ); ?></p>
+		<?php endif; ?>
+		<?php
 	}
 
 	/**
-	 * Renders helpful links for the plugin settings screen.
+	 * Returns the native equivalent of the existing regular post route.
 	 *
-	 * @return string Escaped sidebar markup.
+	 * @param string $structure Legacy ID format.
+	 * @return string Native permalink structure.
 	 */
-	private function render_helpful_links(): string {
-		$locale            = get_user_locale();
-		$official_site_url = 0 === strpos( $locale, 'ja' )
-			? 'https://happas.jp/slug-free-permalinks/'
-			: 'https://happas.jp/en/slug-free-permalinks/';
-
-		$links = array(
-			array(
-				'title'       => __( 'Official site', 'slug-free-permalinks' ),
-				'description' => __( 'See the feature overview, installation steps, FAQ, and recent changes.', 'slug-free-permalinks' ),
-				'url'         => $official_site_url,
-				'label'       => __( 'Visit official site', 'slug-free-permalinks' ),
-			),
-			array(
-				'title'       => __( 'Introduction article', 'slug-free-permalinks' ),
-				'description' => __( 'Read why the plugin uses ID-based URLs and how the design works.', 'slug-free-permalinks' ),
-				'url'         => 'https://happas.jp/blog/post/84/',
-				'label'       => __( 'Read article', 'slug-free-permalinks' ),
-			),
-			array(
-				'title'       => __( 'Share feedback', 'slug-free-permalinks' ),
-				'description' => __( 'If the plugin helps your site, feedback on WordPress.org is appreciated.', 'slug-free-permalinks' ),
-				'url'         => 'https://wordpress.org/support/plugin/slug-free-permalinks/reviews/',
-				'label'       => __( 'Open reviews', 'slug-free-permalinks' ),
-			),
-		);
-
-		$markup = '<section class="ptid-side-card">';
-
-		foreach ( $links as $index => $link ) {
-			if ( 0 < $index ) {
-				$markup .= '<hr class="ptid-side-card__divider">';
-			}
-
-			$markup .= sprintf(
-				'<div class="ptid-side-card__section"><h2>%1$s</h2><p>%2$s</p><p><a class="button button-secondary" href="%3$s" target="_blank" rel="noopener noreferrer">%4$s</a></p></div>',
-				esc_html( $link['title'] ),
-				esc_html( $link['description'] ),
-				esc_url( $link['url'] ),
-				esc_html( $link['label'] )
-			);
-		}
-
-		$markup .= '</section>';
-
-		return $markup;
+	private function get_legacy_post_structure( string $structure ): string {
+		$separator = 'hyphen' === $structure ? '-' : '/';
+		return '/' . user_trailingslashit( $this->get_post_type_route_slug( 'post' ) . $separator . '%post_id%', 'single' );
 	}
 
 	/**
@@ -657,6 +965,10 @@ final class PTID_Permalink_Plugin {
 		|| ! $this->should_redirect_legacy_requests()
 		|| is_feed()
 		|| is_preview()
+		|| is_embed()
+		|| is_trackback()
+		|| get_query_var( 'page' ) > 1
+		|| get_query_var( 'cpage' ) > 0
 		|| headers_sent()
 		) {
 			return;
@@ -665,6 +977,9 @@ final class PTID_Permalink_Plugin {
 		$target_url = '';
 
 		if ( is_404() ) {
+			if ( get_query_var( 'ptid_custom_not_found' ) ) {
+				return;
+			}
 			$method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
 			if ( ! in_array( $method, array( 'get', 'head' ), true ) ) {
 				return;
@@ -759,7 +1074,7 @@ final class PTID_Permalink_Plugin {
 		foreach ( $this->get_rewrite_path_prefixes() as $prefix ) {
 			$base = '' === $prefix ? '' : trim( $prefix, '/' ) . '/';
 			foreach ( $this->get_enabled_post_types() as $post_type ) {
-				if ( $route !== $base . $this->get_post_type_route_slug( $post_type ) ) {
+				if ( ( 'post' !== $post_type && isset( $this->get_settings()['custom_fields'][ $post_type ] ) ) || $route !== $base . $this->get_post_type_route_slug( $post_type ) ) {
 					continue;
 				}
 
@@ -817,6 +1132,7 @@ final class PTID_Permalink_Plugin {
 			'post_types'      => array(),
 			'taxonomies'      => array(),
 			'redirect_legacy' => false,
+			'custom_fields'   => array(),
 		);
 	}
 
@@ -1038,6 +1354,7 @@ final class PTID_Permalink_Plugin {
 
 		$settings['post_types'] = array_values( array_diff( $settings['post_types'], $conflicting_types ) );
 		$settings['taxonomies'] = array_values( array_diff( $settings['taxonomies'], $conflicting_types ) );
+		$settings['custom_fields'] = $this->normalize_custom_fields( $settings['custom_fields'], $settings['post_types'] );
 
 		return $settings;
 	}
@@ -1077,7 +1394,7 @@ final class PTID_Permalink_Plugin {
 	private function normalize_settings( array $settings ): array {
 		$defaults = self::default_settings();
 
-		return array(
+		$normalized = array(
 			'structure'       => $this->sanitize_structure( $settings['structure'] ?? $defaults['structure'] ),
 			'post_types'      => $this->sanitize_enabled_items(
 				$settings['post_types'] ?? $defaults['post_types'],
@@ -1089,6 +1406,42 @@ final class PTID_Permalink_Plugin {
 			),
 			'redirect_legacy' => ! empty( $settings['redirect_legacy'] ),
 		);
+		$normalized['custom_fields'] = $this->normalize_custom_fields( $settings['custom_fields'] ?? array(), $normalized['post_types'] );
+		return $normalized;
+	}
+
+	/**
+	 * Normalizes explicitly selected custom field configurations.
+	 *
+	 * @param mixed $fields     Submitted or saved field settings.
+	 * @param array $post_types Enabled custom post types.
+	 * @return array Valid configurations keyed by post type.
+	 */
+	private function normalize_custom_fields( $fields, array $post_types ): array {
+		if ( ! is_array( $fields ) ) {
+			return array();
+		}
+
+		$result = array();
+		foreach ( array_unique( array_merge( array( 'post' ), $post_types ) ) as $post_type ) {
+			if ( ! isset( $fields[ $post_type ] ) || ! is_array( $fields[ $post_type ] ) ) {
+				continue;
+			}
+
+			$field = $fields[ $post_type ];
+			$key   = $field['key'] ?? '';
+			if ( ! is_string( $key ) || '' === $key || strlen( $key ) > 255 || sanitize_text_field( $key ) !== $key ) {
+				continue;
+			}
+
+			$result[ $post_type ] = array(
+				'key'      => $key,
+				'fallback' => 'slug' === ( $field['fallback'] ?? '' ) ? 'slug' : 'id',
+			);
+		}
+
+		ksort( $result );
+		return $result;
 	}
 
 	/**
@@ -1121,10 +1474,10 @@ final class PTID_Permalink_Plugin {
 	 * Builds an ID-based path segment.
 	 *
 	 * @param string $slug Content type slug.
-	 * @param int    $id   Content object ID.
+	 * @param string $id   Content object ID.
 	 * @return string ID-based relative path.
 	 */
-	private function build_id_path( string $slug, int $id ): string {
+	private function build_id_path( string $slug, string $id ): string {
 
 		if ( 'hyphen' === $this->get_permalink_structure() ) {
 			return $slug . '-' . $id;
@@ -1137,11 +1490,11 @@ final class PTID_Permalink_Plugin {
 	 * Builds an ID-based permalink from the site or language home URL.
 	 *
 	 * @param string $slug              Content type slug.
-	 * @param int    $id                Content object ID.
+	 * @param string $id                Content object ID.
 	 * @param string $language_home_url Optional language home URL.
 	 * @return string ID-based content permalink.
 	 */
-	private function build_content_permalink( string $slug, int $id, string $language_home_url = '' ): string {
+	private function build_content_permalink( string $slug, string $id, string $language_home_url = '' ): string {
 		$relative_id_path = user_trailingslashit( $this->build_id_path( $slug, $id ) );
 
 		if ( '' !== $language_home_url ) {
@@ -1478,6 +1831,22 @@ final class PTID_Permalink_Plugin {
 
 			foreach ( $post_types as $post_type ) {
 				$route_slug = preg_quote( $this->get_post_type_route_slug( $post_type ), '#' );
+				if ( 'post' !== $post_type && isset( $this->get_settings()['custom_fields'][ $post_type ] ) ) {
+					$pattern = $prefix_pattern . $route_slug . $separator . '([A-Za-z0-9._~-]+)';
+					$query   = 'index.php?post_type=' . $post_type . '&ptid_identifier=$matches[1]&' . self::REWRITE_MARKER;
+					add_rewrite_rule( $pattern . '/?$', $query, 'top' );
+					add_rewrite_rule( $pattern . '/embed/?$', $query . '&embed=true', 'top' );
+					add_rewrite_rule( $pattern . '/([0-9]+)/?$', $query . '&page=$matches[2]', 'top' );
+					global $wp_rewrite;
+					$feeds = implode( '|', array_map( static fn( $feed ) => preg_quote( $feed, '#' ), $wp_rewrite->feeds ) );
+					add_rewrite_rule( $pattern . '/' . preg_quote( $wp_rewrite->feed_base, '#' ) . '/(' . $feeds . ')/?$', $query . '&feed=$matches[2]', 'top' );
+					add_rewrite_rule( $pattern . '/' . preg_quote( $wp_rewrite->feed_base, '#' ) . '/?$', $query . '&feed=feed', 'top' );
+					if ( $this->should_redirect_legacy_requests() ) {
+						$other = '-' === $separator ? '/' : '-';
+						add_rewrite_rule( $prefix_pattern . $route_slug . $other . '([A-Za-z0-9._~-]+)/?$', $query . '&ptid_previous_format=1', 'top' );
+					}
+					continue;
+				}
 				add_rewrite_rule(
 					$prefix_pattern . $route_slug . $separator . '([0-9]+)/?$',
 					'index.php?post_type=' . $post_type . '&p=$matches[1]&' . self::REWRITE_MARKER,
@@ -1530,6 +1899,7 @@ final class PTID_Permalink_Plugin {
 			$post_routes[ $post_type ] = $this->get_post_type_route_slug( $post_type );
 		}
 
+		$custom_types = array_values( array_intersect( array_keys( $this->get_settings()['custom_fields'] ), array_diff( $post_types, array( 'post' ) ) ) );
 		$taxonomy_routes = array();
 		foreach ( $taxonomies as $taxonomy ) {
 			$taxonomy_routes[ $taxonomy ] = $this->get_taxonomy_route_slug( $taxonomy );
@@ -1540,6 +1910,8 @@ final class PTID_Permalink_Plugin {
 				'structure'       => $structure,
 				'enabled'         => $enabled,
 				'post_routes'     => $post_routes,
+				'custom_types'    => $custom_types,
+				'custom_redirect' => array() !== $custom_types && $this->should_redirect_legacy_requests(),
 				'taxonomy_routes' => $taxonomy_routes,
 				'path_prefixes'   => $this->get_rewrite_path_prefixes(),
 			)

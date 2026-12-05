@@ -13,7 +13,8 @@ Thanks for contributing to Slug-Free Permalinks.
 ## Repository Layout
 
 - Source files live at the repository root.
-- Product behavior and constraints are documented in `docs/project-spec.md`.
+- Product behavior and constraints are documented in [docs/project-spec.md](docs/project-spec.md).
+- Major design decisions and their rationale are recorded in [docs/project-history.md](docs/project-history.md). Routine changes remain in pull requests and changelogs.
 - The distributable plugin is built into `dist/slug-free-permalinks`.
 - `dist/` is local build output and is not tracked in Git.
 - WordPress.org distribution metadata is maintained in `readme.txt`.
@@ -38,6 +39,7 @@ Thanks for contributing to Slug-Free Permalinks.
 ## Coding Standards
 
 - Install the development tools with `composer install`.
+- To update development dependencies without a local Composer installation, manually run **PHP Checks** on a development branch with **Update composer.lock on the selected development branch** enabled. It regenerates and validates the lockfile, then commits only `composer.lock` to that branch if changed. Updates to `main` and tags are excluded. Run PHP Checks again without the option to validate the updated code and dependencies.
 - Check PHP files with `composer check`.
 - Apply automatically fixable formatting changes with `composer fix`, then review the diff and run `composer check` again.
 - GitHub Actions runs PHP checks only for pull requests that change PHP, Composer, PHPCS configuration, or the PHP-check workflow.

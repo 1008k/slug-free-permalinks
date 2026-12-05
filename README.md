@@ -28,7 +28,7 @@ If a site already has a large volume of published content and established slug-b
 
 ## Features
 
-- Select individual public post types with UI support
+- Select individual public custom post types with UI support
 - Select individual public taxonomies with UI support
 - Use each selected type's registered rewrite slug for the ID-based route
 - Choose `/post/123/` or `/post-123/`
@@ -76,7 +76,7 @@ For example, when Polylang exposes `/en/` as a language path, Slug-Free Permalin
 
 **How can I deactivate the plugin without changing regular post URLs?**
 
-When regular posts are enabled, the settings screen shows the equivalent WordPress Custom Structure for the current ID URL format, such as `/post/%post_id%/` or `/post-%post_id%/`. The displayed value follows the site's current trailing-slash policy. Copy it to `Settings > Permalinks` before deactivating the plugin.
+Regular posts use WordPress's native permalink settings. Existing v1 sites with regular post routing enabled retain the legacy route until explicitly migrated. Copy the equivalent custom structure shown in `Settings > Permalinks` and save it first. Then select the migration checkbox and save again. Verify existing URLs before deactivation.
 
 The plugin does not change WordPress permalink settings automatically. Custom post types and taxonomies have their own rewrite settings and need to be checked separately before deactivation.
 
@@ -95,7 +95,7 @@ These are the supported minimum versions. Older WordPress and PHP releases are o
 1. In the WordPress admin screen, go to `Plugins > Add New`.
 2. Search for `Slug-Free Permalinks`.
 3. Click `Install Now`, then activate the plugin.
-4. Go to `Settings > Slug-Free Permalinks`.
+4. Go to `Settings > Permalinks` and find the Slug-Free Permalinks section.
 5. Choose the permalink format and the target post types or taxonomies.
 
 For manual installation, upload the `slug-free-permalinks` folder to `/wp-content/plugins/` and activate it from the `Plugins` screen.
