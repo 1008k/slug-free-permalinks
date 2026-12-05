@@ -801,7 +801,6 @@ final class PTID_Permalink_Plugin {
 			return $previous;
 		}
 
-		$settings['custom_fields'] = $this->normalize_custom_fields( $input['custom_fields'] ?? array(), $settings['post_types'] );
 		$conflicts = $this->get_route_slug_conflicts( $settings['post_types'], $settings['taxonomies'] );
 
 		if ( array() !== $conflicts ) {
@@ -1900,6 +1899,7 @@ final class PTID_Permalink_Plugin {
 			$post_routes[ $post_type ] = $this->get_post_type_route_slug( $post_type );
 		}
 
+		$custom_types = array_values( array_intersect( array_keys( $this->get_settings()['custom_fields'] ), array_diff( $post_types, array( 'post' ) ) ) );
 		$taxonomy_routes = array();
 		foreach ( $taxonomies as $taxonomy ) {
 			$taxonomy_routes[ $taxonomy ] = $this->get_taxonomy_route_slug( $taxonomy );
@@ -1910,8 +1910,8 @@ final class PTID_Permalink_Plugin {
 				'structure'       => $structure,
 				'enabled'         => $enabled,
 				'post_routes'     => $post_routes,
-				'custom_types'    => array_values( array_intersect( array_keys( $this->get_settings()['custom_fields'] ), array_diff( $post_types, array( 'post' ) ) ) ),
-				'custom_redirect' => array() !== array_intersect( array_keys( $this->get_settings()['custom_fields'] ), array_diff( $post_types, array( 'post' ) ) ) && $this->should_redirect_legacy_requests(),
+				'custom_types'    => $custom_types,
+				'custom_redirect' => array() !== $custom_types && $this->should_redirect_legacy_requests(),
 				'taxonomy_routes' => $taxonomy_routes,
 				'path_prefixes'   => $this->get_rewrite_path_prefixes(),
 			)
