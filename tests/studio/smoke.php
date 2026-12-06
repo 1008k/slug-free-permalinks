@@ -602,6 +602,43 @@ ptid_studio_assert_same(
 	'Admin-side normalization must refresh the request-local settings cache.'
 );
 
+// Existing v1 regular post routes require an explicit, matching native migration.
+$migration_settings = array(
+	'structure'       => 'slash',
+	'post_types'      => array( 'post' ),
+	'taxonomies'      => array(),
+	'redirect_legacy' => true,
+	'custom_fields'   => array(),
+);
+$migration_original = get_option( 'permalink_structure' );
+update_option( $settings_option, $migration_settings );
+$GLOBALS['wp_rewrite']->set_permalink_structure( '/%postname%/' );
+$migration_plugin = new PTID_Permalink_Plugin();
+$migration_input  = array(
+	'structure'        => 'slash',
+	'post_modes'       => array(),
+	'taxonomies'       => array(),
+	'redirect_legacy'  => true,
+	'native_structure' => '/post/%post_id%/',
+	'native_selection' => 'custom',
+);
+ptid_studio_assert_same( array( 'post' ), $migration_plugin->sanitize_settings( $migration_input )['post_types'], 'Saving without explicit migration must preserve v1 post routes.' );
+$migration_input['migrate_posts'] = true;
+ptid_studio_assert_same( $migration_settings, $migration_plugin->sanitize_settings( $migration_input ), 'Migration must wait until the matching native structure is saved.' );
+$GLOBALS['wp_rewrite']->set_permalink_structure( '/post/%post_id%/' );
+$migration_input['native_structure'] = '/%postname%/';
+ptid_studio_assert_same( $migration_settings, $migration_plugin->sanitize_settings( $migration_input ), 'Changing the native structure in the migration request must be rejected.' );
+$migration_input['native_structure'] = '/post/%post_id%/';
+$migrated_settings                  = $migration_plugin->sanitize_settings( $migration_input );
+ptid_studio_assert_same( array(), $migrated_settings['post_types'], 'Explicit migration with matching saved and submitted structures must remove the legacy post route.' );
+ptid_studio_assert_same( $migration_settings, get_option( $settings_option ), 'Settings validation must not persist migration changes.' );
+update_option( $settings_option, $migrated_settings );
+$hooked_plugin->refresh_rewrite_rules_after_registration();
+flush_rewrite_rules( false );
+ptid_studio_assert_same( home_url( '/post/' . $created_post_id . '/' ), get_permalink( $created_post_id ), 'Native migration must preserve the existing post URL.' );
+ptid_studio_assert_same( $created_post_id, url_to_postid( get_permalink( $created_post_id ) ), 'Migrated native URL must resolve to the same post.' );
+$GLOBALS['wp_rewrite']->set_permalink_structure( $migration_original );
+
 // Exercise v2 identifiers without relying on the old ID-only settings.
 $v2_settings        = array(
 	'structure'       => 'slash',
