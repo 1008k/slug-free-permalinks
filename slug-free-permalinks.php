@@ -147,7 +147,7 @@ final class PTID_Permalink_Plugin {
 	public function filter_permalink( string $post_link, $post ): string {
 
 		if ( $post instanceof WP_Post && 'post' === $post->post_type && ! in_array( 'post', $this->get_enabled_post_types(), true ) && str_contains( $post_link, '%sfp_slug%' ) ) {
-			$field = $this->get_settings()['custom_fields']['post'] ?? null;
+			$field      = $this->get_settings()['custom_fields']['post'] ?? null;
 			$identifier = null === $field ? (string) $post->ID : $this->get_custom_identifier( $post, $field['key'], $field['fallback'] );
 			return str_replace( '%sfp_slug%', $identifier, $post_link );
 		}
@@ -401,7 +401,7 @@ final class PTID_Permalink_Plugin {
 		$matched = array();
 		parse_str( (string) $wp->matched_query, $matched );
 		$native = isset( $matched['ptid_native_identifier'] );
-		
+
 		if ( ! $native && ( empty( $matched['ptid_route'] ) || ! isset( $matched['ptid_identifier'], $matched['post_type'] ) ) ) {
 			return;
 		}
@@ -423,7 +423,7 @@ final class PTID_Permalink_Plugin {
 		$wp->query_vars['post_type'] = $type;
 		$wp->query_vars['p']         = $id;
 		if ( ! $id ) {
-			$wp->query_vars['post__in'] = array( 0 );
+			$wp->query_vars['post__in']              = array( 0 );
 			$wp->query_vars['ptid_custom_not_found'] = true;
 		}
 	}
@@ -527,7 +527,7 @@ final class PTID_Permalink_Plugin {
 			return $url;
 		}
 
-		$home = wp_parse_url( home_url( '/' ) );
+		$home  = wp_parse_url( home_url( '/' ) );
 		$parts = wp_parse_url( $url );
 		if ( ! is_array( $parts ) || ! is_array( $home ) || empty( $parts['host'] ) || strtolower( $parts['host'] ) !== strtolower( $home['host'] ?? '' ) || ( $parts['port'] ?? null ) !== ( $home['port'] ?? null ) ) {
 			return $url;
@@ -781,8 +781,8 @@ final class PTID_Permalink_Plugin {
 		if ( in_array( 'post', $previous['post_types'], true ) ) {
 			$expected = $this->get_legacy_post_structure( $previous['structure'] );
 			$migrate  = ! empty( $input['migrate_posts'] );
-			$matching = $expected === get_option( 'permalink_structure' )
-				&& $expected === ( $input['native_structure'] ?? '' )
+			$matching = 0 === strcmp( $expected, (string) get_option( 'permalink_structure' ) )
+				&& 0 === strcmp( $expected, (string) ( $input['native_structure'] ?? '' ) )
 				&& 'custom' === ( $input['native_selection'] ?? '' );
 
 			if ( ! $migrate || ! $matching ) {
@@ -819,8 +819,8 @@ final class PTID_Permalink_Plugin {
 			return;
 		}
 
-		$settings               = $this->get_settings();
-		$post_types             = $this->get_available_post_types();
+		$settings   = $this->get_settings();
+		$post_types = $this->get_available_post_types();
 		unset( $post_types['post'] );
 		$taxonomies             = $this->get_available_taxonomies();
 		$post_enabled           = in_array( 'post', $settings['post_types'], true );
@@ -833,7 +833,10 @@ final class PTID_Permalink_Plugin {
 				<tr>
 					<th scope="row"><?php esc_html_e( 'Regular post custom field', 'slug-free-permalinks' ); ?></th>
 					<td>
-						<p class="description"><?php esc_html_e( 'Use %sfp_slug% in the WordPress custom structure above to enable this identifier. Choose a field whose values may be publicly visible in URLs.', 'slug-free-permalinks' ); ?></p>
+						<p class="description"><?php
+						/* translators: %s: Literal WordPress rewrite tag. */
+						printf( esc_html__( 'Use %s in the WordPress custom structure above to enable this identifier. Choose a field whose values may be publicly visible in URLs.', 'slug-free-permalinks' ), '<code>%sfp_slug%</code>' );
+						?></p>
 						<?php $native_field = $settings['custom_fields']['post'] ?? array(); ?>
 						<p><label for="ptid-native-key"><?php esc_html_e( 'Custom field name', 'slug-free-permalinks' ); ?></label><br />
 						<input type="text" id="ptid-native-key" name="<?php echo esc_attr( self::OPTION_NAME . '[custom_fields][post][key]' ); ?>" value="<?php echo esc_attr( $native_field['key'] ?? '' ); ?>" class="regular-text" /></p>
@@ -861,7 +864,10 @@ final class PTID_Permalink_Plugin {
 						</p>
 					</td>
 				</tr>
-				<?php foreach ( array( 'post_types' => $post_types, 'taxonomies' => $taxonomies ) as $group => $objects ) : ?>
+				<?php foreach ( array(
+					'post_types' => $post_types,
+					'taxonomies' => $taxonomies,
+				) as $group => $objects ) : ?>
 					<?php if ( array() === $objects ) : ?>
 						<?php continue; ?>
 					<?php endif; ?>
@@ -891,7 +897,7 @@ final class PTID_Permalink_Plugin {
 									<code><?php echo esc_html( '/' . user_trailingslashit( $this->build_id_path( $route_slug, 123 ) ) ); ?></code>
 								</p>
 								<?php if ( 'post_types' === $group ) : ?>
-									<details <?php if ( 'custom' === $mode ) : ?>open<?php endif; ?>>
+									<details <?php echo 'custom' === $mode ? 'open' : ''; ?>>
 										<summary><?php esc_html_e( 'Custom field settings', 'slug-free-permalinks' ); ?></summary>
 										<p>
 											<label for="<?php echo esc_attr( 'ptid-key-' . $name ); ?>"><?php esc_html_e( 'Custom field name', 'slug-free-permalinks' ); ?></label><br />
@@ -931,7 +937,7 @@ final class PTID_Permalink_Plugin {
 			<p><?php echo esc_html__( 'Regular posts still use the legacy plugin route. Set and save the following WordPress Custom Structure to keep their current URLs.', 'slug-free-permalinks' ); ?>
 				<code><?php echo esc_html( $wp_permalink_structure ); ?></code>
 			</p>
-			<?php if ( $wp_permalink_structure === get_option( 'permalink_structure' ) ) : ?>
+			<?php if ( 0 === strcmp( $wp_permalink_structure, (string) get_option( 'permalink_structure' ) ) ) : ?>
 				<p><label>
 					<input type="checkbox" name="<?php echo esc_attr( self::OPTION_NAME ); ?>[migrate_posts]" value="1" />
 					<?php echo esc_html__( 'Use the saved WordPress structure for regular posts instead of the legacy plugin route.', 'slug-free-permalinks' ); ?>
@@ -1352,8 +1358,8 @@ final class PTID_Permalink_Plugin {
 			$conflicting_types = array_merge( $conflicting_types, $content_types );
 		}
 
-		$settings['post_types'] = array_values( array_diff( $settings['post_types'], $conflicting_types ) );
-		$settings['taxonomies'] = array_values( array_diff( $settings['taxonomies'], $conflicting_types ) );
+		$settings['post_types']    = array_values( array_diff( $settings['post_types'], $conflicting_types ) );
+		$settings['taxonomies']    = array_values( array_diff( $settings['taxonomies'], $conflicting_types ) );
 		$settings['custom_fields'] = $this->normalize_custom_fields( $settings['custom_fields'], $settings['post_types'] );
 
 		return $settings;
@@ -1394,7 +1400,7 @@ final class PTID_Permalink_Plugin {
 	private function normalize_settings( array $settings ): array {
 		$defaults = self::default_settings();
 
-		$normalized = array(
+		$normalized                  = array(
 			'structure'       => $this->sanitize_structure( $settings['structure'] ?? $defaults['structure'] ),
 			'post_types'      => $this->sanitize_enabled_items(
 				$settings['post_types'] ?? $defaults['post_types'],
@@ -1899,7 +1905,7 @@ final class PTID_Permalink_Plugin {
 			$post_routes[ $post_type ] = $this->get_post_type_route_slug( $post_type );
 		}
 
-		$custom_types = array_values( array_intersect( array_keys( $this->get_settings()['custom_fields'] ), array_diff( $post_types, array( 'post' ) ) ) );
+		$custom_types    = array_values( array_intersect( array_keys( $this->get_settings()['custom_fields'] ), array_diff( $post_types, array( 'post' ) ) ) );
 		$taxonomy_routes = array();
 		foreach ( $taxonomies as $taxonomy ) {
 			$taxonomy_routes[ $taxonomy ] = $this->get_taxonomy_route_slug( $taxonomy );
