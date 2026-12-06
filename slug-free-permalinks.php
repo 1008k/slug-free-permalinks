@@ -262,7 +262,7 @@ final class PTID_Permalink_Plugin {
 			return array();
 		}
 
-		if ( true !== $object->has_archive && trim( (string) $object->has_archive, '/' ) !== $this->get_post_type_route_slug( $post_type ) ) {
+		if ( true !== $object->has_archive && 0 !== strcmp( trim( (string) $object->has_archive, '/' ), $this->get_post_type_route_slug( $post_type ) ) ) {
 			return array();
 		}
 
@@ -340,7 +340,7 @@ final class PTID_Permalink_Plugin {
 
 		if ( 0 !== $owner ) {
 			foreach ( $slug_ids as $id ) {
-				if ( (int) $id !== $owner && $identifier === get_post_field( 'post_name', $id, 'raw' ) ) {
+				if ( (int) $id !== $owner && 0 === strcmp( $identifier, (string) get_post_field( 'post_name', $id, 'raw' ) ) ) {
 					return 0;
 				}
 			}
