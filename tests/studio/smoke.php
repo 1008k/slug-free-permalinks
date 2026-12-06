@@ -65,6 +65,7 @@ register_post_type(
 		'public'       => true,
 		'show_ui'      => true,
 		'supports'     => array( 'title' ),
+		'has_archive'  => true,
 		'rewrite'      => array( 'slug' => 'books/archive' ),
 		'show_in_rest' => true,
 	)
@@ -691,6 +692,26 @@ update_post_meta( $duplicate_id, '_studio_identifier', $identifier );
 ptid_studio_assert_same( 0, $lookup->invoke( $hooked_plugin, $identifier, 'studio_book', '_studio_identifier', 'id' ), 'Duplicate identifier must not resolve.' );
 ptid_studio_assert_same( 0, url_to_postid( get_permalink( $custom_post_id ) ), 'Ambiguous URL must not resolve through core.' );
 wp_delete_post( $duplicate_id, true );
+
+// Archive feed URLs must remain native, even when metadata uses a reserved segment.
+$GLOBALS['wp_rewrite']->set_permalink_structure( '/%postname%/' );
+$hooked_plugin->refresh_rewrite_rules_after_registration();
+flush_rewrite_rules( false );
+update_post_meta( $custom_post_id, '_studio_identifier', 'rss2' );
+ptid_studio_assert_same( home_url( '/books/archive/' . $custom_post_id ), untrailingslashit( get_permalink( $custom_post_id ) ), 'Reserved archive feed identifier must fall back to ID.' );
+$original_server        = $_SERVER;
+$_SERVER['REQUEST_URI'] = (string) wp_parse_url( home_url( '/books/archive/rss2/' ), PHP_URL_PATH );
+$_SERVER['PATH_INFO']   = '';
+$_SERVER['PHP_SELF']    = '/index.php';
+$archive_request        = new WP();
+$archive_request->parse_request();
+ptid_studio_assert_same( 'studio_book', $archive_request->query_vars['post_type'] ?? '', 'Archive feed must retain its post type.' );
+ptid_studio_assert_same( 'rss2', $archive_request->query_vars['feed'] ?? '', 'Archive feed must retain its feed query.' );
+ptid_studio_assert_same( false, isset( $archive_request->query_vars['ptid_custom_not_found'] ), 'Archive feed must not become a custom identifier 404.' );
+$_SERVER = $original_server;
+
+update_post_meta( $custom_post_id, '_studio_identifier', $identifier );
+ptid_studio_assert_same( untrailingslashit( get_permalink( $custom_post_id ) ), untrailingslashit( $previous_target->invoke( $hooked_plugin, home_url( '/books/archive-' . $identifier . '/' ) ) ), 'Alternate custom format must resolve to the current canonical URL.' );
 
 update_post_meta( $custom_post_id, '_studio_identifier', 'unsafe/value' );
 ptid_studio_assert_same( home_url( '/books/archive/' . $custom_post_id ), untrailingslashit( get_permalink( $custom_post_id ) ), 'Invalid custom field must fall back to ID.' );
