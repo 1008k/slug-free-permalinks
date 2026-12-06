@@ -826,6 +826,10 @@ final class PTID_Permalink_Plugin {
 		$post_enabled           = in_array( 'post', $settings['post_types'], true );
 		$custom_targets_enabled = array() !== array_diff( $settings['post_types'], array( 'post' ) ) || array() !== $settings['taxonomies'];
 		$wp_permalink_structure = $this->get_legacy_post_structure( $settings['structure'] );
+		$content_groups         = array(
+			'post_types' => $post_types,
+			'taxonomies' => $taxonomies,
+		);
 		?>
 		<p><?php echo esc_html__( 'Regular posts use the WordPress permalink structure above. Choose an identifier for each custom post type or taxonomy.', 'slug-free-permalinks' ); ?></p>
 		<table class="form-table" role="presentation">
@@ -833,10 +837,12 @@ final class PTID_Permalink_Plugin {
 				<tr>
 					<th scope="row"><?php esc_html_e( 'Regular post custom field', 'slug-free-permalinks' ); ?></th>
 					<td>
-						<p class="description"><?php
-						/* translators: %s: Literal WordPress rewrite tag. */
-						printf( esc_html__( 'Use %s in the WordPress custom structure above to enable this identifier. Choose a field whose values may be publicly visible in URLs.', 'slug-free-permalinks' ), '<code>%sfp_slug%</code>' );
-						?></p>
+						<p class="description">
+							<?php
+							/* translators: %s: Literal WordPress rewrite tag. */
+							printf( esc_html__( 'Use %s in the WordPress custom structure above to enable this identifier. Choose a field whose values may be publicly visible in URLs.', 'slug-free-permalinks' ), '<code>%sfp_slug%</code>' );
+							?>
+						</p>
 						<?php $native_field = $settings['custom_fields']['post'] ?? array(); ?>
 						<p><label for="ptid-native-key"><?php esc_html_e( 'Custom field name', 'slug-free-permalinks' ); ?></label><br />
 						<input type="text" id="ptid-native-key" name="<?php echo esc_attr( self::OPTION_NAME . '[custom_fields][post][key]' ); ?>" value="<?php echo esc_attr( $native_field['key'] ?? '' ); ?>" class="regular-text" /></p>
@@ -864,10 +870,7 @@ final class PTID_Permalink_Plugin {
 						</p>
 					</td>
 				</tr>
-				<?php foreach ( array(
-					'post_types' => $post_types,
-					'taxonomies' => $taxonomies,
-				) as $group => $objects ) : ?>
+				<?php foreach ( $content_groups as $group => $objects ) : ?>
 					<?php if ( array() === $objects ) : ?>
 						<?php continue; ?>
 					<?php endif; ?>
