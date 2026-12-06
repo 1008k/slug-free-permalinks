@@ -28,7 +28,7 @@ final class PTID_Permalink_Plugin {
 	private const PLUGIN_VERSION                = '1.8.0';
 	private const OPTION_NAME                   = 'ptid_permalink_settings';
 	private const REWRITE_MARKER                = 'ptid_route=1';
-	private const REWRITE_MARKER_VERSION        = '2';
+	private const REWRITE_MARKER_VERSION        = '3';
 	private const REWRITE_MARKER_VERSION_OPTION = 'ptid_rewrite_marker_version';
 	private const REWRITE_SIGNATURE_OPTION      = 'ptid_rewrite_signature';
 	/**
@@ -93,6 +93,7 @@ final class PTID_Permalink_Plugin {
 	public static function bootstrap(): void {
 		$instance = new self();
 		add_action( 'init', array( $instance, 'register_custom_rewrite_tag' ), 9 );
+		add_action( 'permalink_structure_changed', array( $instance, 'enable_custom_verbose_page_rules' ), 10, 0 );
 		add_action( 'init', array( $instance, 'register_rewrite_rules' ), 99 );
 		add_action( 'registered_post_type', array( $instance, 'refresh_rewrite_rules_after_registration' ), 10, 0 );
 		add_action( 'registered_taxonomy', array( $instance, 'refresh_rewrite_rules_after_registration' ), 10, 0 );
@@ -184,6 +185,17 @@ final class PTID_Permalink_Plugin {
 	 */
 	public function register_custom_rewrite_tag(): void {
 		add_rewrite_tag( '%sfp_slug%', '([^/]+)', 'ptid_native_identifier=' );
+		$this->enable_custom_verbose_page_rules();
+	}
+
+	/**
+	 * Treats the custom wildcard like native slug tags when selecting page rules.
+	 */
+	public function enable_custom_verbose_page_rules(): void {
+		global $wp_rewrite;
+		if ( preg_match( '/^[^%]*%sfp_slug%/', (string) $wp_rewrite->permalink_structure ) ) {
+			$wp_rewrite->use_verbose_page_rules = true;
+		}
 	}
 
 	/**
@@ -479,7 +491,7 @@ final class PTID_Permalink_Plugin {
 	}
 
 	/**
-	 * Complements native pagination rules when the custom tag is the only identifier.
+	 * Complements native pagination rules for structures using the custom tag.
 	 *
 	 * @param array $rules Post rewrite rules.
 	 * @return array Updated rules.
@@ -490,9 +502,13 @@ final class PTID_Permalink_Plugin {
 			return $rules;
 		}
 
-		// Core already generated a post pagination rule for this structure.
+		// Core may reset the flag while saving permalink or taxonomy bases.
+		$this->enable_custom_verbose_page_rules();
+		$tag_count = preg_match_all( '/%.+?%/', $structure );
+
+		// Core already generated a post pagination rule for the complete structure.
 		foreach ( $rules as $query ) {
-			if ( false !== strpos( $query, 'ptid_native_identifier=' ) && false !== strpos( $query, '&page=' ) ) {
+			if ( false !== strpos( $query, 'ptid_native_identifier=' ) && str_ends_with( $query, '&page=$matches[' . ( $tag_count + 1 ) . ']' ) ) {
 				return $rules;
 			}
 		}
@@ -500,9 +516,9 @@ final class PTID_Permalink_Plugin {
 		$updated = array();
 		foreach ( $rules as $regex => $query ) {
 			if ( false !== strpos( $query, 'ptid_native_identifier=' )
-				&& false === strpos( $query, '&' )
+				&& preg_match( '/\?(?:[a-zA-Z0-9_]+=\$matches\[[0-9]+\]&)*[a-zA-Z0-9_]+=\$matches\[[0-9]+\]$/D', $query )
 				&& preg_match( '#\\A(.+)/\\?\\$\\z#', $regex, $base )
-				&& preg_match_all( '/\\$matches\\[([0-9]+)\\]/', $query, $indices )
+				&& $tag_count === preg_match_all( '/\\$matches\\[([0-9]+)\\]/', $query, $indices )
 			) {
 				$next_index = max( array_map( 'intval', $indices[1] ) ) + 1;
 
@@ -548,6 +564,16 @@ final class PTID_Permalink_Plugin {
 		foreach ( (array) $wp_rewrite->wp_rewrite_rules() as $regex => $query ) {
 			if ( 1 !== preg_match( '#^' . str_replace( '#', '\\#', $regex ) . '#', $path, $matches ) ) {
 				continue;
+			}
+			if ( $wp_rewrite->use_verbose_page_rules && preg_match( '/pagename=\$matches\[([0-9]+)\]/', $query, $varmatch ) ) {
+				$page = get_page_by_path( $matches[ $varmatch[1] ] );
+				if ( ! $page ) {
+					continue;
+				}
+				$status = get_post_status_object( $page->post_status );
+				if ( ! $status->public && ! $status->protected && ! $status->private && $status->exclude_from_search ) {
+					continue;
+				}
 			}
 			if ( ! str_contains( $query, 'ptid_identifier=' ) && ! str_contains( $query, 'ptid_native_identifier=' ) ) {
 				break;
