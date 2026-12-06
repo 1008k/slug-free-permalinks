@@ -28,7 +28,7 @@ final class PTID_Permalink_Plugin {
 	private const PLUGIN_VERSION                = '1.8.0';
 	private const OPTION_NAME                   = 'ptid_permalink_settings';
 	private const REWRITE_MARKER                = 'ptid_route=1';
-	private const REWRITE_MARKER_VERSION        = '3';
+	private const REWRITE_MARKER_VERSION        = '4';
 	private const REWRITE_MARKER_VERSION_OPTION = 'ptid_rewrite_marker_version';
 	private const REWRITE_SIGNATURE_OPTION      = 'ptid_rewrite_signature';
 	/**
@@ -399,7 +399,6 @@ final class PTID_Permalink_Plugin {
 		$query_vars[] = 'ptid_route';
 		$query_vars[] = 'ptid_identifier';
 		$query_vars[] = 'ptid_native_identifier';
-		$query_vars[] = 'ptid_previous_format';
 
 		return $query_vars;
 	}
@@ -472,15 +471,6 @@ final class PTID_Permalink_Plugin {
 			$home = rtrim( (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH ), '/' );
 			if ( '' !== $home && str_starts_with( $path, $home . '/' ) ) {
 				$path = substr( $path, strlen( $home ) );
-			}
-			if ( ! $native && ! empty( $matched['ptid_previous_format'] ) && $this->should_redirect_legacy_requests() ) {
-				$current = 'hyphen' === $this->get_permalink_structure() ? '-' : '/';
-				$other   = '-' === $current ? '/' : '-';
-				$suffix  = $current . $identifier;
-				$path    = rtrim( $path, '/' );
-				if ( str_ends_with( $path, $suffix ) ) {
-					$path = substr( $path, 0, -strlen( $suffix ) ) . $other . $identifier;
-				}
 			}
 			if ( ! $this->matches_custom_request_path( trim( $path, '/' ), trim( $request, '/' ), $matched ) ) {
 				$id = 0;
@@ -1094,7 +1084,11 @@ final class PTID_Permalink_Plugin {
 			$path = substr( $path, strlen( $home_path ) + 1 );
 		}
 
-		$separator = 'hyphen' === $this->get_permalink_structure() ? '/' : '-';
+		$separator      = 'hyphen' === $this->get_permalink_structure() ? '/' : '-';
+		$custom_targets = $this->get_previous_custom_format_targets( $path, $separator );
+		if ( array() !== $custom_targets ) {
+			return 1 === count( $custom_targets ) ? $custom_targets[0] : '';
+		}
 		if ( 1 !== preg_match( '#^(.+)' . preg_quote( $separator, '#' ) . '([1-9][0-9]*)$#D', $path, $matches ) ) {
 			return '';
 		}
@@ -1154,6 +1148,43 @@ final class PTID_Permalink_Plugin {
 		}
 
 		return $target;
+	}
+
+
+	/**
+	 * Resolves an alternate custom identifier path only after native routing fails.
+	 *
+	 * @param string $path      Request relative to the site home.
+	 * @param string $separator Previous format separator.
+	 * @return array Verified target URLs.
+	 */
+	private function get_previous_custom_format_targets( string $path, string $separator ): array {
+		$targets = array();
+		$current = 'hyphen' === $this->get_permalink_structure() ? '-' : '/';
+		foreach ( $this->get_rewrite_path_prefixes() as $prefix ) {
+			$base = '' === $prefix ? '' : trim( $prefix, '/' ) . '/';
+			foreach ( $this->get_enabled_post_types() as $type ) {
+				$field = $this->get_settings()['custom_fields'][ $type ] ?? null;
+				if ( 'post' === $type || null === $field ) {
+					continue;
+				}
+				$route = $base . $this->get_post_type_route_slug( $type );
+				if ( ! str_starts_with( $path, $route . $separator ) ) {
+					continue;
+				}
+				$identifier = substr( $path, strlen( $route . $separator ) );
+				$id         = $this->lookup_custom_identifier( $identifier, $type, $field['key'], $field['fallback'] );
+				if ( ! $id ) {
+					continue;
+				}
+				$target   = get_permalink( $id );
+				$expected = home_url( '/' . $route . $current . $identifier );
+				if ( untrailingslashit( $target ) === untrailingslashit( $expected ) ) {
+					$targets[] = $target;
+				}
+			}
+		}
+		return array_values( array_unique( $targets ) );
 	}
 
 	/**
@@ -1876,10 +1907,6 @@ final class PTID_Permalink_Plugin {
 					$feeds = implode( '|', array_map( static fn( $feed ) => preg_quote( $feed, '#' ), $wp_rewrite->feeds ) );
 					add_rewrite_rule( $pattern . '/' . preg_quote( $wp_rewrite->feed_base, '#' ) . '/(' . $feeds . ')/?$', $query . '&feed=$matches[2]', 'top' );
 					add_rewrite_rule( $pattern . '/' . preg_quote( $wp_rewrite->feed_base, '#' ) . '/?$', $query . '&feed=feed', 'top' );
-					if ( $this->should_redirect_legacy_requests() ) {
-						$other = '-' === $separator ? '/' : '-';
-						add_rewrite_rule( $prefix_pattern . $route_slug . $other . '([A-Za-z0-9._~-]+)/?$', $query . '&ptid_previous_format=1', 'top' );
-					}
 					continue;
 				}
 				add_rewrite_rule(
@@ -1946,7 +1973,6 @@ final class PTID_Permalink_Plugin {
 				'enabled'         => $enabled,
 				'post_routes'     => $post_routes,
 				'custom_types'    => $custom_types,
-				'custom_redirect' => array() !== $custom_types && $this->should_redirect_legacy_requests(),
 				'taxonomy_routes' => $taxonomy_routes,
 				'path_prefixes'   => $this->get_rewrite_path_prefixes(),
 			)
