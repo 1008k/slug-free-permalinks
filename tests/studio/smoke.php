@@ -647,6 +647,16 @@ $hooked_plugin->refresh_rewrite_rules_after_registration();
 flush_rewrite_rules( false );
 ptid_studio_assert_same( true, $GLOBALS['wp_rewrite']->use_verbose_page_rules, 'Root custom tag must enable native page precedence.' );
 ptid_studio_assert_same( $page_fixture, url_to_postid( get_permalink( $page_fixture ) ), 'Existing page URL must resolve.' );
+$original_server        = $_SERVER;
+$_SERVER['REQUEST_URI'] = (string) wp_parse_url( get_permalink( $page_fixture ), PHP_URL_PATH );
+$_SERVER['PATH_INFO']   = '';
+$_SERVER['PHP_SELF']    = '/index.php';
+$page_request           = new WP();
+$page_request->parse_request();
+$page_query = new WP_Query( $page_request->query_vars );
+ptid_studio_assert_same( $page_fixture, $page_query->get_queried_object_id(), 'Core request parsing must preserve the existing page.' );
+$_SERVER = $original_server;
+
 ptid_studio_assert_same( $created_post_id, url_to_postid( get_permalink( $created_post_id ) ), 'Non-page custom identifier must still resolve.' );
 
 $GLOBALS['wp_rewrite']->set_permalink_structure( '/%year%/%sfp_slug%/' );
@@ -654,6 +664,16 @@ $hooked_plugin->refresh_rewrite_rules_after_registration();
 flush_rewrite_rules( false );
 $paginated_url = trailingslashit( get_permalink( $created_post_id ) ) . '2/';
 ptid_studio_assert_same( $created_post_id, url_to_postid( $paginated_url ), 'Custom pagination with a preceding year tag must resolve.' );
+$original_server        = $_SERVER;
+$_SERVER['REQUEST_URI'] = (string) wp_parse_url( $paginated_url, PHP_URL_PATH );
+$_SERVER['PATH_INFO']   = '';
+$_SERVER['PHP_SELF']    = '/index.php';
+$post_request           = new WP();
+$post_request->parse_request();
+ptid_studio_assert_same( $created_post_id, $post_request->query_vars['p'] ?? 0, 'Paginated request must resolve the correct post.' );
+ptid_studio_assert_same( 2, (int) ( $post_request->query_vars['page'] ?? 0 ), 'Paginated request must preserve the page number.' );
+$_SERVER = $original_server;
+
 wp_delete_post( $page_fixture, true );
 
 $lookup = new ReflectionMethod( PTID_Permalink_Plugin::class, 'lookup_custom_identifier' );
