@@ -602,14 +602,20 @@ ptid_studio_assert_same(
 );
 
 // Exercise v2 identifiers without relying on the old ID-only settings.
-$v2_settings = array(
+$v2_settings        = array(
 	'structure'       => 'slash',
 	'post_types'      => array( 'studio_book' ),
 	'taxonomies'      => array(),
 	'redirect_legacy' => true,
 	'custom_fields'   => array(
-		'studio_book' => array( 'key' => '_studio_identifier', 'fallback' => 'id' ),
-		'post'        => array( 'key' => '_studio_identifier', 'fallback' => 'id' ),
+		'studio_book' => array(
+			'key'      => '_studio_identifier',
+			'fallback' => 'id',
+		),
+		'post'        => array(
+			'key'      => '_studio_identifier',
+			'fallback' => 'id',
+		),
 	),
 );
 $original_structure = get_option( 'permalink_structure' );
