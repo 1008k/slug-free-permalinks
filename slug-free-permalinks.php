@@ -28,7 +28,7 @@ final class PTID_Permalink_Plugin {
 	private const PLUGIN_VERSION                = '1.8.0';
 	private const OPTION_NAME                   = 'ptid_permalink_settings';
 	private const REWRITE_MARKER                = 'ptid_route=1';
-	private const REWRITE_MARKER_VERSION        = '4';
+	private const REWRITE_MARKER_VERSION        = '5';
 	private const REWRITE_MARKER_VERSION_OPTION = 'ptid_rewrite_marker_version';
 	private const REWRITE_SIGNATURE_OPTION      = 'ptid_rewrite_signature';
 	/**
@@ -220,15 +220,54 @@ final class PTID_Permalink_Plugin {
 	 */
 	private function get_custom_identifier( WP_Post $post, string $meta_key, string $fallback ): string {
 		$values = get_post_meta( $post->ID, $meta_key, false );
-		if ( 1 === count( $values ) && $this->is_valid_identifier( $values[0] ) ) {
+		if ( 1 === count( $values ) && $this->is_valid_post_identifier( $values[0], $post->post_type ) ) {
 			return $values[0];
 		}
 
-		if ( 'slug' === $fallback && $this->is_valid_identifier( $post->post_name ) ) {
+		if ( 'slug' === $fallback && $this->is_valid_post_identifier( $post->post_name, $post->post_type ) ) {
 			return $post->post_name;
 		}
 
 		return (string) $post->ID;
+	}
+
+	/**
+	 * Rejects identifiers reserved for native archive feeds on slash-based CPT routes.
+	 *
+	 * @param mixed  $value     Candidate identifier.
+	 * @param string $post_type Post type.
+	 * @return bool Whether the identifier is available for this route.
+	 */
+	private function is_valid_post_identifier( $value, string $post_type ): bool {
+		if ( ! $this->is_valid_identifier( $value ) ) {
+			return false;
+		}
+
+		return ! in_array( $value, $this->get_reserved_cpt_identifiers( $post_type ), true );
+	}
+
+	/**
+	 * Returns native archive feed segments that overlap the custom single route.
+	 *
+	 * @param string $post_type Post type.
+	 * @return array Reserved path segments.
+	 */
+	private function get_reserved_cpt_identifiers( string $post_type ): array {
+		if ( 'post' === $post_type || 'slash' !== $this->get_permalink_structure() ) {
+			return array();
+		}
+
+		$object = get_post_type_object( $post_type );
+		if ( ! $object || ! $object->has_archive || ! is_array( $object->rewrite ) || empty( $object->rewrite['feeds'] ) ) {
+			return array();
+		}
+
+		if ( true !== $object->has_archive && trim( (string) $object->has_archive, '/' ) !== $this->get_post_type_route_slug( $post_type ) ) {
+			return array();
+		}
+
+		global $wp_rewrite;
+		return array_unique( array_merge( array( $wp_rewrite->feed_base ), $wp_rewrite->feeds ) );
 	}
 
 	/**
@@ -301,7 +340,7 @@ final class PTID_Permalink_Plugin {
 
 		if ( 0 !== $owner ) {
 			foreach ( $slug_ids as $id ) {
-				if ( (int) $id !== $owner ) {
+				if ( (int) $id !== $owner && $identifier === get_post_field( 'post_name', $id, 'raw' ) ) {
 					return 0;
 				}
 			}
@@ -1887,6 +1926,7 @@ final class PTID_Permalink_Plugin {
 			return;
 		}
 
+		global $wp_rewrite;
 		$separator = 'hyphen' === $structure ? '-' : '/';
 
 		foreach ( $this->get_rewrite_path_prefixes() as $path_prefix ) {
@@ -1898,12 +1938,13 @@ final class PTID_Permalink_Plugin {
 			foreach ( $post_types as $post_type ) {
 				$route_slug = preg_quote( $this->get_post_type_route_slug( $post_type ), '#' );
 				if ( 'post' !== $post_type && isset( $this->get_settings()['custom_fields'][ $post_type ] ) ) {
-					$pattern = $prefix_pattern . $route_slug . $separator . '([A-Za-z0-9._~-]+)';
-					$query   = 'index.php?post_type=' . $post_type . '&ptid_identifier=$matches[1]&' . self::REWRITE_MARKER;
+					$reserved = $this->get_reserved_cpt_identifiers( $post_type );
+					$exclude  = array() === $reserved ? '' : '(?!(?:' . implode( '|', array_map( static fn( $value ) => preg_quote( $value, '#' ), $reserved ) ) . ')(?:/|$))';
+					$pattern  = $prefix_pattern . $route_slug . $separator . $exclude . '([A-Za-z0-9._~-]+)';
+					$query    = 'index.php?post_type=' . $post_type . '&ptid_identifier=$matches[1]&' . self::REWRITE_MARKER;
 					add_rewrite_rule( $pattern . '/?$', $query, 'top' );
 					add_rewrite_rule( $pattern . '/embed/?$', $query . '&embed=true', 'top' );
 					add_rewrite_rule( $pattern . '/([0-9]+)/?$', $query . '&page=$matches[2]', 'top' );
-					global $wp_rewrite;
 					$feeds = implode( '|', array_map( static fn( $feed ) => preg_quote( $feed, '#' ), $wp_rewrite->feeds ) );
 					add_rewrite_rule( $pattern . '/' . preg_quote( $wp_rewrite->feed_base, '#' ) . '/(' . $feeds . ')/?$', $query . '&feed=$matches[2]', 'top' );
 					add_rewrite_rule( $pattern . '/' . preg_quote( $wp_rewrite->feed_base, '#' ) . '/?$', $query . '&feed=feed', 'top' );
