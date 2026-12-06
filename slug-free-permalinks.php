@@ -518,7 +518,7 @@ final class PTID_Permalink_Plugin {
 			if ( false !== strpos( $query, 'ptid_native_identifier=' )
 				&& preg_match( '/\?(?:[a-zA-Z0-9_]+=\$matches\[[0-9]+\]&)*[a-zA-Z0-9_]+=\$matches\[[0-9]+\]$/D', $query )
 				&& preg_match( '#\\A(.+)/\\?\\$\\z#', $regex, $base )
-				&& $tag_count === preg_match_all( '/\\$matches\\[([0-9]+)\\]/', $query, $indices )
+				&& 0 === ( $tag_count - preg_match_all( '/\\$matches\\[([0-9]+)\\]/', $query, $indices ) )
 			) {
 				$next_index = max( array_map( 'intval', $indices[1] ) ) + 1;
 
