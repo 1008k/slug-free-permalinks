@@ -629,7 +629,7 @@ $GLOBALS['wp_rewrite']->set_permalink_structure( '/post/%post_id%/' );
 $migration_input['native_structure'] = '/%postname%/';
 ptid_studio_assert_same( $migration_settings, $migration_plugin->sanitize_settings( $migration_input ), 'Changing the native structure in the migration request must be rejected.' );
 $migration_input['native_structure'] = '/post/%post_id%/';
-$migrated_settings                  = $migration_plugin->sanitize_settings( $migration_input );
+$migrated_settings                   = $migration_plugin->sanitize_settings( $migration_input );
 ptid_studio_assert_same( array(), $migrated_settings['post_types'], 'Explicit migration with matching saved and submitted structures must remove the legacy post route.' );
 ptid_studio_assert_same( $migration_settings, get_option( $settings_option ), 'Settings validation must not persist migration changes.' );
 update_option( $settings_option, $migrated_settings );
