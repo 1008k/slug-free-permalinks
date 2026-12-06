@@ -632,6 +632,30 @@ ptid_studio_assert_same( home_url( '/entry/000' . $created_post_id . '.html' ), 
 ptid_studio_assert_same( $custom_post_id, url_to_postid( get_permalink( $custom_post_id ) ), 'CPT custom URL must resolve to its post ID.' );
 ptid_studio_assert_same( $created_post_id, url_to_postid( get_permalink( $created_post_id ) ), 'Native custom URL must resolve to its post ID.' );
 
+// Root-level custom identifiers must not shadow existing pages.
+$page_fixture = wp_insert_post(
+	array(
+		'post_title'  => 'Studio page ' . wp_generate_uuid4(),
+		'post_type'   => 'page',
+		'post_status' => 'publish',
+	),
+	true
+);
+ptid_studio_assert_same( true, is_int( $page_fixture ) && 0 < $page_fixture, 'Page fixture must be created.' );
+$GLOBALS['wp_rewrite']->set_permalink_structure( '/%sfp_slug%/' );
+$hooked_plugin->refresh_rewrite_rules_after_registration();
+flush_rewrite_rules( false );
+ptid_studio_assert_same( true, $GLOBALS['wp_rewrite']->use_verbose_page_rules, 'Root custom tag must enable native page precedence.' );
+ptid_studio_assert_same( $page_fixture, url_to_postid( get_permalink( $page_fixture ) ), 'Existing page URL must resolve.' );
+ptid_studio_assert_same( $created_post_id, url_to_postid( get_permalink( $created_post_id ) ), 'Non-page custom identifier must still resolve.' );
+
+$GLOBALS['wp_rewrite']->set_permalink_structure( '/%year%/%sfp_slug%/' );
+$hooked_plugin->refresh_rewrite_rules_after_registration();
+flush_rewrite_rules( false );
+$paginated_url = trailingslashit( get_permalink( $created_post_id ) ) . '2/';
+ptid_studio_assert_same( $created_post_id, url_to_postid( $paginated_url ), 'Custom pagination with a preceding year tag must resolve.' );
+wp_delete_post( $page_fixture, true );
+
 $lookup = new ReflectionMethod( PTID_Permalink_Plugin::class, 'lookup_custom_identifier' );
 ptid_studio_assert_same( $custom_post_id, $lookup->invoke( $hooked_plugin, $identifier, 'studio_book', '_studio_identifier', 'id' ), 'Unique identifier must resolve.' );
 $duplicate_id = wp_insert_post(
