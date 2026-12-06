@@ -42,7 +42,7 @@ Thanks for contributing to Slug-Free Permalinks.
 - To update development dependencies without a local Composer installation, manually run **PHP Checks** on a development branch with **Update composer.lock on the selected development branch** enabled. It regenerates and validates the lockfile, then commits only `composer.lock` to that branch if changed. Updates to `main` and tags are excluded. Run PHP Checks again without the option to validate the updated code and dependencies.
 - Check PHP files with `composer check`.
 - Apply automatically fixable formatting changes with `composer fix`, then review the diff and run `composer check` again.
-- GitHub Actions runs PHP checks only for pull requests that change PHP, Composer, PHPCS configuration, or the PHP-check workflow.
+- GitHub Actions runs PHP checks for non-draft pull requests that change PHP, Composer, PHPCS configuration, or the PHP-check workflow. Manual runs are available on draft branches.
 
 ## Release Tooling Tests
 
@@ -52,7 +52,7 @@ Thanks for contributing to Slug-Free Permalinks.
 
 ## Studio Smoke Test
 
-- The Studio smoke test builds the shipping artifact, installs it into an isolated Studio site, and checks ID-based post and taxonomy links, rewrite-rule registration, and settings normalization behavior.
+- The Studio smoke test builds the shipping artifact, installs it into an isolated Studio site, and checks ID-based links, custom field identifiers and fallbacks, rewrite rules, page precedence, pagination, archive feeds, settings normalization, and explicit v1 migration. It exercises WordPress request parsing but does not replace HTTP-level or Polylang integration testing.
 - Create a dedicated Studio site before running it. Studio 1.15 supports PHP 8.2 or newer; the test does not replace verification against the declared PHP minimum.
 - Run `powershell -ExecutionPolicy Bypass -File scripts/run-studio-smoke.ps1 -SitePath <Studio site path>`.
 - If the WordPress Studio CLI is not the `studio` command on your PATH, also pass `-StudioCommand <path to studio.bat>`.

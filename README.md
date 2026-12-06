@@ -8,7 +8,7 @@ WordPress.org: [Plugin directory](https://wordpress.org/plugins/slug-free-permal
 
 Changelog: [English](CHANGELOG.en.md) | [Japanese](CHANGELOG.md)
 
-Slug-Free Permalinks is a WordPress plugin that switches selected post types and taxonomies to ID-based permalinks without using slugs.
+Slug-Free Permalinks extends WordPress permalink settings with ID-based URLs and URLs based on existing custom fields, so you can manage URLs independently of editorial slugs.
 
 ## Why This Plugin Exists
 
@@ -20,7 +20,7 @@ This plugin is aimed at sites where:
 - multibyte characters can make URLs long and hard to read when they are encoded
 - changing a title later should not leave the URL and the content title out of sync
 
-Slug-Free Permalinks switches selected post types and taxonomies to stable ID-based URLs, so permalink management stays simple and less dependent on titles or language-specific slugs.
+Use IDs or existing identifiers such as product codes and migration IDs to keep URL management separate from titles and language-specific slugs.
 
 It is a better fit for new sites, structured-content setups, or projects that are still deciding their permalink policy.
 
@@ -28,13 +28,44 @@ If a site already has a large volume of published content and established slug-b
 
 ## Features
 
-- Select individual public custom post types with UI support
-- Select individual public taxonomies with UI support
-- Use each selected type's registered rewrite slug for the ID-based route
-- Choose `/post/123/` or `/post-123/`
-- Optionally redirect legacy slug and alternate ID-format URLs to the current ID-based permalink
-- Preserve Polylang language URLs using the language home URLs Polylang actually exposes
-- Flush rewrite rules automatically when settings change
+- Configure everything in the native WordPress `Settings > Permalinks` screen
+- Use a custom field in regular post URLs with `%sfp_slug%`
+- Choose the default URL, an ID, or a custom field for each supported public custom post type
+- Choose the default URL or an ID for each supported public taxonomy
+- Use the registered rewrite slug and choose slash or hyphen format for custom post types and taxonomies
+- Optionally redirect supported legacy URLs
+- Preserve language paths exposed by Polylang for plugin-managed routes
+
+## Getting started
+
+1. Install and activate Slug-Free Permalinks from `Plugins > Add New`.
+2. Open `Settings > Permalinks`.
+3. For regular posts, use the standard custom structure, such as `/post/%post_id%/` for IDs or `/post/%sfp_slug%/` for custom field values.
+4. For custom fields, enter the existing field name and choose a fallback (ID or slug). For custom post types, select the custom field mode.
+5. Select the desired modes for custom post types and taxonomies, choose their shared URL format, and save changes.
+
+For manual installation, upload the `slug-free-permalinks` folder to `/wp-content/plugins/` and activate it.
+
+### Example URLs
+
+| Content | Setting | Example |
+| --- | --- | --- |
+| Regular post | `/post/%post_id%/` | `/post/123/` |
+| Regular post | `/post/%sfp_slug%/` | `/post/ABC-123/` |
+| Custom post type with rewrite slug `products` | Custom field, slash | `/products/ABC-123/` |
+| Taxonomy with rewrite slug `category` | ID, hyphen | `/category-45/` |
+
+The examples assume trailing slashes are enabled.
+
+### Custom field identifiers
+
+Use a field whose values may be public in URLs. The plugin reads existing values; it does not create or edit custom fields.
+
+Use a single, unique value per post within its post type, up to 200 ASCII characters using letters, digits, dots, underscores, tildes or hyphens. A lone dot or two dots are invalid. Missing, invalid or multiple values use the selected fallback; an unsuitable slug falls back to the post ID. Ambiguous identifiers may return 404. Changing a field value can change its URL; previous values are not tracked.
+
+### Upgrading from v1
+
+If v1 managed regular post URLs, the legacy route remains enabled until you migrate it. Open `Settings > Permalinks`, copy the equivalent native custom structure shown by the plugin, select Custom Structure, and save. Then select the migration checkbox and save again. Verify existing URLs before changing the format.
 
 ## FAQ
 
@@ -42,7 +73,7 @@ If a site already has a large volume of published content and established slug-b
 
 No. Pages are intentionally excluded to avoid conflicts with common WordPress page structures and existing permalink configurations.
 
-The plugin focuses on posts, custom post types, and taxonomies where ID-based permalinks are more predictable.
+The plugin focuses on regular posts, custom post types, and taxonomies.
 
 ---
 
@@ -50,7 +81,7 @@ The plugin focuses on posts, custom post types, and taxonomies where ID-based pe
 
 No. Slug-Free Permalinks intentionally avoids aggressive 404-based slug guessing.
 
-Redirects use content that WordPress already resolves. When enabled, unresolved URLs in the other ID format (slash or hyphen) can also redirect to the current format. Existing valid routes take priority; unrelated 404 URLs are not searched.
+Redirects use content WordPress can resolve and supported exact matches in the alternate slash or hyphen format. Unrelated 404 URLs are not searched. Previous custom field values are not tracked.
 
 ---
 
@@ -70,17 +101,13 @@ The settings screen rejects a selection where a post type and taxonomy share the
 
 **Does it work with Polylang or language-directory URLs such as `/en/`?**
 
-Yes. Polylang integration uses the language home URL returned by Polylang instead of accepting arbitrary path prefixes.
+Plugin-managed routes use the language home URL returned by Polylang instead of accepting arbitrary path prefixes.
 
-For example, when Polylang exposes `/en/` as a language path, Slug-Free Permalinks registers `/en/post/123/` and `/en/category/45/` alongside the base routes. Domain-based or query-based language modes continue to use the URL returned by Polylang without inventing an extra path prefix.
+For example, when Polylang exposes `/en/` as a language path, Slug-Free Permalinks registers `/en/products/123/` and `/en/category/45/` alongside the base routes. Domain-based or query-based language modes continue to use the URL returned by Polylang without inventing an extra path prefix.
 
 **How can I deactivate the plugin without changing regular post URLs?**
 
-Regular posts use WordPress's native permalink settings. Existing v1 sites with regular post routing enabled retain the legacy route until explicitly migrated. Copy the equivalent custom structure shown in `Settings > Permalinks` and save it first. Then select the migration checkbox and save again. Verify existing URLs before deactivation.
-
-The plugin does not change WordPress permalink settings automatically. Custom post types and taxonomies have their own rewrite settings and need to be checked separately before deactivation.
-
----
+Regular posts using only standard WordPress tags, such as `%post_id%`, do not require this plugin after migration. The custom tag `%sfp_slug%` does require the plugin; replace it with a native structure before deactivation. Check custom post type and taxonomy URLs separately.
 
 ## Requirements
 
@@ -90,19 +117,12 @@ The plugin does not change WordPress permalink settings automatically. Custom po
 
 These are the supported minimum versions. Older WordPress and PHP releases are outside the support scope.
 
-## Installation
 
-1. In the WordPress admin screen, go to `Plugins > Add New`.
-2. Search for `Slug-Free Permalinks`.
-3. Click `Install Now`, then activate the plugin.
-4. Go to `Settings > Permalinks` and find the Slug-Free Permalinks section.
-5. Choose the permalink format and the target post types or taxonomies.
-
-For manual installation, upload the `slug-free-permalinks` folder to `/wp-content/plugins/` and activate it from the `Plugins` screen.
 
 ## Notes
 
 - The settings screen rejects selected post types or taxonomies with identical registered rewrite slugs.
+- For overlapping CPT archive feed routes, reserved feed identifiers fall back to the configured alternative.
 - Only path prefixes exposed by Polylang language home URLs are registered as prefixed ID routes; arbitrary prefixes are not accepted.
 - Contributor and release workflow notes are documented in [CONTRIBUTING.md](CONTRIBUTING.md).
 
