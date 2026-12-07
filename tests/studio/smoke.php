@@ -667,7 +667,10 @@ foreach ( $term_endpoints as $endpoint => $expected ) {
 	ptid_studio_assert_same( $expected[1], (string) ( $term_request->query_vars[ $expected[0] ] ?? '' ), 'Term archive endpoint must retain pagination or feed.' );
 }
 // Query-string endpoints are valid WordPress archive requests too.
-foreach ( array( 'paged' => '2', 'feed' => 'rss2' ) as $endpoint => $value ) {
+foreach ( array(
+	'paged' => '2',
+	'feed'  => 'rss2',
+) as $endpoint => $value ) {
 	$term_request                = new WP();
 	$term_request->request       = trim( $term_path, '/' );
 	$term_request->matched_query = 'ptid_taxonomy=studio_genre&ptid_term_id=' . $custom_term_id . '&ptid_route=1';
