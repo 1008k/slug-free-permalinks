@@ -28,7 +28,7 @@ final class PTID_Permalink_Plugin {
 	private const PLUGIN_VERSION                = '2.0.0-beta';
 	private const OPTION_NAME                   = 'ptid_permalink_settings';
 	private const REWRITE_MARKER                = 'ptid_route=1';
-	private const REWRITE_MARKER_VERSION        = '10';
+	private const REWRITE_MARKER_VERSION        = '11';
 	private const REWRITE_MARKER_VERSION_OPTION = 'ptid_rewrite_marker_version';
 	private const REWRITE_SIGNATURE_OPTION      = 'ptid_rewrite_signature';
 	/**
@@ -184,6 +184,11 @@ final class PTID_Permalink_Plugin {
 		$field      = $this->get_settings()['custom_fields'][ $post_context['post_type'] ] ?? null;
 		if ( '%custom_field%' === $route['tag'] && null !== $field && $post instanceof WP_Post ) {
 			$identifier = $this->get_custom_identifier( $post, $field['key'], $field['fallback'] );
+		} elseif ( '%postname%' === $route['tag'] && $post instanceof WP_Post ) {
+			$identifier = $post->post_name;
+			if ( '' === $identifier || in_array( $identifier, $this->get_reserved_cpt_identifiers( $post->post_type ), true ) ) {
+				return $post_link;
+			}
 		}
 
 		return $this->build_content_permalink( $route['prefix'] . $identifier . $route['suffix'], $this->get_polylang_home_url_for_post( $post_context['ID'] ) );
@@ -295,6 +300,59 @@ final class PTID_Permalink_Plugin {
 	}
 
 	/**
+	 * Resolves a leaf slug only when it identifies one readable post in the type.
+	 *
+	 * @param string $identifier Captured URL segment.
+	 * @param string $post_type  Registered post type.
+	 * @return int Post ID, or zero for missing or ambiguous slugs.
+	 */
+	private function lookup_post_slug( string $identifier, string $post_type ): int {
+		$slug = sanitize_title( $identifier );
+		if ( '' === $slug ) {
+			return 0;
+		}
+		$ids = get_posts(
+			array(
+				'post_type'        => $post_type,
+				'post_status'      => array( 'publish', 'private' ),
+				'post_name__in'    => array( $slug ),
+				'posts_per_page'   => 2,
+				'fields'           => 'ids',
+				'suppress_filters' => true,
+			)
+		);
+		if ( 1 !== count( $ids ) || ( 'private' === get_post_status( $ids[0] ) && ! current_user_can( 'read_post', $ids[0] ) ) ) {
+			return 0;
+		}
+		return (int) $ids[0];
+	}
+
+	/**
+	 * Resolves a leaf slug within a single taxonomy.
+	 *
+	 * @param string $identifier Captured URL segment.
+	 * @param string $taxonomy   Registered taxonomy.
+	 * @return int Term ID, or zero for missing or ambiguous slugs.
+	 */
+	private function lookup_term_slug( string $identifier, string $taxonomy ): int {
+		$slug = sanitize_title( $identifier );
+		if ( '' === $slug ) {
+			return 0;
+		}
+		$ids = get_terms(
+			array(
+				'taxonomy'        => $taxonomy,
+				'slug'            => $slug,
+				'hide_empty'      => false,
+				'fields'          => 'ids',
+				'number'          => 2,
+				'suppress_filter' => true,
+			)
+		);
+		return ! is_wp_error( $ids ) && 1 === count( $ids ) ? (int) $ids[0] : 0;
+	}
+
+	/**
 	 * Finds a unique identifier owner within a single post type.
 	 *
 	 * @param string $identifier Requested identifier.
@@ -398,7 +456,11 @@ final class PTID_Permalink_Plugin {
 			return $term_link;
 		}
 		$field      = $this->get_settings()['term_fields'][ $taxonomy ] ?? null;
-		$identifier = '%custom_field%' === $route['tag'] && null !== $field ? $this->get_term_identifier( $term, $field ) : (string) $term->term_id;
+		$identifier = match ( $route['tag'] ) {
+			'%term_slug%' => $term->slug,
+			'%custom_field%' => null === $field ? (string) $term->term_id : $this->get_term_identifier( $term, $field ),
+			default => (string) $term->term_id,
+		};
 
 		return $this->build_content_permalink(
 			$route['prefix'] . $identifier . $route['suffix'],
@@ -441,7 +503,8 @@ final class PTID_Permalink_Plugin {
 			'taxonomy'   => $taxonomy,
 			'hide_empty' => false,
 			'fields'     => 'ids',
-			'number'     => $limit,
+			'number'          => $limit,
+			'suppress_filter' => true,
 		);
 		$ids   = get_terms(
 			array_merge(
@@ -593,7 +656,13 @@ final class PTID_Permalink_Plugin {
 		$type       = $native ? 'post' : (string) $matched['post_type'];
 		$identifier = (string) ( $native ? $matched['ptid_native_identifier'] : $matched['ptid_identifier'] );
 		$field      = $this->get_settings()['custom_fields'][ $type ] ?? null;
-		$id         = null === $field ? 0 : $this->lookup_custom_identifier( $identifier, $type, $field['key'], $field['fallback'] );
+		$route      = $native ? null : $this->get_content_route( $type, false );
+		if ( ! $native && ! in_array( $type, $this->get_enabled_post_types(), true ) ) {
+			return 0;
+		}
+		$id = '%postname%' === ( $route['tag'] ?? '' )
+			? $this->lookup_post_slug( $identifier, $type )
+			: ( null === $field ? 0 : $this->lookup_custom_identifier( $identifier, $type, $field['key'], $field['fallback'] ) );
 		if ( $native && null === $field && ctype_digit( $identifier ) && 0 < (int) $identifier && (string) (int) $identifier === $identifier ) {
 			$post = get_post( (int) $identifier );
 			if ( $post instanceof WP_Post && 'post' === $post->post_type && ( 'publish' === $post->post_status || ( 'private' === $post->post_status && current_user_can( 'read_post', $post->ID ) ) ) ) {
@@ -607,7 +676,7 @@ final class PTID_Permalink_Plugin {
 			if ( '' !== $home && str_starts_with( $path, $home . '/' ) ) {
 				$path = substr( $path, strlen( $home ) );
 			}
-			if ( ! $this->matches_custom_request_path( trim( $path, '/' ), trim( $request, '/' ), $matched ) ) {
+			if ( ! $this->matches_custom_request_path( rawurldecode( trim( $path, '/' ) ), rawurldecode( trim( $request, '/' ) ), $matched ) ) {
 				$id = 0;
 			}
 		}
@@ -664,7 +733,7 @@ final class PTID_Permalink_Plugin {
 	 */
 	public function filter_url_to_postid( string $url ): string {
 		$settings = $this->get_settings();
-		if ( array() === $settings['custom_fields'] && ! str_contains( (string) get_option( 'permalink_structure' ), '%custom_field%' ) ) {
+		if ( array() === $settings['custom_fields'] && empty( $settings['post_structures'] ) && ! str_contains( (string) get_option( 'permalink_structure' ), '%custom_field%' ) ) {
 			return $url;
 		}
 
@@ -775,8 +844,12 @@ final class PTID_Permalink_Plugin {
 		$term_id  = absint( $wp->query_vars['ptid_term_id'] ?? 0 );
 
 		if ( $custom ) {
-			$field   = $this->get_settings()['term_fields'][ $taxonomy ] ?? null;
-			$term_id = null === $field ? 0 : $this->lookup_term_identifier( (string) $matched['ptid_term_identifier'], $taxonomy, $field );
+			$field      = $this->get_settings()['term_fields'][ $taxonomy ] ?? null;
+			$route      = $this->get_content_route( $taxonomy, true );
+			$identifier = (string) $matched['ptid_term_identifier'];
+			$term_id    = '%term_slug%' === ( $route['tag'] ?? '' )
+				? $this->lookup_term_slug( $identifier, $taxonomy )
+				: ( null === $field ? 0 : $this->lookup_term_identifier( $identifier, $taxonomy, $field ) );
 			if ( ! $term_id ) {
 				$wp->query_vars['post__in']              = array( 0 );
 				$wp->query_vars['ptid_custom_not_found'] = true;
@@ -804,12 +877,19 @@ final class PTID_Permalink_Plugin {
 			if ( '' !== $home && str_starts_with( $path, $home . '/' ) ) {
 				$path = substr( $path, strlen( $home ) + 1 );
 			}
-			if ( '' === $path || $path !== trim( $wp->request, '/' ) ) {
+			if ( '' === $path || rawurldecode( $path ) !== rawurldecode( trim( $wp->request, '/' ) ) ) {
 				$wp->query_vars['post__in']              = array( 0 );
 				$wp->query_vars['ptid_custom_not_found'] = true;
 				return;
 			}
-			$wp->query_vars = array( 'taxonomy' => $taxonomy, 'term' => $term->slug );
+			foreach ( array( 'p', 'name', 'post_type', 'pagename', 'page_id', 'attachment', 'attachment_id', 'cat', 'category_name', 'tag', 'tag_id', 'author', 'author_name', 'year', 'monthnum', 'day', 'error' ) as $var ) {
+				unset( $wp->query_vars[ $var ] );
+			}
+			foreach ( get_taxonomies( array(), 'objects' ) as $object ) {
+				if ( is_string( $object->query_var ) ) {
+					unset( $wp->query_vars[ $object->query_var ] );
+				}
+			}
 		}
 		$wp->query_vars['taxonomy'] = $taxonomy;
 		$wp->query_vars['term']     = $term->slug;
@@ -1567,7 +1647,11 @@ final class PTID_Permalink_Plugin {
 	 * @return string Rewrite pattern without anchors.
 	 */
 	private function content_route_pattern( array $route, string $exclude = '' ): string {
-		$identifier = in_array( $route['tag'], array( '%post_id%', '%term_id%' ), true ) ? '([0-9]+)' : '([A-Za-z0-9._~-]+)';
+		$identifier = match ( $route['tag'] ) {
+			'%post_id%', '%term_id%' => '([0-9]+)',
+			'%postname%', '%term_slug%' => '([^/]+)',
+			default => '([A-Za-z0-9._~-]+)',
+		};
 		return preg_quote( $route['prefix'], '#' ) . $exclude . $identifier . preg_quote( $route['suffix'], '#' );
 	}
 
@@ -1720,7 +1804,7 @@ final class PTID_Permalink_Plugin {
 					continue;
 				}
 				$route = $this->compile_content_structure( $value, $name, $taxonomy );
-				if ( null !== $route && ( in_array( $route['tag'], array( '%post_id%', '%term_id%' ), true ) || ( '%custom_field%' === $route['tag'] && isset( $fields[ $name ] ) ) ) ) {
+				if ( null !== $route && ( '%custom_field%' !== $route['tag'] || isset( $fields[ $name ] ) ) ) {
 					$normalized[ $group ][ $name ] = $value;
 				}
 			}
@@ -2149,7 +2233,7 @@ final class PTID_Permalink_Plugin {
 				if ( null === $route ) {
 					continue;
 				}
-				if ( '%custom_field%' === $route['tag'] ) {
+				if ( in_array( $route['tag'], array( '%custom_field%', '%postname%' ), true ) ) {
 					$reserved = $this->get_reserved_cpt_identifiers( $post_type );
 					$exclude  = array() === $reserved ? '' : '(?!(?:' . implode( '|', array_map( static fn( $value ) => preg_quote( $value, '#' ), $reserved ) ) . ')(?:/|$))';
 					$pattern  = $prefix_pattern . $this->content_route_pattern( $route, $exclude );
@@ -2174,7 +2258,7 @@ final class PTID_Permalink_Plugin {
 				if ( null === $route ) {
 					continue;
 				}
-				if ( '%custom_field%' === $route['tag'] ) {
+				if ( in_array( $route['tag'], array( '%custom_field%', '%term_slug%' ), true ) ) {
 					add_rewrite_rule(
 						$prefix_pattern . $this->content_route_pattern( $route ) . '/?$',
 						'index.php?ptid_taxonomy=' . $taxonomy . '&ptid_term_identifier=$matches[1]&' . self::REWRITE_MARKER,

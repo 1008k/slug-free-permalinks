@@ -674,6 +674,32 @@ ptid_studio_assert_same( home_url( user_trailingslashit( 'catalog/' . $custom_po
 ptid_studio_assert_same( $custom_post_id, url_to_postid( get_permalink( $custom_post_id ) ), 'Explicit post ID URL must resolve.' );
 ptid_studio_assert_same( home_url( user_trailingslashit( 'subjects/' . $custom_term_id ) ), get_term_link( $custom_term ), 'Explicit taxonomy structure must generate the URL.' );
 
+// Slug routes use the stored WordPress slug, including encoded Japanese characters.
+$original_book_slug = get_post_field( 'post_name', $custom_post_id, 'raw' );
+wp_update_post( array( 'ID' => $custom_post_id, 'post_name' => '日本語の書籍' ) );
+$original_genre_slug = get_term( $custom_term_id, 'studio_genre' )->slug;
+wp_update_term( $custom_term_id, 'studio_genre', array( 'slug' => '日本語の分類' ) );
+$structure_settings['post_structures']['studio_book'] = '/catalog/%postname%.html';
+$structure_settings['term_structures']['studio_genre'] = '/subjects/%term_slug%';
+update_option( $settings_option, $structure_settings );
+$hooked_plugin->refresh_rewrite_rules_after_registration();
+flush_rewrite_rules( false );
+$book_slug = get_post_field( 'post_name', $custom_post_id, 'raw' );
+$genre_slug = get_term( $custom_term_id, 'studio_genre' )->slug;
+ptid_studio_assert_same( home_url( user_trailingslashit( 'catalog/' . $book_slug . '.html' ) ), get_permalink( $custom_post_id ), 'Post slug structure must use the stored slug.' );
+ptid_studio_assert_same( $custom_post_id, url_to_postid( get_permalink( $custom_post_id ) ), 'Encoded slug URL must resolve.' );
+ptid_studio_assert_same( home_url( user_trailingslashit( 'subjects/' . $genre_slug ) ), get_term_link( $custom_term_id, 'studio_genre' ), 'Term slug structure must use the stored slug.' );
+$original_server = $_SERVER;
+$_SERVER['REQUEST_URI'] = (string) wp_parse_url( get_term_link( $custom_term_id, 'studio_genre' ), PHP_URL_PATH );
+$_SERVER['PATH_INFO'] = '';
+$_SERVER['PHP_SELF'] = '/index.php';
+$slug_request = new WP();
+$slug_request->parse_request();
+ptid_studio_assert_same( $genre_slug, $slug_request->query_vars['term'] ?? '', 'Encoded term slug URL must resolve.' );
+$_SERVER = $original_server;
+wp_update_post( array( 'ID' => $custom_post_id, 'post_name' => $original_book_slug ) );
+wp_update_term( $custom_term_id, 'studio_genre', array( 'slug' => $original_genre_slug ) );
+
 // Exercise term meta identifiers independently of the structure editor.
 $term_field = array( 'key' => '_studio_term_identifier', 'fallback' => 'id' );
 update_term_meta( $custom_term_id, $term_field['key'], 'CAT-000' );
