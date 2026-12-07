@@ -39,24 +39,6 @@ final class PTID_Permalink_Plugin {
 	private ?array $settings_cache = null;
 
 	/**
-	 * Enabled post type names.
-	 *
-	 * @var array|null
-	 */
-
-	/**
-	 * Enabled taxonomy names.
-	 *
-	 * @var array|null
-	 */
-
-	/**
-	 * Selected permalink structure.
-	 *
-	 * @var string|null
-	 */
-
-	/**
 	 * Whether rewrite rules need to be flushed after registration completes.
 	 *
 	 * @var bool
@@ -120,7 +102,15 @@ final class PTID_Permalink_Plugin {
 	 */
 	public static function activate(): void {
 		if ( ! get_option( self::OPTION_NAME ) ) {
-			add_option( self::OPTION_NAME, self::default_settings() );
+			add_option(
+				self::OPTION_NAME,
+				array(
+					'redirect_legacy' => false,
+					'custom_fields'   => array(),
+					'post_structures' => array(),
+					'term_structures' => array(),
+				)
+			);
 		}
 
 		$plugin = new self();
@@ -1710,6 +1700,9 @@ final class PTID_Permalink_Plugin {
 			foreach ( $types as $name ) {
 				$value = $settings[ $group ][ $name ] ?? null;
 				if ( ! $taxonomy && 'post' === $name ) {
+					continue;
+				}
+				if ( null === $value && isset( $settings[ $group ] ) && is_array( $settings[ $group ] ) ) {
 					continue;
 				}
 				if ( null === $value ) {

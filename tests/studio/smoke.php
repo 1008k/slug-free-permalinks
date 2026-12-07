@@ -527,6 +527,18 @@ ptid_studio_assert_same(
 	'Admin-side normalization must refresh the request-local settings cache.'
 );
 
+// Explicit invalid structures must not fall back to legacy ID routes.
+update_option(
+	$settings_option,
+	array(
+		'post_structures' => array( 'studio_book' => null ),
+		'term_structures' => array( 'category' => null ),
+	)
+);
+$invalid_settings = $get_settings->invoke( new PTID_Permalink_Plugin() );
+ptid_studio_assert_same( array(), $invalid_settings['post_types'], 'Null explicit post structures must remain disabled.' );
+ptid_studio_assert_same( array(), $invalid_settings['taxonomies'], 'Null explicit term structures must remain disabled.' );
+
 // Existing v1 regular post routes migrate once to the equivalent native structure.
 $migration_original = get_option( 'permalink_structure' );
 foreach ( array(
