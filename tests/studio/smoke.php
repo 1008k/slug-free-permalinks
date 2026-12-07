@@ -716,7 +716,7 @@ foreach ( $term_endpoints as $endpoint => $expected ) {
 	$_SERVER['REQUEST_URI'] = $term_path . $endpoint;
 	$_SERVER['PATH_INFO']   = '';
 	$_SERVER['PHP_SELF']    = '/index.php';
-	$term_request = new WP();
+	$term_request           = new WP();
 	$term_request->parse_request();
 	ptid_studio_assert_same( $custom_term->slug, $term_request->query_vars['term'] ?? '', 'Term archive endpoint must retain its term.' );
 	ptid_studio_assert_same( $expected[1], (string) ( $term_request->query_vars[ $expected[0] ] ?? '' ), 'Term archive endpoint must retain pagination or feed.' );
