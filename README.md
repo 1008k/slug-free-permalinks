@@ -29,7 +29,7 @@ If a site already has a large volume of published content and established slug-b
 ## Features
 
 - Configure everything in the native WordPress `Settings > Permalinks` screen
-- Use a custom field in regular post URLs with `%sfp_slug%`
+- Select `%sfp_slug%` from the native available tags to use a custom field in regular post URLs
 - Choose the default URL, an ID, or a custom field for each supported public custom post type
 - Choose the default URL or an ID for each supported public taxonomy
 - Use the registered rewrite slug and choose slash or hyphen format for custom post types and taxonomies

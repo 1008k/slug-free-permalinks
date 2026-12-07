@@ -3,7 +3,7 @@
  * Plugin Name: Slug-Free Permalinks
  * Plugin URI: https://happas.jp/en/slug-free-permalinks/
  * Description: Use ID-based permalinks for selected post types and taxonomies without managing slugs.
- * Version: 1.8.0
+ * Version: 2.0.0-beta
  * Requires at least: 6.4
  * Requires PHP: 8.2
  * Author: Kodo
@@ -25,7 +25,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class PTID_Permalink_Plugin {
 
-	private const PLUGIN_VERSION                = '1.8.0';
+	private const PLUGIN_VERSION                = '2.0.0-beta';
 	private const OPTION_NAME                   = 'ptid_permalink_settings';
 	private const REWRITE_MARKER                = 'ptid_route=1';
 	private const REWRITE_MARKER_VERSION        = '5';
@@ -108,6 +108,7 @@ final class PTID_Permalink_Plugin {
 		add_filter( 'post_rewrite_rules', array( $instance, 'add_custom_post_pagination_rules' ) );
 		add_filter( 'url_to_postid', array( $instance, 'filter_url_to_postid' ) );
 		add_action( 'template_redirect', array( $instance, 'redirect_legacy_permalink' ), 9 );
+		add_filter( 'available_permalink_structure_tags', array( $instance, 'add_available_permalink_tag' ) );
 		add_action( 'admin_init', array( $instance, 'register_settings' ) );
 		add_action( 'admin_init', array( $instance, 'normalize_stored_settings' ) );
 		add_action( 'load-options-permalink.php', array( $instance, 'save_permalink_settings' ) );
@@ -186,6 +187,18 @@ final class PTID_Permalink_Plugin {
 	public function register_custom_rewrite_tag(): void {
 		add_rewrite_tag( '%sfp_slug%', '([^/]+)', 'ptid_native_identifier=' );
 		$this->enable_custom_verbose_page_rules();
+	}
+
+	/**
+	 * Exposes the custom identifier in WordPress's native tag picker.
+	 *
+	 * @param array $tags Available permalink structure tags.
+	 * @return array Available tags including the custom identifier.
+	 */
+	public function add_available_permalink_tag( array $tags ): array {
+		/* translators: %s: Permalink structure tag. */
+		$tags['sfp_slug'] = __( '%s (Custom field identifier configured below.)', 'slug-free-permalinks' );
+		return $tags;
 	}
 
 	/**
@@ -886,11 +899,11 @@ final class PTID_Permalink_Plugin {
 			'taxonomies' => $taxonomies,
 		);
 		?>
-		<p><?php echo esc_html__( 'Regular posts use the WordPress permalink structure above. Choose an identifier for each custom post type or taxonomy.', 'slug-free-permalinks' ); ?></p>
+		<p><?php echo esc_html__( 'Regular posts use the WordPress permalink structure above. The URL format below applies only to custom post types and taxonomies.', 'slug-free-permalinks' ); ?></p>
 		<table class="form-table" role="presentation">
 			<tbody>
 				<tr>
-					<th scope="row"><?php esc_html_e( 'Regular post custom field', 'slug-free-permalinks' ); ?></th>
+					<th scope="row"><?php esc_html_e( '%sfp_slug% settings', 'slug-free-permalinks' ); ?></th>
 					<td>
 						<p class="description">
 							<?php
@@ -909,7 +922,7 @@ final class PTID_Permalink_Plugin {
 					</td>
 				</tr>
 				<tr>
-					<th scope="row"><label for="ptid-structure"><?php echo esc_html__( 'Permalink format', 'slug-free-permalinks' ); ?></label></th>
+					<th scope="row"><label for="ptid-structure"><?php echo esc_html__( 'Custom post type and taxonomy URL format', 'slug-free-permalinks' ); ?></label></th>
 					<td>
 						<select id="ptid-structure" name="<?php echo esc_attr( self::OPTION_NAME ); ?>[structure]">
 							<option value="slash" <?php selected( $settings['structure'], 'slash' ); ?>>
