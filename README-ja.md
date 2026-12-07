@@ -38,7 +38,7 @@ WordPressのスラッグは便利ですが、日々の運用では地味に面�
 
 1. WordPress管理画面の「プラグイン > 新規プラグインを追加」でSlug-Free Permalinksを検索し、インストール・有効化します。
 2. 「設定 > パーマリンク」を開きます。
-3. 通常投稿は標準のカスタム構造で設定します。IDなら `/post/%post_id%/`、カスタムフィールドなら `/post/%custom_field%/` などを指定します。
+3. 通常投稿は標準のカスタム構造で設定します。IDなら `/%post_type%/%post_id%/`、カスタムフィールドなら `/%post_type%/%custom_field%/` などを指定します。
 4. 変更したいカスタム投稿タイプ・タクソノミーごとに構造を入力します。空欄の対象はWordPress標準のURLを使います。
 5. `%custom_field%` を使う場合は、既存のフィールド名とフォールバック（IDまたはスラッグ）を指定し、変更を保存します。
 
@@ -60,6 +60,12 @@ WordPressのスラッグは便利ですが、日々の運用では地味に面�
 
 ベースのタグは登録済みrewrite slugを優先し、未設定なら内部登録名を使います。カテゴリー・タグではWordPress標準のカテゴリーベース・タグベースを参照します。
 
+### 他のURLへの意図しない影響を避ける
+
+通常投稿のWordPress標準パーマリンク構造は、`%post_type%` などのタグから始めることを推奨します。最初のタグより前に固定文字列を置くと、WordPressの共通接頭辞（`front`）として扱われます。例えば `/catalog/%post_id%.html` を指定すると、著者アーカイブが `/author/admin/` から `/catalog/author/admin/` に変わるほか、共通接頭辞を引き継ぐ（`with_front` が有効な）CPTやタクソノミーのURLも変わる場合があります。`/%post_type%/%post_id%.html` ならこの共通接頭辞を追加せず、通常投稿では `%post_type%` が `post` に展開されます。
+
+SFPのCPT・タクソノミー個別構造に固定文字列を指定しても、WordPress全体の共通接頭辞にはなりません。ただし既存ルートとの競合には注意が必要です。すでに運用している通常投稿の構造を変更する場合は、固定接頭辞を取り除くときも含め、既存URLへの影響を確認してください。
+
 ### 構造テンプレート
 
 | 用途 | 構造 | URL例 |
@@ -67,7 +73,7 @@ WordPressのスラッグは便利ですが、日々の運用では地味に面�
 | 通常投稿のID | `/%post_type%/%post_id%/` | `/post/123/` |
 | 書籍ID | `/%post_type%/%post_id%/` | `/books/123/` |
 | 商品コード（フィールド `_sku`） | `/%post_type%/%custom_field%/` | `/product/ABC-123/` |
-| 拡張子付きURL | `/catalog/%post_id%.html` | `/catalog/123.html` |
+| 拡張子付きURL（CPT） | `/%post_type%/%post_id%.html` | `/books/123.html` |
 | CPTのスラッグ | `/%post_type%/%postname%/` | `/books/my-book/` |
 | カテゴリーID | `/%taxonomy%-%term_id%/` | `/category-45/` |
 | タグのスラッグ | `/%taxonomy%/%term_slug%/` | `/tag/wordpress/` |

@@ -38,7 +38,7 @@ If a site already has a large volume of published content and established slug-b
 
 1. Install and activate Slug-Free Permalinks from `Plugins > Add New`.
 2. Open `Settings > Permalinks`.
-3. For regular posts, use the standard custom structure, such as `/post/%post_id%/` for IDs or `/post/%custom_field%/` for custom field values.
+3. For regular posts, use the standard custom structure, such as `/%post_type%/%post_id%/` for IDs or `/%post_type%/%custom_field%/` for custom field values.
 4. Enter a structure for each custom post type or taxonomy you want to change. Leave the others blank.
 5. If a structure uses `%custom_field%`, enter the existing field name and select a fallback (ID or slug). Save changes.
 
@@ -60,6 +60,12 @@ Regular posts support the native WordPress tags plus `%post_type%` and `%custom_
 
 The base tags use the registered rewrite slug, or the registered name if no slug is specified. For categories and tags, they respect the native category and tag base settings.
 
+### Avoid unintended changes to other URLs
+
+In the native regular-post permalink structure, prefer starting with a tag, such as `%post_type%`. A literal prefix before the first tag becomes WordPress's shared rewrite prefix (`front`). For example, `/catalog/%post_id%.html` can change author archive URLs from `/author/admin/` to `/catalog/author/admin/`, as well as custom post type and taxonomy URLs that inherit the prefix (`with_front`). Use `/%post_type%/%post_id%.html` to avoid introducing that shared prefix; regular posts expand `%post_type%` to `post`.
+
+Literal prefixes in the plugin's individual CPT and taxonomy structures do not set WordPress's shared rewrite prefix, but may still collide with existing routes. These prefixes are allowed, not required. Check existing URLs when changing a previously established native structure, including when removing a literal prefix.
+
 ### Structure templates
 
 | Use case | Structure | Example URL |
@@ -67,7 +73,7 @@ The base tags use the registered rewrite slug, or the registered name if no slug
 | Regular post ID | `/%post_type%/%post_id%/` | `/post/123/` |
 | Book ID | `/%post_type%/%post_id%/` | `/books/123/` |
 | Product code (field `_sku`) | `/%post_type%/%custom_field%/` | `/product/ABC-123/` |
-| Custom extension | `/catalog/%post_id%.html` | `/catalog/123.html` |
+| Custom extension (CPT) | `/%post_type%/%post_id%.html` | `/books/123.html` |
 | Custom post slug | `/%post_type%/%postname%/` | `/books/my-book/` |
 | Category ID | `/%taxonomy%-%term_id%/` | `/category-45/` |
 | Tag slug | `/%taxonomy%/%term_slug%/` | `/tag/wordpress/` |

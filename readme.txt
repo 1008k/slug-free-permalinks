@@ -26,12 +26,14 @@ Configure regular posts with the standard WordPress custom structure. For custom
 
 Examples:
 
-* `/post/%post_id%/` → `/post/123/`
-* `/post/%custom_field%/` → `/post/ABC-123/`
+* `/%post_type%/%post_id%/` → `/post/123/`
+* `/%post_type%/%custom_field%/` → `/post/ABC-123/`
 * `/%post_type%/%custom_field%/` → `/product/ABC-123/` (for example, field `_sku`)
 * `/%taxonomy%-%term_id%/` → `/category-45/`
 * `/%taxonomy%/%term_slug%/` → `/tag/wordpress/`
-* `/catalog/%post_id%.html` → `/catalog/123.html`
+* `/%post_type%/%post_id%.html` → `/books/123.html` (custom post type)
+
+Prefer a tag such as `%post_type%` at the start of the native regular-post structure. A literal prefix before the first tag can also change author archives and other WordPress URLs that inherit the shared rewrite prefix. Individual custom post type and taxonomy structures do not set this shared prefix, but can still conflict with existing routes.
 
 See the [README](https://github.com/1008k/slug-free-permalinks) for available tags, structure templates and limitations.
 
@@ -66,7 +68,7 @@ Known limitations:
 2. Search for `Slug-Free Permalinks`.
 3. Click `Install Now`, then activate the plugin.
 4. Go to `Settings > Permalinks` and find the Slug-Free Permalinks section.
-5. Configure regular posts with the standard custom structure, for example `/post/%post_id%/` or `/post/%custom_field%/`.
+5. Configure regular posts with the standard custom structure, for example `/%post_type%/%post_id%/` or `/%post_type%/%custom_field%/`.
 6. For custom fields, enter the existing field name and select a fallback.
 7. Enter an individual structure for each custom post type or taxonomy. Leave the others blank to use their default URLs.
 8. Optionally enable legacy redirects, then save changes.
