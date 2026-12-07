@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Automatically migrate regular post ID URLs to native WordPress permalink settings. Back up before upgrading and check author archives and other URLs that inherit the permalink prefix afterward.
+
 ## [1.8.0]
 
 - Redirect unresolved URLs in the previous slash or hyphen ID format when legacy redirects are enabled.

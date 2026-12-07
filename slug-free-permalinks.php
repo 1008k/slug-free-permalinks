@@ -738,13 +738,6 @@ final class PTID_Permalink_Plugin {
 			return;
 		}
 
-		$input['native_structure'] = isset( $_POST['permalink_structure'] ) && is_string( $_POST['permalink_structure'] )
-			? sanitize_text_field( wp_unslash( $_POST['permalink_structure'] ) )
-			: '';
-		$input['native_selection'] = isset( $_POST['selection'] ) && is_string( $_POST['selection'] )
-			? sanitize_text_field( wp_unslash( $_POST['selection'] ) )
-			: '';
-
 		$this->store_settings( $this->sanitize_settings( $input ) );
 	}
 
@@ -765,8 +758,24 @@ final class PTID_Permalink_Plugin {
 			$normalized = $this->remove_route_slug_conflicts( $normalized, $conflicts );
 		}
 
+		$migrating = in_array( 'post', $normalized['post_types'], true );
+		if ( $migrating ) {
+			global $wp_rewrite;
+			$structure = $this->get_legacy_post_structure( $normalized['structure'] );
+			$wp_rewrite->set_permalink_structure( $structure );
+			if ( 0 !== strcmp( $structure, (string) get_option( 'permalink_structure' ) ) ) {
+				return;
+			}
+			$normalized['post_types'] = array_values( array_diff( $normalized['post_types'], array( 'post' ) ) );
+		}
+
 		if ( $settings !== $normalized ) {
 			$this->store_settings( $normalized );
+		}
+
+		if ( $migrating ) {
+			// Rebuild on the next request, when other content types use the new WordPress front.
+			delete_option( self::REWRITE_SIGNATURE_OPTION );
 		}
 	}
 
@@ -844,23 +853,10 @@ final class PTID_Permalink_Plugin {
 		}
 
 		$settings = $this->normalize_settings( $input );
-		// New installations use the native post structure. Existing v1 routes require explicit migration.
 		$settings['post_types'] = array_values( array_diff( $settings['post_types'], array( 'post' ) ) );
+		// Keep the old route if the automatic migration could not be persisted.
 		if ( in_array( 'post', $previous['post_types'], true ) ) {
-			$expected = $this->get_legacy_post_structure( $previous['structure'] );
-			$migrate  = ! empty( $input['migrate_posts'] );
-			$matching = 0 === strcmp( $expected, (string) get_option( 'permalink_structure' ) )
-				&& 0 === strcmp( $expected, (string) ( $input['native_structure'] ?? '' ) )
-				&& 'custom' === ( $input['native_selection'] ?? '' );
-
-			if ( ! $migrate || ! $matching ) {
-				if ( $migrate || $settings['structure'] !== $previous['structure'] ) {
-					add_settings_error( self::OPTION_NAME, 'ptid_post_migration', __( 'Save the matching WordPress custom structure and complete the regular post migration before changing the ID format.', 'slug-free-permalinks' ) );
-					return $previous;
-				}
-				$settings['post_types'][] = 'post';
-				sort( $settings['post_types'] );
-			}
+			return $previous;
 		}
 
 		$native_key = $input['custom_fields']['post']['key'] ?? '';
@@ -891,9 +887,7 @@ final class PTID_Permalink_Plugin {
 		$post_types = $this->get_available_post_types();
 		unset( $post_types['post'] );
 		$taxonomies             = $this->get_available_taxonomies();
-		$post_enabled           = in_array( 'post', $settings['post_types'], true );
 		$custom_targets_enabled = array() !== array_diff( $settings['post_types'], array( 'post' ) ) || array() !== $settings['taxonomies'];
-		$wp_permalink_structure = $this->get_legacy_post_structure( $settings['structure'] );
 		$content_groups         = array(
 			'post_types' => $post_types,
 			'taxonomies' => $taxonomies,
@@ -1004,17 +998,6 @@ final class PTID_Permalink_Plugin {
 			</tbody>
 		</table>
 
-		<?php if ( $post_enabled ) : ?>
-			<p><?php echo esc_html__( 'Regular posts still use the legacy plugin route. Set and save the following WordPress Custom Structure to keep their current URLs.', 'slug-free-permalinks' ); ?>
-				<code><?php echo esc_html( $wp_permalink_structure ); ?></code>
-			</p>
-			<?php if ( 0 === strcmp( $wp_permalink_structure, (string) get_option( 'permalink_structure' ) ) ) : ?>
-				<p><label>
-					<input type="checkbox" name="<?php echo esc_attr( self::OPTION_NAME ); ?>[migrate_posts]" value="1" />
-					<?php echo esc_html__( 'Use the saved WordPress structure for regular posts instead of the legacy plugin route.', 'slug-free-permalinks' ); ?>
-				</label></p>
-			<?php endif; ?>
-		<?php endif; ?>
 		<?php if ( $custom_targets_enabled ) : ?>
 			<p class="description"><?php echo esc_html__( 'Custom post types and taxonomies are not controlled by the regular WordPress post permalink setting. Check their rewrite settings before deactivating the plugin.', 'slug-free-permalinks' ); ?></p>
 		<?php endif; ?>

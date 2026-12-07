@@ -588,13 +588,13 @@ $read_only_plugin->normalize_stored_settings();
 ptid_studio_assert_same(
 	array(
 		'structure'       => 'slash',
-		'post_types'      => array( 'post' ),
+		'post_types'      => array(),
 		'taxonomies'      => array( 'category' ),
 		'redirect_legacy' => false,
 		'custom_fields'   => array(),
 	),
 	get_option( $settings_option ),
-	'Admin-side normalization must discard unavailable content types.'
+	'Admin-side normalization must discard unavailable content types and migrate regular posts.'
 );
 ptid_studio_assert_same(
 	get_option( $settings_option ),
@@ -602,41 +602,37 @@ ptid_studio_assert_same(
 	'Admin-side normalization must refresh the request-local settings cache.'
 );
 
-// Existing v1 regular post routes require an explicit, matching native migration.
-$migration_settings = array(
-	'structure'       => 'slash',
-	'post_types'      => array( 'post' ),
-	'taxonomies'      => array(),
-	'redirect_legacy' => true,
-	'custom_fields'   => array(),
-);
+// Existing v1 regular post routes migrate once to the equivalent native structure.
 $migration_original = get_option( 'permalink_structure' );
-update_option( $settings_option, $migration_settings );
-$GLOBALS['wp_rewrite']->set_permalink_structure( '/%postname%/' );
-$migration_plugin = new PTID_Permalink_Plugin();
-$migration_input  = array(
-	'structure'        => 'slash',
-	'post_modes'       => array(),
-	'taxonomies'       => array(),
-	'redirect_legacy'  => true,
-	'native_structure' => '/post/%post_id%/',
-	'native_selection' => 'custom',
-);
-ptid_studio_assert_same( array( 'post' ), $migration_plugin->sanitize_settings( $migration_input )['post_types'], 'Saving without explicit migration must preserve v1 post routes.' );
-$migration_input['migrate_posts'] = true;
-ptid_studio_assert_same( $migration_settings, $migration_plugin->sanitize_settings( $migration_input ), 'Migration must wait until the matching native structure is saved.' );
-$GLOBALS['wp_rewrite']->set_permalink_structure( '/post/%post_id%/' );
-$migration_input['native_structure'] = '/%postname%/';
-ptid_studio_assert_same( $migration_settings, $migration_plugin->sanitize_settings( $migration_input ), 'Changing the native structure in the migration request must be rejected.' );
-$migration_input['native_structure'] = '/post/%post_id%/';
-$migrated_settings                   = $migration_plugin->sanitize_settings( $migration_input );
-ptid_studio_assert_same( array(), $migrated_settings['post_types'], 'Explicit migration with matching saved and submitted structures must remove the legacy post route.' );
-ptid_studio_assert_same( $migration_settings, get_option( $settings_option ), 'Settings validation must not persist migration changes.' );
-update_option( $settings_option, $migrated_settings );
-$hooked_plugin->refresh_rewrite_rules_after_registration();
-flush_rewrite_rules( false );
-ptid_studio_assert_same( home_url( '/post/' . $created_post_id . '/' ), get_permalink( $created_post_id ), 'Native migration must preserve the existing post URL.' );
-ptid_studio_assert_same( $created_post_id, url_to_postid( get_permalink( $created_post_id ) ), 'Migrated native URL must resolve to the same post.' );
+foreach ( array( 'slash' => '/post/%post_id%/', 'hyphen' => '/post-%post_id%/' ) as $format => $expected_structure ) {
+	$migration_settings = array(
+		'structure'       => $format,
+		'post_types'      => array( 'post', 'studio_book' ),
+		'taxonomies'      => array( 'category' ),
+		'redirect_legacy' => true,
+	);
+	update_option( $settings_option, $migration_settings );
+	$GLOBALS['wp_rewrite']->set_permalink_structure( '/%postname%/' );
+	$hooked_plugin->refresh_rewrite_rules_after_registration();
+	$old_url = get_permalink( $created_post_id );
+
+	$hooked_plugin->normalize_stored_settings();
+	$migrated_settings = get_option( $settings_option );
+	ptid_studio_assert_same( $expected_structure, get_option( 'permalink_structure' ), 'Migration must save the equivalent native structure.' );
+	ptid_studio_assert_same( array( 'studio_book' ), $migrated_settings['post_types'], 'Migration must remove only the regular post route.' );
+	ptid_studio_assert_same( array( 'category' ), $migrated_settings['taxonomies'], 'Migration must retain taxonomy settings.' );
+	ptid_studio_assert_same( $format, $migrated_settings['structure'], 'Migration must retain the CPT and taxonomy format.' );
+	ptid_studio_assert_same( true, $migrated_settings['redirect_legacy'], 'Migration must retain redirect settings.' );
+	ptid_studio_assert_same( $old_url, get_permalink( $created_post_id ), 'Migration must preserve the existing post URL.' );
+	ptid_studio_assert_same( $created_post_id, url_to_postid( $old_url ), 'Migrated native URL must resolve to the same post.' );
+
+	$GLOBALS['wp_rewrite']->set_permalink_structure( '/%postname%/' );
+	$hooked_plugin->normalize_stored_settings();
+	ptid_studio_assert_same( '/%postname%/', get_option( 'permalink_structure' ), 'Migration must not overwrite a subsequent native structure change.' );
+}
+delete_option( $settings_option );
+$hooked_plugin->normalize_stored_settings();
+ptid_studio_assert_same( '/%postname%/', get_option( 'permalink_structure' ), 'No stored settings must leave the native structure unchanged.' );
 $GLOBALS['wp_rewrite']->set_permalink_structure( $migration_original );
 
 // Exercise v2 identifiers without relying on the old ID-only settings.

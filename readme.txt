@@ -110,7 +110,7 @@ For example, when Polylang exposes `/en/` as a language path, the plugin registe
 
 = How do I upgrade from v1? =
 
-If v1 managed regular post URLs, the legacy route stays enabled until explicitly migrated. Save the equivalent native Custom Structure shown in Settings > Permalinks, then select the migration checkbox and save again. Verify existing URLs before changing the format.
+If v1 managed regular post URLs, the first administrative request after upgrading automatically sets the equivalent native structure and removes the legacy post route. Back up before upgrading and check existing URLs afterward: WordPress may change author archives and other URLs that inherit the permalink prefix.
 
 = How can I deactivate the plugin without changing regular post URLs? =
 

@@ -52,7 +52,7 @@ Thanks for contributing to Slug-Free Permalinks.
 
 ## Studio Smoke Test
 
-- The Studio smoke test builds the shipping artifact, installs it into an isolated Studio site, and checks ID-based links, custom field identifiers and fallbacks, rewrite rules, page precedence, pagination, archive feeds, settings normalization, and explicit v1 migration. It exercises WordPress request parsing but does not replace HTTP-level or Polylang integration testing.
+- The Studio smoke test builds the shipping artifact, installs it into an isolated Studio site, and checks ID-based links, custom field identifiers and fallbacks, rewrite rules, page precedence, pagination, archive feeds, settings normalization, and one-time v1 migration. It exercises WordPress request parsing but does not replace HTTP-level or Polylang integration testing.
 - Create a dedicated Studio site before running it. Studio 1.15 supports PHP 8.2 or newer; the test does not replace verification against the declared PHP minimum.
 - Run `powershell -ExecutionPolicy Bypass -File scripts/run-studio-smoke.ps1 -SitePath <Studio site path>`.
 - If the WordPress Studio CLI is not the `studio` command on your PATH, also pass `-StudioCommand <path to studio.bat>`.

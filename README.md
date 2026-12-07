@@ -65,7 +65,7 @@ Use a single, unique value per post within its post type, up to 200 ASCII charac
 
 ### Upgrading from v1
 
-If v1 managed regular post URLs, the legacy route remains enabled until you migrate it. Open `Settings > Permalinks`, copy the equivalent native custom structure shown by the plugin, select Custom Structure, and save. Then select the migration checkbox and save again. Verify existing URLs before changing the format.
+If v1 managed regular post URLs, the first administrative request after upgrading automatically sets the equivalent native structure and removes the legacy post route. Back up the site before upgrading: WordPress may change author archives and other URLs that inherit the permalink prefix. Check existing URLs after upgrading. Sites without v1 regular post routing keep their native structure.
 
 ## FAQ
 
