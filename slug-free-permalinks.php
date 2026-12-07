@@ -1052,7 +1052,7 @@ final class PTID_Permalink_Plugin {
 				$input[ $fields ] = $taxonomy ? ( $previous[ $fields ] ?? array() ) : array_merge( $previous[ $fields ], $input[ $fields ] ?? array() );
 				continue;
 			}
-			$objects = $taxonomy ? $this->get_available_taxonomies() : $this->get_available_post_types();
+			$objects         = $taxonomy ? $this->get_available_taxonomies() : $this->get_available_post_types();
 			$input[ $group ] = array_intersect_key( $input[ $group ], $objects );
 			$input[ $types ] = array();
 			foreach ( $objects as $name => $object ) {
@@ -1802,7 +1802,7 @@ final class PTID_Permalink_Plugin {
 	private function normalize_settings( array $settings ): array {
 		$defaults = self::default_settings();
 
-		$normalized                  = array(
+		$normalized = array(
 			'structure'       => $this->sanitize_structure( $settings['structure'] ?? $defaults['structure'] ),
 			'post_types'      => $this->sanitize_enabled_items(
 				$settings['post_types'] ?? $defaults['post_types'],
@@ -1816,11 +1816,15 @@ final class PTID_Permalink_Plugin {
 		);
 		// Explicit structures determine enabled targets. Legacy lists are read only for migration.
 		if ( isset( $settings['post_structures'] ) && is_array( $settings['post_structures'] ) ) {
-			$names = array_diff( array_keys( $settings['post_structures'] ), array( 'post' ) );
-			$normalized['post_types'] = array_values( array_unique( array_merge(
-				array_intersect( $normalized['post_types'], array( 'post' ) ),
-				$this->sanitize_enabled_items( $names, array_keys( $this->get_available_post_types() ) )
-			) ) );
+			$names                    = array_diff( array_keys( $settings['post_structures'] ), array( 'post' ) );
+			$normalized['post_types'] = array_values(
+				array_unique(
+					array_merge(
+						array_intersect( $normalized['post_types'], array( 'post' ) ),
+						$this->sanitize_enabled_items( $names, array_keys( $this->get_available_post_types() ) )
+					)
+				)
+			);
 		}
 		if ( isset( $settings['term_structures'] ) && is_array( $settings['term_structures'] ) ) {
 			$normalized['taxonomies'] = $this->sanitize_enabled_items( array_keys( $settings['term_structures'] ), array_keys( $this->get_available_taxonomies() ) );
