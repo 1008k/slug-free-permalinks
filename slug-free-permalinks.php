@@ -1200,7 +1200,7 @@ final class PTID_Permalink_Plugin {
 										$value = $settings[ $structures ][ $name ] ?? ( '/' . $route['prefix'] . $route['tag'] . $route['suffix'] );
 									}
 								}
-								$id = 'ptid-' . $group . '-' . $name;
+								$id   = 'ptid-' . $group . '-' . $name;
 								$base = $is_taxonomy ? $this->get_taxonomy_route_slug( $name ) : $this->get_post_type_route_slug( $name );
 								?>
 								<p>
@@ -1250,7 +1250,16 @@ final class PTID_Permalink_Plugin {
 		}
 
 		wp_enqueue_style( 'ptid-permalink-settings', plugins_url( 'assets/settings.css', __FILE__ ), array(), self::PLUGIN_VERSION );
-		wp_enqueue_script( 'ptid-permalink-settings', plugins_url( 'assets/settings.js', __FILE__ ), array(), self::PLUGIN_VERSION, array( 'strategy' => 'defer', 'in_footer' => true ) );
+		wp_enqueue_script(
+			'ptid-permalink-settings',
+			plugins_url( 'assets/settings.js', __FILE__ ),
+			array(),
+			self::PLUGIN_VERSION,
+			array(
+				'strategy'  => 'defer',
+				'in_footer' => true,
+			)
+		);
 		wp_localize_script(
 			'ptid-permalink-settings',
 			'ptidPreview',
