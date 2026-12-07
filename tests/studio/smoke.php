@@ -659,6 +659,21 @@ update_option( 'tag_base', $original_tag_base );
 ptid_studio_assert_same( null, $compile_structure->invoke( $hooked_plugin, '/%post_id%/', 'studio_book', false ), 'Custom post structures must have a literal namespace.' );
 ptid_studio_assert_same( null, $compile_structure->invoke( $hooked_plugin, '/books/%term_id%/', 'studio_book', false ), 'Tags must match the content type.' );
 
+// Explicit content structures and legacy selections share the same routing compiler.
+$structure_settings = array(
+	'structure'       => 'slash',
+	'post_types'      => array( 'studio_book' ),
+	'taxonomies'      => array( 'studio_genre' ),
+	'post_structures' => array( 'studio_book' => '/catalog/%post_id%.html' ),
+	'term_structures' => array( 'studio_genre' => '/subjects/%term_id%' ),
+);
+update_option( $settings_option, $structure_settings );
+$hooked_plugin->refresh_rewrite_rules_after_registration();
+flush_rewrite_rules( false );
+ptid_studio_assert_same( home_url( user_trailingslashit( 'catalog/' . $custom_post_id . '.html' ) ), get_permalink( $custom_post_id ), 'Explicit post structure must generate the URL.' );
+ptid_studio_assert_same( $custom_post_id, url_to_postid( get_permalink( $custom_post_id ) ), 'Explicit post ID URL must resolve.' );
+ptid_studio_assert_same( home_url( user_trailingslashit( 'subjects/' . $custom_term_id ) ), get_term_link( $custom_term ), 'Explicit taxonomy structure must generate the URL.' );
+
 // Exercise term meta identifiers independently of the structure editor.
 $term_field = array( 'key' => '_studio_term_identifier', 'fallback' => 'id' );
 update_term_meta( $custom_term_id, $term_field['key'], 'CAT-000' );

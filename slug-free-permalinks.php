@@ -28,7 +28,7 @@ final class PTID_Permalink_Plugin {
 	private const PLUGIN_VERSION                = '2.0.0-beta';
 	private const OPTION_NAME                   = 'ptid_permalink_settings';
 	private const REWRITE_MARKER                = 'ptid_route=1';
-	private const REWRITE_MARKER_VERSION        = '9';
+	private const REWRITE_MARKER_VERSION        = '10';
 	private const REWRITE_MARKER_VERSION_OPTION = 'ptid_rewrite_marker_version';
 	private const REWRITE_SIGNATURE_OPTION      = 'ptid_rewrite_signature';
 	/**
@@ -175,15 +175,18 @@ final class PTID_Permalink_Plugin {
 			return $post_link;
 		}
 
-		$post_type_slug = $this->get_post_type_route_slug( $post_context['post_type'] );
+		$route = $this->get_content_route( $post_context['post_type'], false );
+		if ( null === $route ) {
+			return $post_link;
+		}
 
 		$identifier = (string) $post_context['ID'];
 		$field      = $this->get_settings()['custom_fields'][ $post_context['post_type'] ] ?? null;
-		if ( 'post' !== $post_context['post_type'] && null !== $field && $post instanceof WP_Post ) {
+		if ( '%custom_field%' === $route['tag'] && null !== $field && $post instanceof WP_Post ) {
 			$identifier = $this->get_custom_identifier( $post, $field['key'], $field['fallback'] );
 		}
 
-		return $this->build_content_permalink( $post_type_slug, $identifier, $this->get_polylang_home_url_for_post( $post_context['ID'] ) );
+		return $this->build_content_permalink( $route['prefix'] . $identifier . $route['suffix'], $this->get_polylang_home_url_for_post( $post_context['ID'] ) );
 	}
 	/**
 	 * Registers the extension tag for the native permalink editor and rewrite engine.
@@ -273,7 +276,8 @@ final class PTID_Permalink_Plugin {
 	 * @return array Reserved path segments.
 	 */
 	private function get_reserved_cpt_identifiers( string $post_type ): array {
-		if ( 'post' === $post_type || 'slash' !== $this->get_permalink_structure() ) {
+		$route = $this->get_content_route( $post_type, false );
+		if ( 'post' === $post_type || null === $route || '' !== $route['suffix'] || $this->get_post_type_route_slug( $post_type ) . '/' !== $route['prefix'] ) {
 			return array();
 		}
 
@@ -389,13 +393,15 @@ final class PTID_Permalink_Plugin {
 			return $term_link;
 		}
 
-		$taxonomy_slug = $this->get_taxonomy_route_slug( $taxonomy );
-		$field         = $this->get_settings()['term_fields'][ $taxonomy ] ?? null;
-		$identifier    = null === $field ? (string) $term->term_id : $this->get_term_identifier( $term, $field );
+		$route = $this->get_content_route( $taxonomy, true );
+		if ( null === $route ) {
+			return $term_link;
+		}
+		$field      = $this->get_settings()['term_fields'][ $taxonomy ] ?? null;
+		$identifier = '%custom_field%' === $route['tag'] && null !== $field ? $this->get_term_identifier( $term, $field ) : (string) $term->term_id;
 
 		return $this->build_content_permalink(
-			$taxonomy_slug,
-			$identifier,
+			$route['prefix'] . $identifier . $route['suffix'],
 			$this->get_polylang_home_url_for_term( $term->term_id )
 		);
 	}
@@ -477,7 +483,7 @@ final class PTID_Permalink_Plugin {
 		$enabled    = array() !== $post_types || array() !== $taxonomies;
 		$signature  = $this->build_rewrite_signature( $structure, $post_types, $taxonomies, $enabled );
 
-		$this->register_rewrite_rules_for( $structure, $post_types, $taxonomies, $enabled );
+		$this->register_rewrite_rules_for( $post_types, $taxonomies, $enabled );
 		$this->rewrite_rules_registered = true;
 
 		$this->rewrite_rules_flush_pending = (string) get_option( self::REWRITE_SIGNATURE_OPTION, '' ) !== $signature
@@ -957,6 +963,10 @@ final class PTID_Permalink_Plugin {
 		}
 
 		$input['term_fields'] = $previous['term_fields'] ?? array();
+		// Preserve explicit routes until the structure editor replaces the legacy controls.
+		foreach ( array( 'post_structures', 'term_structures' ) as $group ) {
+			$input[ $group ] = $previous[ $group ] ?? array();
+		}
 		$settings = $this->normalize_settings( $input );
 		$settings['post_types'] = array_values( array_diff( $settings['post_types'], array( 'post' ) ) );
 		// Keep the old route if the automatic migration could not be persisted.
@@ -1533,6 +1543,35 @@ final class PTID_Permalink_Plugin {
 	}
 
 	/**
+	 * Gets a compiled route, including the equivalent structure for a legacy selection.
+	 *
+	 * @param string $name     Content type name.
+	 * @param bool   $taxonomy Whether the type is a taxonomy.
+	 * @return array|null Compiled route.
+	 */
+	private function get_content_route( string $name, bool $taxonomy ): ?array {
+		$settings = $this->get_settings();
+		$group    = $taxonomy ? 'term_structures' : 'post_structures';
+		$fields   = $taxonomy ? 'term_fields' : 'custom_fields';
+		$tag      = isset( $settings[ $fields ][ $name ] ) && ( $taxonomy || 'post' !== $name ) ? '%custom_field%' : ( $taxonomy ? '%term_id%' : '%post_id%' );
+		$base     = $taxonomy ? '%taxonomy%' : '%post_type%';
+		$legacy   = '/' . $base . ( 'hyphen' === $settings['structure'] ? '-' : '/' ) . $tag;
+		return $this->compile_content_structure( $settings[ $group ][ $name ] ?? $legacy, $name, $taxonomy );
+	}
+
+	/**
+	 * Builds the rewrite pattern from a compiled route.
+	 *
+	 * @param array  $route    Compiled route.
+	 * @param string $exclude  Optional non-capturing reservation pattern.
+	 * @return string Rewrite pattern without anchors.
+	 */
+	private function content_route_pattern( array $route, string $exclude = '' ): string {
+		$identifier = in_array( $route['tag'], array( '%post_id%', '%term_id%' ), true ) ? '([0-9]+)' : '([A-Za-z0-9._~-]+)';
+		return preg_quote( $route['prefix'], '#' ) . $exclude . $identifier . preg_quote( $route['suffix'], '#' );
+	}
+
+	/**
 	 * Finds duplicate rewrite slugs among selected content types.
 	 *
 	 * @param array $post_types Enabled post type names.
@@ -1605,6 +1644,11 @@ final class PTID_Permalink_Plugin {
 		$settings['post_types']    = array_values( array_diff( $settings['post_types'], $conflicting_types ) );
 		$settings['taxonomies']    = array_values( array_diff( $settings['taxonomies'], $conflicting_types ) );
 		$settings['custom_fields'] = $this->normalize_custom_fields( $settings['custom_fields'], $settings['post_types'] );
+		foreach ( array( 'post_structures' => 'post_types', 'term_structures' => 'taxonomies' ) as $group => $types ) {
+			if ( isset( $settings[ $group ] ) ) {
+				$settings[ $group ] = array_intersect_key( $settings[ $group ], array_flip( $settings[ $types ] ) );
+			}
+		}
 		if ( isset( $settings['term_fields'] ) ) {
 			$settings['term_fields'] = array_intersect_key( $settings['term_fields'], array_flip( $settings['taxonomies'] ) );
 			if ( array() === $settings['term_fields'] ) {
@@ -1666,6 +1710,20 @@ final class PTID_Permalink_Plugin {
 		$term_fields                 = array_intersect_key( $this->normalize_custom_fields( $settings['term_fields'] ?? array(), $normalized['taxonomies'] ), array_flip( $normalized['taxonomies'] ) );
 		if ( array() !== $term_fields ) {
 			$normalized['term_fields'] = $term_fields;
+		}
+		foreach ( array( 'post_structures' => false, 'term_structures' => true ) as $group => $taxonomy ) {
+			$types  = $taxonomy ? $normalized['taxonomies'] : $normalized['post_types'];
+			$fields = $taxonomy ? ( $normalized['term_fields'] ?? array() ) : $normalized['custom_fields'];
+			foreach ( $types as $name ) {
+				$value = $settings[ $group ][ $name ] ?? null;
+				if ( ! is_string( $value ) || ( ! $taxonomy && 'post' === $name ) ) {
+					continue;
+				}
+				$route = $this->compile_content_structure( $value, $name, $taxonomy );
+				if ( null !== $route && ( in_array( $route['tag'], array( '%post_id%', '%term_id%' ), true ) || ( '%custom_field%' === $route['tag'] && isset( $fields[ $name ] ) ) ) ) {
+					$normalized[ $group ][ $name ] = $value;
+				}
+			}
 		}
 		return $normalized;
 	}
@@ -1749,13 +1807,12 @@ final class PTID_Permalink_Plugin {
 	/**
 	 * Builds an ID-based permalink from the site or language home URL.
 	 *
-	 * @param string $slug              Content type slug.
-	 * @param string $id                Content object ID.
+	 * @param string $path              Relative content path.
 	 * @param string $language_home_url Optional language home URL.
 	 * @return string ID-based content permalink.
 	 */
-	private function build_content_permalink( string $slug, string $id, string $language_home_url = '' ): string {
-		$relative_id_path = user_trailingslashit( $this->build_id_path( $slug, $id ) );
+	private function build_content_permalink( string $path, string $language_home_url = '' ): string {
+		$relative_id_path = user_trailingslashit( $path );
 
 		if ( '' !== $language_home_url ) {
 			$language_url = $this->join_url_path( $language_home_url, $relative_id_path );
@@ -2069,12 +2126,11 @@ final class PTID_Permalink_Plugin {
 	/**
 	 * Registers rewrite rules for configured content types.
 	 *
-	 * @param string $structure  Permalink structure name.
 	 * @param array  $post_types Enabled post type names.
 	 * @param array  $taxonomies Enabled taxonomy names.
 	 * @param bool   $enabled    Whether routing is enabled.
 	 */
-	private function register_rewrite_rules_for( string $structure, array $post_types, array $taxonomies, bool $enabled ): void {
+	private function register_rewrite_rules_for( array $post_types, array $taxonomies, bool $enabled ): void {
 		$this->remove_plugin_rewrite_rules();
 
 		if ( ! $enabled ) {
@@ -2082,8 +2138,6 @@ final class PTID_Permalink_Plugin {
 		}
 
 		global $wp_rewrite;
-		$separator = 'hyphen' === $structure ? '-' : '/';
-
 		foreach ( $this->get_rewrite_path_prefixes() as $path_prefix ) {
 			$prefix_pattern = '^';
 			if ( '' !== $path_prefix ) {
@@ -2091,11 +2145,14 @@ final class PTID_Permalink_Plugin {
 			}
 
 			foreach ( $post_types as $post_type ) {
-				$route_slug = preg_quote( $this->get_post_type_route_slug( $post_type ), '#' );
-				if ( 'post' !== $post_type && isset( $this->get_settings()['custom_fields'][ $post_type ] ) ) {
+				$route = $this->get_content_route( $post_type, false );
+				if ( null === $route ) {
+					continue;
+				}
+				if ( '%custom_field%' === $route['tag'] ) {
 					$reserved = $this->get_reserved_cpt_identifiers( $post_type );
 					$exclude  = array() === $reserved ? '' : '(?!(?:' . implode( '|', array_map( static fn( $value ) => preg_quote( $value, '#' ), $reserved ) ) . ')(?:/|$))';
-					$pattern  = $prefix_pattern . $route_slug . $separator . $exclude . '([A-Za-z0-9._~-]+)';
+					$pattern  = $prefix_pattern . $this->content_route_pattern( $route, $exclude );
 					$query    = 'index.php?post_type=' . $post_type . '&ptid_identifier=$matches[1]&' . self::REWRITE_MARKER;
 					add_rewrite_rule( $pattern . '/?$', $query, 'top' );
 					add_rewrite_rule( $pattern . '/embed/?$', $query . '&embed=true', 'top' );
@@ -2106,24 +2163,27 @@ final class PTID_Permalink_Plugin {
 					continue;
 				}
 				add_rewrite_rule(
-					$prefix_pattern . $route_slug . $separator . '([0-9]+)/?$',
+					$prefix_pattern . $this->content_route_pattern( $route ) . '/?$',
 					'index.php?post_type=' . $post_type . '&p=$matches[1]&' . self::REWRITE_MARKER,
 					'top'
 				);
 			}
 
 			foreach ( $taxonomies as $taxonomy ) {
-				$route_slug = preg_quote( $this->get_taxonomy_route_slug( $taxonomy ), '#' );
-				if ( isset( $this->get_settings()['term_fields'][ $taxonomy ] ) ) {
+				$route = $this->get_content_route( $taxonomy, true );
+				if ( null === $route ) {
+					continue;
+				}
+				if ( '%custom_field%' === $route['tag'] ) {
 					add_rewrite_rule(
-						$prefix_pattern . $route_slug . $separator . '([A-Za-z0-9._~-]+)/?$',
+						$prefix_pattern . $this->content_route_pattern( $route ) . '/?$',
 						'index.php?ptid_taxonomy=' . $taxonomy . '&ptid_term_identifier=$matches[1]&' . self::REWRITE_MARKER,
 						'top'
 					);
 					continue;
 				}
 				add_rewrite_rule(
-					$prefix_pattern . $route_slug . $separator . '([0-9]+)/?$',
+					$prefix_pattern . $this->content_route_pattern( $route ) . '/?$',
 					'index.php?ptid_taxonomy=' . $taxonomy . '&ptid_term_id=$matches[1]&' . self::REWRITE_MARKER,
 					'top'
 				);
@@ -2162,13 +2222,13 @@ final class PTID_Permalink_Plugin {
 	private function build_rewrite_signature( string $structure, array $post_types, array $taxonomies, bool $enabled ): string {
 		$post_routes = array();
 		foreach ( $post_types as $post_type ) {
-			$post_routes[ $post_type ] = $this->get_post_type_route_slug( $post_type );
+			$post_routes[ $post_type ] = $this->get_content_route( $post_type, false );
 		}
 
 		$custom_types    = array_values( array_intersect( array_keys( $this->get_settings()['custom_fields'] ), array_diff( $post_types, array( 'post' ) ) ) );
 		$taxonomy_routes = array();
 		foreach ( $taxonomies as $taxonomy ) {
-			$taxonomy_routes[ $taxonomy ] = $this->get_taxonomy_route_slug( $taxonomy );
+			$taxonomy_routes[ $taxonomy ] = $this->get_content_route( $taxonomy, true );
 		}
 
 		return (string) wp_json_encode(
