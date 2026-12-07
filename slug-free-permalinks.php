@@ -500,9 +500,9 @@ final class PTID_Permalink_Plugin {
 		}
 		$limit = 100;
 		$args  = array(
-			'taxonomy'   => $taxonomy,
-			'hide_empty' => false,
-			'fields'     => 'ids',
+			'taxonomy'        => $taxonomy,
+			'hide_empty'      => false,
+			'fields'          => 'ids',
 			'number'          => $limit,
 			'suppress_filter' => true,
 		);
@@ -1047,7 +1047,7 @@ final class PTID_Permalink_Plugin {
 		foreach ( array( 'post_structures', 'term_structures' ) as $group ) {
 			$input[ $group ] = $previous[ $group ] ?? array();
 		}
-		$settings = $this->normalize_settings( $input );
+		$settings               = $this->normalize_settings( $input );
 		$settings['post_types'] = array_values( array_diff( $settings['post_types'], array( 'post' ) ) );
 		// Keep the old route if the automatic migration could not be persisted.
 		if ( in_array( 'post', $previous['post_types'], true ) ) {
@@ -1092,7 +1092,7 @@ final class PTID_Permalink_Plugin {
 		<table class="form-table" role="presentation">
 			<tbody>
 				<tr>
-					<th scope="row"><?php esc_html_e( 'Custom field (%custom_field%)', 'slug-free-permalinks' ); ?></th>
+					<th scope="row"><?php /* translators: %s: Literal permalink tag. */ printf( esc_html__( 'Custom field (%s)', 'slug-free-permalinks' ), '<code>%custom_field%</code>' ); ?></th>
 					<td>
 						<p class="description">
 							<?php
@@ -1606,7 +1606,7 @@ final class PTID_Permalink_Plugin {
 			return null;
 		}
 
-		$tag = $matches[0][0];
+		$tag                     = $matches[0][0];
 		list( $prefix, $suffix ) = explode( $tag, $expanded, 2 );
 		// Require a literal namespace, and disallow ambiguous or unsafe path segments.
 		if ( '' === $prefix || ! preg_match( '#\\A[A-Za-z0-9._~/-]+\\z#D', $prefix )
@@ -1728,7 +1728,10 @@ final class PTID_Permalink_Plugin {
 		$settings['post_types']    = array_values( array_diff( $settings['post_types'], $conflicting_types ) );
 		$settings['taxonomies']    = array_values( array_diff( $settings['taxonomies'], $conflicting_types ) );
 		$settings['custom_fields'] = $this->normalize_custom_fields( $settings['custom_fields'], $settings['post_types'] );
-		foreach ( array( 'post_structures' => 'post_types', 'term_structures' => 'taxonomies' ) as $group => $types ) {
+		foreach ( array(
+			'post_structures' => 'post_types',
+			'term_structures' => 'taxonomies',
+		) as $group => $types ) {
 			if ( isset( $settings[ $group ] ) ) {
 				$settings[ $group ] = array_intersect_key( $settings[ $group ], array_flip( $settings[ $types ] ) );
 			}
@@ -1795,7 +1798,10 @@ final class PTID_Permalink_Plugin {
 		if ( array() !== $term_fields ) {
 			$normalized['term_fields'] = $term_fields;
 		}
-		foreach ( array( 'post_structures' => false, 'term_structures' => true ) as $group => $taxonomy ) {
+		foreach ( array(
+			'post_structures' => false,
+			'term_structures' => true,
+		) as $group => $taxonomy ) {
 			$types  = $taxonomy ? $normalized['taxonomies'] : $normalized['post_types'];
 			$fields = $taxonomy ? ( $normalized['term_fields'] ?? array() ) : $normalized['custom_fields'];
 			foreach ( $types as $name ) {
@@ -2210,9 +2216,9 @@ final class PTID_Permalink_Plugin {
 	/**
 	 * Registers rewrite rules for configured content types.
 	 *
-	 * @param array  $post_types Enabled post type names.
-	 * @param array  $taxonomies Enabled taxonomy names.
-	 * @param bool   $enabled    Whether routing is enabled.
+	 * @param array $post_types  Enabled post type names.
+	 * @param array $taxonomies Enabled taxonomy names.
+	 * @param bool  $enabled    Whether routing is enabled.
 	 */
 	private function register_rewrite_rules_for( array $post_types, array $taxonomies, bool $enabled ): void {
 		$this->remove_plugin_rewrite_rules();

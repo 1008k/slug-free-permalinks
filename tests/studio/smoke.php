@@ -604,7 +604,10 @@ ptid_studio_assert_same(
 
 // Existing v1 regular post routes migrate once to the equivalent native structure.
 $migration_original = get_option( 'permalink_structure' );
-foreach ( array( 'slash' => '/%post_type%/%post_id%/', 'hyphen' => '/%post_type%-%post_id%/' ) as $format => $expected_structure ) {
+foreach ( array(
+	'slash'  => '/%post_type%/%post_id%/',
+	'hyphen' => '/%post_type%-%post_id%/',
+) as $format => $expected_structure ) {
 	$migration_settings = array(
 		'structure'       => $format,
 		'post_types'      => array( 'post', 'studio_book' ),
@@ -639,19 +642,31 @@ $GLOBALS['wp_rewrite']->set_permalink_structure( $migration_original );
 // Structure tokens use URL-facing rewrite slugs, not registered names.
 $compile_structure = new ReflectionMethod( PTID_Permalink_Plugin::class, 'compile_content_structure' );
 ptid_studio_assert_same(
-	array( 'prefix' => 'books/archive/', 'suffix' => '.html', 'tag' => '%post_id%' ),
+	array(
+		'prefix' => 'books/archive/',
+		'suffix' => '.html',
+		'tag'    => '%post_id%',
+	),
 	$compile_structure->invoke( $hooked_plugin, '/%post_type%/%post_id%.html', 'studio_book', false ),
 	'Post type tag must use the registered rewrite slug.'
 );
 ptid_studio_assert_same(
-	array( 'prefix' => 'genres/archive-', 'suffix' => '', 'tag' => '%term_id%' ),
+	array(
+		'prefix' => 'genres/archive-',
+		'suffix' => '',
+		'tag'    => '%term_id%',
+	),
 	$compile_structure->invoke( $hooked_plugin, '/%taxonomy%-%term_id%/', 'studio_genre', true ),
 	'Taxonomy tag must use the registered rewrite slug.'
 );
 $original_tag_base = get_option( 'tag_base' );
 update_option( 'tag_base', 'topics' );
 ptid_studio_assert_same(
-	array( 'prefix' => 'topics/', 'suffix' => '', 'tag' => '%term_slug%' ),
+	array(
+		'prefix' => 'topics/',
+		'suffix' => '',
+		'tag'    => '%term_slug%',
+	),
 	$compile_structure->invoke( $hooked_plugin, '/%taxonomy%/%term_slug%/', 'post_tag', true ),
 	'Taxonomy tag must honor the native tag base setting.'
 );
@@ -676,32 +691,41 @@ ptid_studio_assert_same( home_url( user_trailingslashit( 'subjects/' . $custom_t
 
 // Slug routes use the stored WordPress slug, including encoded Japanese characters.
 $original_book_slug = get_post_field( 'post_name', $custom_post_id, 'raw' );
-wp_update_post( array( 'ID' => $custom_post_id, 'post_name' => '日本語の書籍' ) );
+wp_update_post( array(
+	'ID'        => $custom_post_id,
+	'post_name' => '日本語の書籍',
+) );
 $original_genre_slug = get_term( $custom_term_id, 'studio_genre' )->slug;
 wp_update_term( $custom_term_id, 'studio_genre', array( 'slug' => '日本語の分類' ) );
-$structure_settings['post_structures']['studio_book'] = '/catalog/%postname%.html';
+$structure_settings['post_structures']['studio_book']  = '/catalog/%postname%.html';
 $structure_settings['term_structures']['studio_genre'] = '/subjects/%term_slug%';
 update_option( $settings_option, $structure_settings );
 $hooked_plugin->refresh_rewrite_rules_after_registration();
 flush_rewrite_rules( false );
-$book_slug = get_post_field( 'post_name', $custom_post_id, 'raw' );
+$book_slug  = get_post_field( 'post_name', $custom_post_id, 'raw' );
 $genre_slug = get_term( $custom_term_id, 'studio_genre' )->slug;
 ptid_studio_assert_same( home_url( user_trailingslashit( 'catalog/' . $book_slug . '.html' ) ), get_permalink( $custom_post_id ), 'Post slug structure must use the stored slug.' );
 ptid_studio_assert_same( $custom_post_id, url_to_postid( get_permalink( $custom_post_id ) ), 'Encoded slug URL must resolve.' );
 ptid_studio_assert_same( home_url( user_trailingslashit( 'subjects/' . $genre_slug ) ), get_term_link( $custom_term_id, 'studio_genre' ), 'Term slug structure must use the stored slug.' );
-$original_server = $_SERVER;
+$original_server        = $_SERVER;
 $_SERVER['REQUEST_URI'] = (string) wp_parse_url( get_term_link( $custom_term_id, 'studio_genre' ), PHP_URL_PATH );
-$_SERVER['PATH_INFO'] = '';
-$_SERVER['PHP_SELF'] = '/index.php';
-$slug_request = new WP();
+$_SERVER['PATH_INFO']   = '';
+$_SERVER['PHP_SELF']    = '/index.php';
+$slug_request           = new WP();
 $slug_request->parse_request();
 ptid_studio_assert_same( $genre_slug, $slug_request->query_vars['term'] ?? '', 'Encoded term slug URL must resolve.' );
 $_SERVER = $original_server;
-wp_update_post( array( 'ID' => $custom_post_id, 'post_name' => $original_book_slug ) );
+wp_update_post( array(
+	'ID'        => $custom_post_id,
+	'post_name' => $original_book_slug,
+) );
 wp_update_term( $custom_term_id, 'studio_genre', array( 'slug' => $original_genre_slug ) );
 
 // Exercise term meta identifiers independently of the structure editor.
-$term_field = array( 'key' => '_studio_term_identifier', 'fallback' => 'id' );
+$term_field = array(
+	'key'      => '_studio_term_identifier',
+	'fallback' => 'id',
+);
 update_term_meta( $custom_term_id, $term_field['key'], 'CAT-000' );
 $term_lookup = new ReflectionMethod( PTID_Permalink_Plugin::class, 'lookup_term_identifier' );
 $term_lookup->setAccessible( true );
