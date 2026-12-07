@@ -705,6 +705,26 @@ ptid_studio_assert_same( home_url( user_trailingslashit( 'catalog/' . $custom_po
 ptid_studio_assert_same( $custom_post_id, url_to_postid( get_permalink( $custom_post_id ) ), 'Explicit post ID URL must resolve.' );
 ptid_studio_assert_same( home_url( user_trailingslashit( 'subjects/' . $custom_term_id ) ), get_term_link( $custom_term ), 'Explicit taxonomy structure must generate the URL.' );
 
+// Term archive endpoints must resolve through the configured structure, including numeric IDs.
+$endpoint_server = $_SERVER;
+$term_path       = untrailingslashit( (string) wp_parse_url( get_term_link( $custom_term ), PHP_URL_PATH ) );
+$term_endpoints  = array(
+	'/' . $GLOBALS['wp_rewrite']->pagination_base . '/2/' => array( 'paged', '2' ),
+	'/' . $GLOBALS['wp_rewrite']->feed_base . '/rss2/'    => array( 'feed', 'rss2' ),
+);
+foreach ( $term_endpoints as $endpoint => $expected ) {
+	$_SERVER['REQUEST_URI'] = $term_path . $endpoint;
+	$_SERVER['PATH_INFO']   = '';
+	$_SERVER['PHP_SELF']    = '/index.php';
+	$term_request = new WP();
+	$term_request->parse_request();
+	ptid_studio_assert_same( $custom_term->slug, $term_request->query_vars['term'] ?? '', 'Term archive endpoint must retain its term.' );
+	ptid_studio_assert_same( $expected[1], (string) ( $term_request->query_vars[ $expected[0] ] ?? '' ), 'Term archive endpoint must retain pagination or feed.' );
+}
+$_SERVER = $endpoint_server;
+
+ptid_studio_assert_same( $custom_post_id, url_to_postid( untrailingslashit( get_permalink( $custom_post_id ) ) . '/embed/' ), 'ID structure must support embed endpoints.' );
+
 // Slug routes use the stored WordPress slug, including encoded Japanese characters.
 $original_book_slug = get_post_field( 'post_name', $custom_post_id, 'raw' );
 wp_update_post(
