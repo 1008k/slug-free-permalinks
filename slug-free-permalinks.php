@@ -1072,19 +1072,23 @@ final class PTID_Permalink_Plugin {
 			return $previous;
 		}
 
-		$patterns = array();
+		$routes = array();
 		foreach ( array(
 			'post_structures' => false,
 			'term_structures' => true,
 		) as $group => $taxonomy ) {
 			foreach ( $settings[ $group ] ?? array() as $name => $value ) {
 				$route = $this->compile_content_structure( $value, $name, $taxonomy );
-				$key   = $route['prefix'] . '%' . $route['suffix'];
-				if ( isset( $patterns[ $key ] ) ) {
-					add_settings_error( self::OPTION_NAME, 'ptid_structure_conflict', __( 'Two content types use conflicting permalink structures.', 'slug-free-permalinks' ) );
-					return $previous;
+				foreach ( $routes as $other ) {
+					// Conservatively reject routes with overlapping literal prefixes and suffixes.
+					$prefix_overlap = str_starts_with( $route['prefix'], $other['prefix'] ) || str_starts_with( $other['prefix'], $route['prefix'] );
+					$suffix_overlap = str_ends_with( $route['suffix'], $other['suffix'] ) || str_ends_with( $other['suffix'], $route['suffix'] );
+					if ( $prefix_overlap && $suffix_overlap ) {
+						add_settings_error( self::OPTION_NAME, 'ptid_structure_conflict', __( 'Two content types use conflicting permalink structures.', 'slug-free-permalinks' ) );
+						return $previous;
+					}
 				}
-				$patterns[ $key ] = true;
+				$routes[] = $route;
 			}
 		}
 
@@ -1641,11 +1645,12 @@ final class PTID_Permalink_Plugin {
 	private function get_content_route( string $name, bool $taxonomy ): ?array {
 		$settings = $this->get_settings();
 		$group    = $taxonomy ? 'term_structures' : 'post_structures';
-		$fields   = $taxonomy ? 'term_fields' : 'custom_fields';
-		$tag      = isset( $settings[ $fields ][ $name ] ) && ( $taxonomy || 'post' !== $name ) ? '%custom_field%' : ( $taxonomy ? '%term_id%' : '%post_id%' );
-		$base     = $taxonomy ? '%taxonomy%' : '%post_type%';
-		$legacy   = '/' . $base . ( 'hyphen' === $settings['structure'] ? '-' : '/' ) . $tag;
-		return $this->compile_content_structure( $settings[ $group ][ $name ] ?? $legacy, $name, $taxonomy );
+		$value    = $settings[ $group ][ $name ] ?? '';
+		// Regular posts still need their old route until native migration succeeds.
+		if ( ! $taxonomy && 'post' === $name ) {
+			$value = '/post' . ( 'hyphen' === $settings['structure'] ? '-' : '/' ) . '%post_id%';
+		}
+		return $this->compile_content_structure( $value, $name, $taxonomy );
 	}
 
 	/**
@@ -1743,6 +1748,9 @@ final class PTID_Permalink_Plugin {
 		) as $group => $types ) {
 			if ( isset( $settings[ $group ] ) ) {
 				$settings[ $group ] = array_intersect_key( $settings[ $group ], array_flip( $settings[ $types ] ) );
+				if ( array() === $settings[ $group ] ) {
+					unset( $settings[ $group ] );
+				}
 			}
 		}
 		if ( isset( $settings['term_fields'] ) ) {
@@ -1815,7 +1823,15 @@ final class PTID_Permalink_Plugin {
 			$fields = $taxonomy ? ( $normalized['term_fields'] ?? array() ) : $normalized['custom_fields'];
 			foreach ( $types as $name ) {
 				$value = $settings[ $group ][ $name ] ?? null;
-				if ( ! is_string( $value ) || ( ! $taxonomy && 'post' === $name ) ) {
+				if ( ! $taxonomy && 'post' === $name ) {
+					continue;
+				}
+				if ( null === $value ) {
+					$base  = $taxonomy ? $this->get_taxonomy_route_slug( $name ) : $this->get_post_type_route_slug( $name );
+					$tag   = isset( $fields[ $name ] ) ? '%custom_field%' : ( $taxonomy ? '%term_id%' : '%post_id%' );
+					$value = '/' . $base . ( 'hyphen' === $normalized['structure'] ? '-' : '/' ) . $tag;
+				}
+				if ( ! is_string( $value ) ) {
 					continue;
 				}
 				$route = $this->compile_content_structure( $value, $name, $taxonomy );
@@ -1885,22 +1901,6 @@ final class PTID_Permalink_Plugin {
 			'post_type'   => $post_type,
 			'post_status' => $post_status,
 		);
-	}
-
-	/**
-	 * Builds an ID-based path segment.
-	 *
-	 * @param string $slug Content type slug.
-	 * @param string $id   Content object ID.
-	 * @return string ID-based relative path.
-	 */
-	private function build_id_path( string $slug, string $id ): string {
-
-		if ( 'hyphen' === $this->get_permalink_structure() ) {
-			return $slug . '-' . $id;
-		}
-
-		return $slug . '/' . $id;
 	}
 
 	/**

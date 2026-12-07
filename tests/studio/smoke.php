@@ -104,7 +104,16 @@ update_option( $settings_option, $settings );
 $smoke_plugin = new PTID_Permalink_Plugin();
 
 ptid_studio_assert_same(
-	$settings,
+	array_merge(
+		$settings,
+		array(
+			'post_structures' => array( 'studio_book' => '/books/archive/%post_id%' ),
+			'term_structures' => array(
+				'category'     => '/category/%term_id%',
+				'studio_genre' => '/genres/archive/%term_id%',
+			),
+		)
+	),
 	$smoke_plugin->sanitize_settings(
 		array(
 			'structure'       => 'slash',
@@ -529,6 +538,7 @@ ptid_studio_assert_same(
 		'taxonomies'      => array( 'category' ),
 		'redirect_legacy' => false,
 		'custom_fields'   => array(),
+		'term_structures' => array( 'category' => '/category/%term_id%' ),
 	),
 	get_option( $settings_option ),
 	'Admin-side normalization must persist the normalized settings.'
@@ -592,6 +602,7 @@ ptid_studio_assert_same(
 		'taxonomies'      => array( 'category' ),
 		'redirect_legacy' => false,
 		'custom_fields'   => array(),
+		'term_structures' => array( 'category' => '/category/%term_id%' ),
 	),
 	get_option( $settings_option ),
 	'Admin-side normalization must discard unavailable content types and migrate regular posts.'
@@ -625,7 +636,10 @@ foreach ( array(
 	ptid_studio_assert_same( '/', $GLOBALS['wp_rewrite']->front, 'The post type tag must not add a global permalink prefix.' );
 	ptid_studio_assert_same( array( 'studio_book' ), $migrated_settings['post_types'], 'Migration must remove only the regular post route.' );
 	ptid_studio_assert_same( array( 'category' ), $migrated_settings['taxonomies'], 'Migration must retain taxonomy settings.' );
-	ptid_studio_assert_same( $format, $migrated_settings['structure'], 'Migration must retain the CPT and taxonomy format.' );
+	ptid_studio_assert_same( $format, $migrated_settings['structure'], 'Migration must retain the legacy redirect format.' );
+	$separator = 'hyphen' === $format ? '-' : '/';
+	ptid_studio_assert_same( '/books/archive' . $separator . '%post_id%', $migrated_settings['post_structures']['studio_book'], 'Migration must persist the equivalent CPT structure.' );
+	ptid_studio_assert_same( '/category' . $separator . '%term_id%', $migrated_settings['term_structures']['category'], 'Migration must persist the equivalent taxonomy structure.' );
 	ptid_studio_assert_same( true, $migrated_settings['redirect_legacy'], 'Migration must retain redirect settings.' );
 	ptid_studio_assert_same( $old_url, get_permalink( $created_post_id ), 'Migration must preserve the existing post URL.' );
 	ptid_studio_assert_same( $created_post_id, url_to_postid( $old_url ), 'Migrated native URL must resolve to the same post.' );
