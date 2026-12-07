@@ -20,9 +20,7 @@ Configure regular posts with the standard WordPress custom structure. For custom
 
 * Native Settings > Permalinks integration
 * Post type and custom field tags `%post_type%` and `%custom_field%` for regular posts
-* Default, ID or custom field mode for public custom post types with UI support
-* Default or ID mode for public taxonomies with UI support
-* Registered rewrite slugs and slash or hyphen format for custom post types and taxonomies
+* Individual structures using IDs, slugs or existing custom fields for public custom post types and taxonomies with UI support
 * Optional redirects for supported legacy URLs
 * Language paths exposed by Polylang for plugin-managed routes
 
@@ -30,12 +28,16 @@ Examples:
 
 * `/post/%post_id%/` → `/post/123/`
 * `/post/%custom_field%/` → `/post/ABC-123/`
-* Custom post type with rewrite slug products → `/products/ABC-123/`
-* Taxonomy with rewrite slug category → `/category-45/`
+* `/%post_type%/%custom_field%/` → `/product/ABC-123/` (for example, field `_sku`)
+* `/%taxonomy%-%term_id%/` → `/category-45/`
+* `/%taxonomy%/%term_slug%/` → `/tag/wordpress/`
+* `/catalog/%post_id%.html` → `/catalog/123.html`
+
+See the [README](https://github.com/1008k/slug-free-permalinks) for available tags, structure templates and limitations.
 
 == Custom field identifiers ==
 
-Enter the name of an existing field whose value may be public in URLs. The plugin reads the value without editing it. Use unique single values within a post type: up to 200 ASCII letters, digits, dots, underscores, tildes and hyphens. A single dot and two dots are invalid.
+Enter the name of an existing field whose value may be public in URLs. The plugin reads the value without editing it. Use unique single values within a post type or taxonomy: up to 200 ASCII letters, digits, dots, underscores, tildes and hyphens. A single dot and two dots are invalid.
 
 Missing, invalid or multiple values use the selected fallback (ID or slug); an unsuitable slug falls back to ID. Ambiguous identifiers may return 404. Previous field values are not tracked.
 
@@ -66,7 +68,7 @@ Known limitations:
 4. Go to `Settings > Permalinks` and find the Slug-Free Permalinks section.
 5. Configure regular posts with the standard custom structure, for example `/post/%post_id%/` or `/post/%custom_field%/`.
 6. For custom fields, enter the existing field name and select a fallback.
-7. Choose the desired modes and shared URL format for custom post types and taxonomies.
+7. Enter an individual structure for each custom post type or taxonomy. Leave the others blank to use their default URLs.
 8. Optionally enable legacy redirects, then save changes.
 
 If you prefer manual installation, upload the plugin folder to `/wp-content/plugins/` and activate it from the `Plugins` screen.
@@ -75,7 +77,7 @@ If you prefer manual installation, upload the plugin folder to `/wp-content/plug
 
 = Does this change every post type automatically? =
 
-No. Regular posts follow the native structure, and custom post types and taxonomies use their selected modes.
+No. Regular posts follow the native structure, and custom post types and taxonomies use their individual structures.
 
 = Does it redirect every old slug URL? =
 
@@ -96,7 +98,7 @@ No. Pages are intentionally excluded to avoid conflicts with typical WordPress p
 
 = Does it support taxonomies too? =
 
-Yes. Public taxonomies with UI support can be switched to the same ID-based format.
+Yes. Public taxonomies with UI support can use term IDs, slugs or existing term meta values in their individual structures.
 
 = Can a post type and taxonomy share the same slug? =
 
@@ -129,7 +131,7 @@ Regular posts using only native tags such as `%post_id%` do not need the plugin.
 * Breaking change: automatically migrate v1 regular post ID settings to an equivalent WordPress custom structure, replacing the previous native structure
 * Back up before upgrading and verify post, term and archive URLs afterward; URLs that inherit the WordPress permalink prefix may change
 * Plugin-specific tags require the plugin; switch to native tags before deactivation
-* Individual custom structures for custom post types and taxonomies are still in development
+* Replace the shared format selector with individual structures for custom post types and taxonomies, including post and term IDs, slugs and existing custom fields
 
 = 1.8.0 =
 

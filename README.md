@@ -30,9 +30,7 @@ If a site already has a large volume of published content and established slug-b
 
 - Configure everything in the native WordPress `Settings > Permalinks` screen
 - Select `%post_type%` or `%custom_field%` from the native available tags to use a post type name or custom field in regular post URLs
-- Choose the default URL, an ID, or a custom field for each supported public custom post type
-- Choose the default URL or an ID for each supported public taxonomy
-- Use the registered rewrite slug and choose slash or hyphen format for custom post types and taxonomies
+- Set an individual URL structure for each supported public custom post type or taxonomy using IDs, slugs or existing custom fields
 - Optionally redirect supported legacy URLs
 - Preserve language paths exposed by Polylang for plugin-managed routes
 
@@ -41,31 +39,51 @@ If a site already has a large volume of published content and established slug-b
 1. Install and activate Slug-Free Permalinks from `Plugins > Add New`.
 2. Open `Settings > Permalinks`.
 3. For regular posts, use the standard custom structure, such as `/post/%post_id%/` for IDs or `/post/%custom_field%/` for custom field values.
-4. For custom fields, enter the existing field name and choose a fallback (ID or slug). For custom post types, select the custom field mode.
-5. Select the desired modes for custom post types and taxonomies, choose their shared URL format, and save changes.
+4. Enter a structure for each custom post type or taxonomy you want to change. Leave the others blank.
+5. If a structure uses `%custom_field%`, enter the existing field name and select a fallback (ID or slug). Save changes.
 
 For manual installation, upload the `slug-free-permalinks` folder to `/wp-content/plugins/` and activate it.
 
-### Example URLs
+### Available tags
 
-| Content | Setting | Example |
+Regular posts support the native WordPress tags plus `%post_type%` and `%custom_field%`. The following tags are available in the individual structure fields.
+
+| Tag | Custom post types | Taxonomies | Value |
+| --- | --- | --- | --- |
+| `%post_type%` | Yes | — | Post type rewrite slug |
+| `%taxonomy%` | — | Yes | Taxonomy rewrite slug |
+| `%post_id%` | Yes | — | Post ID |
+| `%postname%` | Yes | — | Stored post slug |
+| `%term_id%` | — | Yes | Term ID |
+| `%term_slug%` | — | Yes | Stored term slug |
+| `%custom_field%` | Yes | Yes | Existing post or term meta value |
+
+The base tags use the registered rewrite slug, or the registered name if no slug is specified. For categories and tags, they respect the native category and tag base settings.
+
+### Structure templates
+
+| Use case | Structure | Example URL |
 | --- | --- | --- |
-| Regular post | `/post/%post_id%/` | `/post/123/` |
-| Regular post | `/post/%custom_field%/` | `/post/ABC-123/` |
-| Custom post type with rewrite slug `products` | Custom field, slash | `/products/ABC-123/` |
-| Taxonomy with rewrite slug `category` | ID, hyphen | `/category-45/` |
+| Regular post ID | `/%post_type%/%post_id%/` | `/post/123/` |
+| Book ID | `/%post_type%/%post_id%/` | `/books/123/` |
+| Product code (field `_sku`) | `/%post_type%/%custom_field%/` | `/product/ABC-123/` |
+| Custom extension | `/catalog/%post_id%.html` | `/catalog/123.html` |
+| Custom post slug | `/%post_type%/%postname%/` | `/books/my-book/` |
+| Category ID | `/%taxonomy%-%term_id%/` | `/category-45/` |
+| Tag slug | `/%taxonomy%/%term_slug%/` | `/tag/wordpress/` |
+| Term code | `/%taxonomy%/%custom_field%/` | `/product-category/SHIRTS/` |
 
-The examples assume trailing slashes are enabled.
+For custom post types and taxonomies, start with `/`, include a fixed URL namespace and exactly one identifier tag. The examples assume matching native trailing-slash settings; the final slash follows WordPress, not the individual input. Slug tags use the leaf slug, not its parent path. Ambiguous slugs may return 404. Test existing pages and archives for collisions before using a custom namespace.
 
 ### Custom field identifiers
 
 Use a field whose values may be public in URLs. The plugin reads existing values; it does not create or edit custom fields.
 
-Use a single, unique value per post within its post type, up to 200 ASCII characters using letters, digits, dots, underscores, tildes or hyphens. A lone dot or two dots are invalid. Missing, invalid or multiple values use the selected fallback; an unsuitable slug falls back to the post ID. Ambiguous identifiers may return 404. Changing a field value can change its URL; previous values are not tracked.
+Use a single, unique value per post or term within its post type or taxonomy, up to 200 ASCII characters using letters, digits, dots, underscores, tildes or hyphens. A lone dot or two dots are invalid. Missing, invalid or multiple values use the selected fallback; an unsuitable slug falls back to the object ID. Ambiguous identifiers may return 404. Changing a field value can change its URL; previous values are not tracked.
 
 ### Upgrading from v1
 
-If v1 managed regular post URLs, the first administrative request after upgrading automatically sets the equivalent structure using `%post_type%` and `%post_id%`, and removes the legacy post route. Back up the site before upgrading: WordPress may change author archives and other URLs that inherit the permalink prefix. Check existing URLs after upgrading. Sites without v1 regular post routing keep their native structure.
+If v1 managed regular post URLs, the first administrative request after upgrading automatically sets the equivalent structure using `%post_type%` and `%post_id%`, and removes the legacy post route. Back up the site before upgrading: WordPress may change author archives and other URLs that inherit the permalink prefix. Check existing URLs after upgrading. Sites without v1 regular post routing keep their native structure. Existing custom post type and taxonomy selections are migrated to equivalent individual structures with literal URL bases.
 
 ## FAQ
 
