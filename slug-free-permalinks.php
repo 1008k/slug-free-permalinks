@@ -381,19 +381,22 @@ final class PTID_Permalink_Plugin {
 			$ids[] = (int) $identifier;
 		}
 
-		// Slug lookups must include every candidate, including hierarchical CPTs.
-		$slug_ids = get_posts(
-			array(
-				'post_type'        => $post_type,
-				'post_status'      => array( 'publish', 'private' ),
-				'post_name__in'    => array( $identifier ),
-				'posts_per_page'   => $limit,
-				'fields'           => 'ids',
-				'suppress_filters' => true,
-			)
-		);
-		if ( count( $slug_ids ) >= $limit ) {
-			return 0;
+		$slug_ids = array();
+		// Native post slugs may still be used by WordPress's own routes.
+		if ( 'slug' === $fallback || 'post' === $post_type ) {
+			$slug_ids = get_posts(
+				array(
+					'post_type'        => $post_type,
+					'post_status'      => array( 'publish', 'private' ),
+					'post_name__in'    => array( $identifier ),
+					'posts_per_page'   => $limit,
+					'fields'           => 'ids',
+					'suppress_filters' => true,
+				)
+			);
+			if ( count( $slug_ids ) >= $limit ) {
+				return 0;
+			}
 		}
 
 		$owner = 0;
@@ -414,9 +417,11 @@ final class PTID_Permalink_Plugin {
 		}
 
 		if ( 0 !== $owner ) {
-			foreach ( $slug_ids as $id ) {
-				if ( (int) $id !== $owner && 0 === strcmp( $identifier, (string) get_post_field( 'post_name', $id, 'raw' ) ) ) {
-					return 0;
+			if ( 'post' === $post_type ) {
+				foreach ( $slug_ids as $id ) {
+					if ( (int) $id !== $owner && 0 === strcmp( $identifier, (string) get_post_field( 'post_name', $id, 'raw' ) ) ) {
+						return 0;
+					}
 				}
 			}
 			if ( 'private' === get_post_status( $owner ) && ! current_user_can( 'read_post', $owner ) ) {
@@ -508,9 +513,15 @@ final class PTID_Permalink_Plugin {
 				)
 			)
 		);
-		$slugs = get_terms( array_merge( $args, array( 'slug' => $identifier ) ) );
-		if ( is_wp_error( $ids ) || is_wp_error( $slugs ) || count( $ids ) >= $limit || count( $slugs ) >= $limit ) {
+		if ( is_wp_error( $ids ) || count( $ids ) >= $limit ) {
 			return 0;
+		}
+		$slugs = array();
+		if ( 'slug' === $field['fallback'] ) {
+			$slugs = get_terms( array_merge( $args, array( 'slug' => $identifier ) ) );
+			if ( is_wp_error( $slugs ) || count( $slugs ) >= $limit ) {
+				return 0;
+			}
 		}
 		if ( ctype_digit( $identifier ) && 0 < (int) $identifier && (string) (int) $identifier === $identifier ) {
 			$ids[] = (int) $identifier;

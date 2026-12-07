@@ -726,7 +726,7 @@ $GLOBALS['wp_rewrite']->set_permalink_structure( '/entry/%custom_field%.html' );
 $hooked_plugin->refresh_rewrite_rules_after_registration();
 flush_rewrite_rules( false );
 
-$identifier = 'ABC-' . $custom_post_id;
+$identifier = 'abc-' . $custom_post_id;
 update_post_meta( $custom_post_id, '_studio_identifier', $identifier );
 update_post_meta( $created_post_id, '_studio_identifier', '000' . $created_post_id );
 ptid_studio_assert_same( home_url( '/books/archive/' . $identifier ), untrailingslashit( get_permalink( $custom_post_id ) ), 'CPT must use the configured custom field.' );
@@ -797,6 +797,8 @@ $duplicate_id = wp_insert_post(
 	true
 );
 ptid_studio_assert_same( true, is_int( $duplicate_id ) && 0 < $duplicate_id, 'Collision fixture must be created.' );
+wp_update_post( array( 'ID' => $duplicate_id, 'post_name' => strtolower( $identifier ) ) );
+ptid_studio_assert_same( $custom_post_id, $lookup->invoke( $hooked_plugin, $identifier, 'studio_book', '_studio_identifier', 'id' ), 'An unused CPT slug must not block a custom identifier.' );
 update_post_meta( $duplicate_id, '_studio_identifier', $identifier );
 ptid_studio_assert_same( 0, $lookup->invoke( $hooked_plugin, $identifier, 'studio_book', '_studio_identifier', 'id' ), 'Duplicate identifier must not resolve.' );
 ptid_studio_assert_same( 0, url_to_postid( get_permalink( $custom_post_id ) ), 'Ambiguous URL must not resolve through core.' );
