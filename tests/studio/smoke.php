@@ -688,6 +688,8 @@ update_option( 'tag_base', $original_tag_base );
 ptid_studio_assert_same( null, $compile_structure->invoke( $hooked_plugin, '/%post_id%/', 'studio_book', false ), 'Custom post structures must have a literal namespace.' );
 ptid_studio_assert_same( null, $compile_structure->invoke( $hooked_plugin, '/books/%term_id%/', 'studio_book', false ), 'Tags must match the content type.' );
 
+ptid_studio_assert_same( null, $compile_structure->invoke( $hooked_plugin, '//books/%post_id%', 'studio_book', false ), 'Structures must not contain doubled slashes.' );
+
 // Explicit content structures and legacy selections share the same routing compiler.
 $structure_settings = array(
 	'structure'       => 'slash',

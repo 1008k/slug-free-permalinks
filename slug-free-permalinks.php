@@ -660,6 +660,9 @@ final class PTID_Permalink_Plugin {
 		if ( ! $native && ! in_array( $type, $this->get_enabled_post_types(), true ) ) {
 			return 0;
 		}
+		if ( ! $native && ! in_array( $route['tag'] ?? '', array( '%postname%', '%custom_field%' ), true ) ) {
+			return 0;
+		}
 		$id = '%postname%' === ( $route['tag'] ?? '' )
 			? $this->lookup_post_slug( $identifier, $type )
 			: ( null === $field ? 0 : $this->lookup_custom_identifier( $identifier, $type, $field['key'], $field['fallback'] ) );
@@ -839,9 +842,15 @@ final class PTID_Permalink_Plugin {
 
 		$matched = array();
 		parse_str( (string) $wp->matched_query, $matched );
-		$custom   = isset( $matched['ptid_term_identifier'], $matched['ptid_taxonomy'] ) && ! empty( $matched['ptid_route'] );
-		$taxonomy = sanitize_key( (string) ( $custom ? $matched['ptid_taxonomy'] : ( $wp->query_vars['ptid_taxonomy'] ?? '' ) ) );
-		$term_id  = absint( $wp->query_vars['ptid_term_id'] ?? 0 );
+		if ( empty( $matched['ptid_route'] ) || ! isset( $matched['ptid_taxonomy'] ) ) {
+			return;
+		}
+		$custom   = isset( $matched['ptid_term_identifier'] );
+		$taxonomy = sanitize_key( (string) $matched['ptid_taxonomy'] );
+		$term_id  = absint( $matched['ptid_term_id'] ?? 0 );
+		if ( ! in_array( $taxonomy, $this->get_enabled_taxonomies(), true ) ) {
+			return;
+		}
 
 		if ( $custom ) {
 			$field      = $this->get_settings()['term_fields'][ $taxonomy ] ?? null;
@@ -861,34 +870,28 @@ final class PTID_Permalink_Plugin {
 			return;
 		}
 
-		if ( ! in_array( $taxonomy, $this->get_enabled_taxonomies(), true ) ) {
-			return;
-		}
-
 		$term = get_term( $term_id, $taxonomy );
 		if ( ! ( $term instanceof WP_Term ) || is_wp_error( $term ) ) {
 			return;
 		}
 
-		if ( $custom ) {
-			$url  = get_term_link( $term );
-			$home = trim( (string) wp_parse_url( (string) get_option( 'home' ), PHP_URL_PATH ), '/' );
-			$path = is_wp_error( $url ) ? '' : trim( (string) wp_parse_url( $url, PHP_URL_PATH ), '/' );
-			if ( '' !== $home && str_starts_with( $path, $home . '/' ) ) {
-				$path = substr( $path, strlen( $home ) + 1 );
-			}
-			if ( '' === $path || rawurldecode( $path ) !== rawurldecode( trim( $wp->request, '/' ) ) ) {
-				$wp->query_vars['post__in']              = array( 0 );
-				$wp->query_vars['ptid_custom_not_found'] = true;
-				return;
-			}
-			foreach ( array( 'p', 'name', 'post_type', 'pagename', 'page_id', 'attachment', 'attachment_id', 'cat', 'category_name', 'tag', 'tag_id', 'author', 'author_name', 'year', 'monthnum', 'day', 'error' ) as $var ) {
-				unset( $wp->query_vars[ $var ] );
-			}
-			foreach ( get_taxonomies( array(), 'objects' ) as $object ) {
-				if ( is_string( $object->query_var ) ) {
-					unset( $wp->query_vars[ $object->query_var ] );
-				}
+		$url  = get_term_link( $term );
+		$home = trim( (string) wp_parse_url( (string) get_option( 'home' ), PHP_URL_PATH ), '/' );
+		$path = is_wp_error( $url ) ? '' : trim( (string) wp_parse_url( $url, PHP_URL_PATH ), '/' );
+		if ( '' !== $home && str_starts_with( $path, $home . '/' ) ) {
+			$path = substr( $path, strlen( $home ) + 1 );
+		}
+		if ( '' === $path || rawurldecode( $path ) !== rawurldecode( trim( $wp->request, '/' ) ) ) {
+			$wp->query_vars['post__in']              = array( 0 );
+			$wp->query_vars['ptid_custom_not_found'] = true;
+			return;
+		}
+		foreach ( array( 'p', 'name', 'post_type', 'pagename', 'page_id', 'attachment', 'attachment_id', 'cat', 'category_name', 'tag', 'tag_id', 'author', 'author_name', 'year', 'monthnum', 'day', 'error' ) as $var ) {
+			unset( $wp->query_vars[ $var ] );
+		}
+		foreach ( get_taxonomies( array(), 'objects' ) as $object ) {
+			if ( is_string( $object->query_var ) ) {
+				unset( $wp->query_vars[ $object->query_var ] );
 			}
 		}
 		$wp->query_vars['taxonomy'] = $taxonomy;
@@ -1017,6 +1020,12 @@ final class PTID_Permalink_Plugin {
 			return $previous;
 		}
 
+		foreach ( array( 'custom_fields', 'term_fields' ) as $field_group ) {
+			if ( isset( $input[ $field_group ] ) && ! is_array( $input[ $field_group ] ) ) {
+				return $previous;
+			}
+		}
+
 		// Structure input is authoritative for each content group.
 		$input['structure'] = $previous['structure'];
 		foreach ( array(
@@ -1027,9 +1036,8 @@ final class PTID_Permalink_Plugin {
 			$fields = $taxonomy ? 'term_fields' : 'custom_fields';
 			if ( ! isset( $input[ $group ] ) || ! is_array( $input[ $group ] ) ) {
 				$input[ $group ] = $previous[ $group ] ?? array();
-				if ( $taxonomy ) {
-					$input[ $fields ] = $previous[ $fields ] ?? array();
-				}
+				$input[ $types ] = $previous[ $types ];
+				$input[ $fields ] = $taxonomy ? ( $previous[ $fields ] ?? array() ) : array_merge( $previous[ $fields ], $input[ $fields ] ?? array() );
 				continue;
 			}
 			$objects         = $taxonomy ? $this->get_available_taxonomies() : $this->get_available_post_types();
@@ -1073,6 +1081,10 @@ final class PTID_Permalink_Plugin {
 		}
 
 		$routes = array();
+		$native = $this->compile_content_structure( (string) get_option( 'permalink_structure' ), 'post', false );
+		if ( null !== $native ) {
+			$routes[] = $native;
+		}
 		foreach ( array(
 			'post_structures' => false,
 			'term_structures' => true,
@@ -1610,7 +1622,7 @@ final class PTID_Permalink_Plugin {
 		$base     = $taxonomy ? $this->get_taxonomy_route_slug( $name ) : $this->get_post_type_route_slug( $name );
 		$tags     = $taxonomy ? array( '%term_id%', '%term_slug%', '%custom_field%' ) : array( '%post_id%', '%postname%', '%custom_field%' );
 
-		if ( strlen( $structure ) > 200 || ! str_starts_with( $structure, '/' ) ) {
+		if ( strlen( $structure ) > 200 || ! str_starts_with( $structure, '/' ) || str_contains( $structure, '//' ) ) {
 			return null;
 		}
 		$expanded = trim( str_replace( $base_tag, $base, $structure ), '/' );
@@ -1838,6 +1850,20 @@ final class PTID_Permalink_Plugin {
 				if ( null !== $route && ( '%custom_field%' !== $route['tag'] || isset( $fields[ $name ] ) ) ) {
 					$normalized[ $group ][ $name ] = $value;
 				}
+			}
+			// Invalid explicit structures must not become legacy selections on the next read.
+			$enabled_key = $taxonomy ? 'taxonomies' : 'post_types';
+			$valid = array_keys( $normalized[ $group ] ?? array() );
+			if ( ! $taxonomy && in_array( 'post', $types, true ) ) {
+				$valid[] = 'post';
+			}
+			$normalized[ $enabled_key ] = array_values( array_intersect( $types, $valid ) );
+		}
+		$normalized['custom_fields'] = array_intersect_key( $normalized['custom_fields'], array_flip( array_merge( array( 'post' ), $normalized['post_types'] ) ) );
+		if ( isset( $normalized['term_fields'] ) ) {
+			$normalized['term_fields'] = array_intersect_key( $normalized['term_fields'], array_flip( $normalized['taxonomies'] ) );
+			if ( array() === $normalized['term_fields'] ) {
+				unset( $normalized['term_fields'] );
 			}
 		}
 		return $normalized;
