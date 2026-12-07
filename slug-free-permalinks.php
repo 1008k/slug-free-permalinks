@@ -28,7 +28,7 @@ final class PTID_Permalink_Plugin {
 	private const PLUGIN_VERSION                = '2.0.0-beta';
 	private const OPTION_NAME                   = 'ptid_permalink_settings';
 	private const REWRITE_MARKER                = 'ptid_route=1';
-	private const REWRITE_MARKER_VERSION        = '12';
+	private const REWRITE_MARKER_VERSION        = '13';
 	private const REWRITE_MARKER_VERSION_OPTION = 'ptid_rewrite_marker_version';
 	private const REWRITE_SIGNATURE_OPTION      = 'ptid_rewrite_signature';
 	/**
@@ -43,21 +43,18 @@ final class PTID_Permalink_Plugin {
 	 *
 	 * @var array|null
 	 */
-	private ?array $enabled_post_types_cache = null;
 
 	/**
 	 * Enabled taxonomy names.
 	 *
 	 * @var array|null
 	 */
-	private ?array $enabled_taxonomies_cache = null;
 
 	/**
 	 * Selected permalink structure.
 	 *
 	 * @var string|null
 	 */
-	private ?string $permalink_structure_cache = null;
 
 	/**
 	 * Whether rewrite rules need to be flushed after registration completes.
@@ -546,11 +543,10 @@ final class PTID_Permalink_Plugin {
 	 * Registers ID-based rewrite rules for enabled content types.
 	 */
 	public function register_rewrite_rules(): void {
-		$structure  = $this->get_permalink_structure();
 		$post_types = $this->get_enabled_post_types();
 		$taxonomies = $this->get_enabled_taxonomies();
 		$enabled    = array() !== $post_types || array() !== $taxonomies;
-		$signature  = $this->build_rewrite_signature( $structure, $post_types, $taxonomies, $enabled );
+		$signature  = $this->build_rewrite_signature( $post_types, $taxonomies, $enabled );
 
 		$this->register_rewrite_rules_for( $post_types, $taxonomies, $enabled );
 		$this->rewrite_rules_registered = true;
@@ -564,9 +560,6 @@ final class PTID_Permalink_Plugin {
 	 */
 	public function refresh_rewrite_rules_after_registration(): void {
 		$this->settings_cache             = null;
-		$this->enabled_post_types_cache   = null;
-		$this->enabled_taxonomies_cache   = null;
-		$this->permalink_structure_cache  = null;
 		$this->post_type_route_slug_cache = array();
 		$this->taxonomy_route_slug_cache  = array();
 
@@ -1499,14 +1492,7 @@ final class PTID_Permalink_Plugin {
 	 * @return array Enabled post type names.
 	 */
 	private function get_enabled_post_types(): array {
-		if ( is_array( $this->enabled_post_types_cache ) ) {
-			return $this->enabled_post_types_cache;
-		}
-
-		$settings                       = $this->get_settings();
-		$this->enabled_post_types_cache = $settings['post_types'];
-
-		return $this->enabled_post_types_cache;
+		return $this->get_settings()['post_types'];
 	}
 
 	/**
@@ -1515,14 +1501,7 @@ final class PTID_Permalink_Plugin {
 	 * @return array Enabled taxonomy names.
 	 */
 	private function get_enabled_taxonomies(): array {
-
-		if ( is_array( $this->enabled_taxonomies_cache ) ) {
-			return $this->enabled_taxonomies_cache;
-		}
-		$settings                       = $this->get_settings();
-		$this->enabled_taxonomies_cache = $settings['taxonomies'];
-
-		return $this->enabled_taxonomies_cache;
+		return $this->get_settings()['taxonomies'];
 	}
 
 	/**
@@ -1793,14 +1772,7 @@ final class PTID_Permalink_Plugin {
 	 * @return string Permalink structure name.
 	 */
 	private function get_permalink_structure(): string {
-		if ( is_string( $this->permalink_structure_cache ) ) {
-			return $this->permalink_structure_cache;
-		}
-
-		$settings                        = $this->get_settings();
-		$this->permalink_structure_cache = $this->sanitize_structure( $settings['structure'] ?? '' );
-
-		return $this->permalink_structure_cache;
+		return $this->get_settings()['structure'];
 	}
 
 	/**
@@ -2291,13 +2263,10 @@ final class PTID_Permalink_Plugin {
 				$pattern  = $prefix_pattern . $this->content_route_pattern( $route, $exclude );
 				$variable = '%post_id%' === $route['tag'] ? 'p' : 'ptid_identifier';
 				$query    = 'index.php?post_type=' . $post_type . '&' . $variable . '=$matches[1]&' . self::REWRITE_MARKER;
-				$feeds    = implode( '|', array_map( static fn( $feed ) => preg_quote( $feed, '#' ), $wp_rewrite->feeds ) );
 				add_rewrite_rule( $pattern . '/?$', $query, 'top' );
 				add_rewrite_rule( $pattern . '/embed/?$', $query . '&embed=true', 'top' );
 				add_rewrite_rule( $pattern . '/([0-9]+)/?$', $query . '&page=$matches[2]', 'top' );
-				add_rewrite_rule( $pattern . '/' . preg_quote( $wp_rewrite->feed_base, '#' ) . '/(' . $feeds . ')/?$', $query . '&feed=$matches[2]', 'top' );
-				add_rewrite_rule( $pattern . '/' . preg_quote( $wp_rewrite->feed_base, '#' ) . '/?$', $query . '&feed=feed', 'top' );
-				add_rewrite_rule( $pattern . '/(' . $feeds . ')/?$', $query . '&feed=$matches[2]', 'top' );
+				$this->register_feed_rules( $pattern, $query );
 				add_rewrite_rule( $pattern . '/trackback/?$', $query . '&tb=1', 'top' );
 				add_rewrite_rule( $pattern . '/' . preg_quote( $wp_rewrite->comments_pagination_base, '#' ) . '-([0-9]+)/?$', $query . '&cpage=$matches[2]', 'top' );
 			}
@@ -2310,14 +2279,26 @@ final class PTID_Permalink_Plugin {
 				$pattern  = $prefix_pattern . $this->content_route_pattern( $route );
 				$variable = '%term_id%' === $route['tag'] ? 'ptid_term_id' : 'ptid_term_identifier';
 				$query    = 'index.php?ptid_taxonomy=' . $taxonomy . '&' . $variable . '=$matches[1]&' . self::REWRITE_MARKER;
-				$feeds    = implode( '|', array_map( static fn( $feed ) => preg_quote( $feed, '#' ), $wp_rewrite->feeds ) );
 				add_rewrite_rule( $pattern . '/?$', $query, 'top' );
 				add_rewrite_rule( $pattern . '/' . preg_quote( $wp_rewrite->pagination_base, '#' ) . '/([0-9]+)/?$', $query . '&paged=$matches[2]', 'top' );
-				add_rewrite_rule( $pattern . '/' . preg_quote( $wp_rewrite->feed_base, '#' ) . '/(' . $feeds . ')/?$', $query . '&feed=$matches[2]', 'top' );
-				add_rewrite_rule( $pattern . '/' . preg_quote( $wp_rewrite->feed_base, '#' ) . '/?$', $query . '&feed=feed', 'top' );
-				add_rewrite_rule( $pattern . '/(' . $feeds . ')/?$', $query . '&feed=$matches[2]', 'top' );
+				$this->register_feed_rules( $pattern, $query );
 			}
 		}
+	}
+
+	/**
+	 * Registers the feed endpoints shared by singular and term routes.
+	 *
+	 * @param string $pattern Canonical route pattern.
+	 * @param string $query   Canonical route query.
+	 */
+	private function register_feed_rules( string $pattern, string $query ): void {
+		global $wp_rewrite;
+		$feeds = implode( '|', array_map( static fn( $feed ) => preg_quote( $feed, '#' ), $wp_rewrite->feeds ) );
+		$base  = preg_quote( $wp_rewrite->feed_base, '#' );
+		add_rewrite_rule( $pattern . '/' . $base . '/(' . $feeds . ')/?$', $query . '&feed=$matches[2]', 'top' );
+		add_rewrite_rule( $pattern . '/' . $base . '/?$', $query . '&feed=feed', 'top' );
+		add_rewrite_rule( $pattern . '/(' . $feeds . ')/?$', $query . '&feed=$matches[2]', 'top' );
 	}
 
 	/**
@@ -2342,13 +2323,13 @@ final class PTID_Permalink_Plugin {
 	/**
 	 * Builds a signature for the rewrite rules generated by current settings.
 	 *
-	 * @param string $structure  Permalink structure name.
 	 * @param array  $post_types Enabled post type names.
 	 * @param array  $taxonomies Enabled taxonomy names.
 	 * @param bool   $enabled    Whether routing is enabled.
 	 * @return string Rewrite signature.
 	 */
-	private function build_rewrite_signature( string $structure, array $post_types, array $taxonomies, bool $enabled ): string {
+	private function build_rewrite_signature( array $post_types, array $taxonomies, bool $enabled ): string {
+		global $wp_rewrite;
 		$post_routes = array();
 		foreach ( $post_types as $post_type ) {
 			$post_routes[ $post_type ] = array(
@@ -2357,7 +2338,6 @@ final class PTID_Permalink_Plugin {
 			);
 		}
 
-		$custom_types    = array_values( array_intersect( array_keys( $this->get_settings()['custom_fields'] ), array_diff( $post_types, array( 'post' ) ) ) );
 		$taxonomy_routes = array();
 		foreach ( $taxonomies as $taxonomy ) {
 			$taxonomy_routes[ $taxonomy ] = $this->get_content_route( $taxonomy, true );
@@ -2365,13 +2345,14 @@ final class PTID_Permalink_Plugin {
 
 		return (string) wp_json_encode(
 			array(
-				'structure'       => $structure,
 				'enabled'         => $enabled,
 				'post_routes'     => $post_routes,
-				'custom_types'    => $custom_types,
 				'taxonomy_routes' => $taxonomy_routes,
-				'custom_terms'    => array_keys( $this->get_settings()['term_fields'] ?? array() ),
 				'path_prefixes'   => $this->get_rewrite_path_prefixes(),
+				'feeds'           => $wp_rewrite->feeds,
+				'feed_base'       => $wp_rewrite->feed_base,
+				'pagination_base' => $wp_rewrite->pagination_base,
+				'comments_base'   => $wp_rewrite->comments_pagination_base,
 			)
 		);
 	}
@@ -2380,7 +2361,6 @@ final class PTID_Permalink_Plugin {
 	 * Persists the rewrite marker version and current rewrite signature.
 	 */
 	private function persist_rewrite_state(): void {
-		$structure  = $this->get_permalink_structure();
 		$post_types = $this->get_enabled_post_types();
 		$taxonomies = $this->get_enabled_taxonomies();
 		$enabled    = array() !== $post_types || array() !== $taxonomies;
@@ -2388,7 +2368,7 @@ final class PTID_Permalink_Plugin {
 		update_option( self::REWRITE_MARKER_VERSION_OPTION, self::REWRITE_MARKER_VERSION, true );
 		update_option(
 			self::REWRITE_SIGNATURE_OPTION,
-			$this->build_rewrite_signature( $structure, $post_types, $taxonomies, $enabled ),
+			$this->build_rewrite_signature( $post_types, $taxonomies, $enabled ),
 			true
 		);
 	}
@@ -2419,9 +2399,6 @@ final class PTID_Permalink_Plugin {
 	 */
 	private function prime_settings_cache( array $settings ): array {
 		$this->settings_cache            = wp_parse_args( $settings, self::default_settings() );
-		$this->enabled_post_types_cache  = null;
-		$this->enabled_taxonomies_cache  = null;
-		$this->permalink_structure_cache = null;
 
 		return $this->settings_cache;
 	}
