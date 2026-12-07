@@ -797,7 +797,12 @@ $duplicate_id = wp_insert_post(
 	true
 );
 ptid_studio_assert_same( true, is_int( $duplicate_id ) && 0 < $duplicate_id, 'Collision fixture must be created.' );
-wp_update_post( array( 'ID' => $duplicate_id, 'post_name' => strtolower( $identifier ) ) );
+wp_update_post(
+	array(
+		'ID'        => $duplicate_id,
+		'post_name' => strtolower( $identifier ),
+	)
+);
 ptid_studio_assert_same( $custom_post_id, $lookup->invoke( $hooked_plugin, $identifier, 'studio_book', '_studio_identifier', 'id' ), 'An unused CPT slug must not block a custom identifier.' );
 update_post_meta( $duplicate_id, '_studio_identifier', $identifier );
 ptid_studio_assert_same( 0, $lookup->invoke( $hooked_plugin, $identifier, 'studio_book', '_studio_identifier', 'id' ), 'Duplicate identifier must not resolve.' );
