@@ -632,6 +632,7 @@ $hooked_plugin->refresh_rewrite_rules_after_registration();
 flush_rewrite_rules( false );
 ptid_studio_assert_same( home_url( user_trailingslashit( 'catalog/' . $custom_post_id . '.html' ) ), get_permalink( $custom_post_id ), 'Explicit post structure must generate the URL.' );
 ptid_studio_assert_same( $custom_post_id, url_to_postid( get_permalink( $custom_post_id ) ), 'Explicit post ID URL must resolve.' );
+ptid_studio_assert_same( 0, url_to_postid( home_url( '/catalog/' . $created_post_id . '.html' ) ), 'A post ID route must not resolve a post from another type.' );
 ptid_studio_assert_same( home_url( user_trailingslashit( 'subjects/' . $custom_term_id ) ), get_term_link( $custom_term ), 'Explicit taxonomy structure must generate the URL.' );
 
 // Term archive endpoints must resolve through the configured structure, including numeric IDs.

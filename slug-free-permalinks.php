@@ -600,7 +600,7 @@ final class PTID_Permalink_Plugin {
 		parse_str( (string) $wp->matched_query, $matched );
 		$native = isset( $matched['ptid_native_identifier'] );
 
-		if ( ! $native && ( empty( $matched['ptid_route'] ) || ! isset( $matched['ptid_identifier'], $matched['post_type'] ) ) ) {
+		if ( ! $native && ( empty( $matched['ptid_route'] ) || ! isset( $matched['post_type'] ) || ( ! isset( $matched['ptid_identifier'] ) && ! isset( $matched['p'] ) ) ) ) {
 			return;
 		}
 
@@ -638,28 +638,30 @@ final class PTID_Permalink_Plugin {
 		if ( $native && in_array( 'post', $this->get_enabled_post_types(), true ) ) {
 			return 0;
 		}
-		if ( ! $native && ( empty( $matched['ptid_route'] ) || ! isset( $matched['ptid_identifier'], $matched['post_type'] ) ) ) {
+		if ( ! $native && ( empty( $matched['ptid_route'] ) || ! isset( $matched['post_type'] ) || ( ! isset( $matched['ptid_identifier'] ) && ! isset( $matched['p'] ) ) ) ) {
 			return 0;
 		}
 
 		$type       = $native ? 'post' : (string) $matched['post_type'];
-		$identifier = (string) ( $native ? $matched['ptid_native_identifier'] : $matched['ptid_identifier'] );
+		$identifier = (string) ( $native ? $matched['ptid_native_identifier'] : ( $matched['ptid_identifier'] ?? $matched['p'] ) );
 		$field      = $this->get_settings()['custom_fields'][ $type ] ?? null;
 		$route      = $native ? null : $this->get_content_route( $type, false );
 		if ( ! $native && ! in_array( $type, $this->get_enabled_post_types(), true ) ) {
 			return 0;
 		}
-		if ( ! $native && ! in_array( $route['tag'] ?? '', array( '%postname%', '%custom_field%' ), true ) ) {
-			return 0;
-		}
-		$id = '%postname%' === ( $route['tag'] ?? '' )
-			? $this->lookup_post_slug( $identifier, $type )
-			: ( null === $field ? 0 : $this->lookup_custom_identifier( $identifier, $type, $field['key'], $field['fallback'] ) );
-		if ( $native && null === $field && ctype_digit( $identifier ) && 0 < (int) $identifier && (string) (int) $identifier === $identifier ) {
-			$post = get_post( (int) $identifier );
-			if ( $post instanceof WP_Post && 'post' === $post->post_type && ( 'publish' === $post->post_status || ( 'private' === $post->post_status && current_user_can( 'read_post', $post->ID ) ) ) ) {
-				$id = $post->ID;
+		$tag = $route['tag'] ?? '';
+		$id  = 0;
+		if ( '%post_id%' === $tag || ( $native && null === $field ) ) {
+			if ( ctype_digit( $identifier ) && 0 < (int) $identifier && (string) (int) $identifier === $identifier ) {
+				$post = get_post( (int) $identifier );
+				if ( $post instanceof WP_Post && $type === $post->post_type && ( 'publish' === $post->post_status || ( 'private' === $post->post_status && current_user_can( 'read_post', $post->ID ) ) ) ) {
+					$id = $post->ID;
+				}
 			}
+		} elseif ( '%postname%' === $tag ) {
+			$id = $this->lookup_post_slug( $identifier, $type );
+		} elseif ( ( $native || '%custom_field%' === $tag ) && null !== $field ) {
+			$id = $this->lookup_custom_identifier( $identifier, $type, $field['key'], $field['fallback'] );
 		}
 
 		if ( $id ) {
@@ -761,7 +763,7 @@ final class PTID_Permalink_Plugin {
 					continue;
 				}
 			}
-			if ( ! str_contains( $query, 'ptid_identifier=' ) && ! str_contains( $query, 'ptid_native_identifier=' ) ) {
+			if ( ! str_contains( $query, 'ptid_identifier=' ) && ! str_contains( $query, 'ptid_native_identifier=' ) && ! ( $this->is_plugin_rewrite_query( $query ) && str_contains( $query, '&p=' ) ) ) {
 				break;
 			}
 			$query = preg_replace( '/^.+?\\?/', '', $query );
@@ -887,6 +889,8 @@ final class PTID_Permalink_Plugin {
 		foreach ( array( 'feed', 'paged' ) as $endpoint ) {
 			if ( isset( $matched[ $endpoint ] ) ) {
 				$wp->query_vars[ $endpoint ] = $matched[ $endpoint ];
+			} else {
+				unset( $wp->query_vars[ $endpoint ] );
 			}
 		}
 		$wp->query_vars['taxonomy'] = $taxonomy;
