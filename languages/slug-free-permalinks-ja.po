@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Slug-Free Permalinks 2.0.0-beta\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-03-16 00:00+0000\n"
-"PO-Revision-Date: 2026-03-16 00:00+0000\n"
+"POT-Creation-Date: 2026-12-08 00:00+0000\n"
+"PO-Revision-Date: 2026-12-08 00:00+0000\n"
 "Last-Translator: Kodo\n"
 "Language-Team: Japanese\n"
 "Language: ja\n"
@@ -16,82 +16,71 @@ msgstr ""
 msgid "Slug-Free Permalinks"
 msgstr "Slug-Free Permalinks"
 
-msgid "Use ID based permalinks for selected post types and taxonomies without managing slugs."
-msgstr "選択した投稿タイプとタクソノミーで、スラッグを使わないIDベースのパーマリンクを利用できます。"
+msgid "Use ID-based permalinks for selected post types and taxonomies without managing slugs."
+msgstr "選択した投稿タイプとタクソノミーで、スラッグを管理せずにIDベースのパーマリンクを利用できます。"
+
+msgid "%s (Post type name, for example post.)"
+msgstr "%s（投稿タイプ名。例: post）"
+
+msgid "%s (Value of the custom field configured below.)"
+msgstr "%s（下記で設定したカスタムフィールドの値）"
+
+msgid "Could not save permalink settings."
+msgstr "パーマリンク設定を保存できませんでした。"
 
 msgid "Settings"
 msgstr "設定"
 
-msgid "Checked post types and taxonomies will use the selected ID based permalink format. Clear all checks to disable. Rewrite rules are flushed automatically when settings change."
-msgstr "チェックした投稿タイプとタクソノミーには、選択したIDベースのパーマリンク形式が適用されます。すべてのチェックを外すと無効になります。設定変更時にはリライトルールが自動的にフラッシュされます。"
+msgid "Enter a valid permalink structure containing one identifier tag and a fixed prefix."
+msgstr "識別子タグを1つと固定の接頭辞を含む有効なパーマリンク構造を入力してください。"
 
-msgid "Permalink format"
-msgstr "パーマリンク形式"
+msgid "Enter a valid custom field name for each selected custom field identifier."
+msgstr "カスタムフィールドを識別子として使う場合は、有効なフィールド名を入力してください。"
 
-msgid "Target post types"
-msgstr "対象投稿タイプ"
+msgid "Two content types use conflicting permalink structures."
+msgstr "2つのコンテンツタイプのパーマリンク構造が競合しています。"
 
-msgid "Target taxonomies"
-msgstr "対象タクソノミー"
+msgid "Regular posts use the WordPress permalink structure above. Leave a content structure empty to keep its default URL."
+msgstr "通常投稿には上部のWordPress標準のパーマリンク構造が適用されます。各コンテンツの構造を空欄にすると、既定のURLが使用されます。"
+
+msgid "Custom field (%s)"
+msgstr "カスタムフィールド（%s）"
+
+msgid "Use %s in the custom structure above to insert the value of the field named below. Choose a field whose values may be publicly visible in URLs."
+msgstr "上部のカスタム構造に %s を指定すると、下記のフィールドの値が挿入されます。URLで公開しても問題のない値を持つフィールドを選択してください。"
+
+msgid "Custom field name"
+msgstr "カスタムフィールド名"
+
+msgid "Fallback identifier"
+msgstr "代替識別子"
+
+msgid "ID"
+msgstr "ID"
+
+msgid "Slug"
+msgstr "スラッグ"
+
+msgid "Custom post types"
+msgstr "カスタム投稿タイプ"
+
+msgid "Taxonomies"
+msgstr "タクソノミー"
+
+msgid "Default"
+msgstr "既定"
+
+msgid "Custom field settings"
+msgstr "カスタムフィールド設定"
 
 msgid "Redirect legacy permalinks"
 msgstr "旧パーマリンクをリダイレクト"
 
-msgid "Redirect old slug based URLs to the current ID based permalink when WordPress can resolve the request."
-msgstr "WordPressがリクエストを解決できる場合、古いスラッグベースURLを現在のIDベースのパーマリンクへリダイレクトします。"
-
-msgid "Before deactivating"
-msgstr "無効化する前に"
-
-msgid "To keep the current ID URL format for regular posts, set the following value as the Custom Structure under Settings > Permalinks before deactivating this plugin."
-msgstr "通常投稿で現在のID URL形式を維持するには、このプラグインを無効化する前に、以下の値を「設定 > パーマリンク」のカスタム構造へ設定してください。"
-
-msgid "WordPress custom structure"
-msgstr "WordPressのカスタム構造"
-
-msgid "Copy"
-msgstr "コピー"
-
-msgid "Open Permalink Settings"
-msgstr "パーマリンク設定を開く"
-
 msgid "Custom post types and taxonomies are not controlled by the regular WordPress post permalink setting. Check their rewrite settings before deactivating the plugin."
-msgstr "カスタム投稿タイプとタクソノミーは、WordPress標準の投稿パーマリンク設定では管理されません。プラグインを無効化する前に、それぞれのrewrite設定を確認してください。"
+msgstr "カスタム投稿タイプとタクソノミーはWordPress標準の投稿パーマリンク設定では管理されません。プラグインを無効化する前に、それぞれのリライト設定を確認してください。"
 
+msgid "The rewrite slug \"%1$s\" is shared by selected content types: %2$s. The conflicting saved selections were disabled."
+msgstr "選択されたコンテンツタイプでリライトスラッグ「%1$s」が重複しています: %2$s。競合する保存済みの設定を無効化しました。"
 
-msgid "Helpful links"
-msgstr "参考リンク"
-
-msgid "Official site"
-msgstr "公式サイト"
-
-msgid "See the feature overview, installation steps, FAQ, and recent changes."
-msgstr "機能概要、インストール手順、FAQ、更新履歴を確認できます。"
-
-msgid "Visit official site"
-msgstr "公式サイトを見る"
-
-msgid "Introduction article"
-msgstr "紹介記事"
-
-msgid "Read why the plugin uses ID-based URLs and how the design works."
-msgstr "IDベースURLを採用した理由や設計方針を紹介しています。"
-
-msgid "Read article"
-msgstr "記事を読む"
-
-msgid "Share feedback"
-msgstr "フィードバック"
-
-msgid "If the plugin helps your site, feedback on WordPress.org is appreciated."
-msgstr "プラグインが役立ったら、WordPress.orgでの評価やレビューを歓迎しています。"
-
-msgid "Open reviews"
-msgstr "レビューを見る"
-
-msgid "{type} is replaced with the post type or taxonomy rewrite slug."
-msgstr "{type} は投稿タイプまたはタクソノミーの rewrite slug に置き換わります。"
-
-
-msgid " Example: /post/123/ or /post-123/."
-msgstr " 例: /post/123/ または /post-123/。"
+msgid "The rewrite slug \"%1$s\" is shared by selected content types: %2$s. Choose unique rewrite slugs before saving."
+msgstr "選択されたコンテンツタイプでリライトスラッグ「%1$s」が重複しています: %2$s。保存する前に異なるリライトスラッグを設定してください。"
