@@ -91,6 +91,7 @@ final class PTID_Permalink_Plugin {
 		add_action( 'admin_init', array( $instance, 'register_settings' ) );
 		add_action( 'admin_init', array( $instance, 'normalize_stored_settings' ) );
 		add_action( 'load-options-permalink.php', array( $instance, 'save_permalink_settings' ) );
+		add_action( 'admin_enqueue_scripts', array( $instance, 'enqueue_permalink_assets' ) );
 		add_filter(
 			'plugin_action_links_' . plugin_basename( __FILE__ ),
 			array( $instance, 'add_settings_link' )
@@ -1173,13 +1174,7 @@ final class PTID_Permalink_Plugin {
 							?>
 						</p>
 						<?php $native_field = $settings['custom_fields']['post'] ?? array(); ?>
-						<p><label for="ptid-native-key"><?php esc_html_e( 'Custom field name', 'slug-free-permalinks' ); ?></label><br />
-						<input type="text" id="ptid-native-key" name="<?php echo esc_attr( self::OPTION_NAME . '[custom_fields][post][key]' ); ?>" value="<?php echo esc_attr( $native_field['key'] ?? '' ); ?>" class="regular-text" /></p>
-						<p><label for="ptid-native-fallback"><?php esc_html_e( 'Fallback identifier', 'slug-free-permalinks' ); ?></label><br />
-						<select id="ptid-native-fallback" name="<?php echo esc_attr( self::OPTION_NAME . '[custom_fields][post][fallback]' ); ?>">
-							<option value="id" <?php selected( $native_field['fallback'] ?? 'id', 'id' ); ?>><?php esc_html_e( 'ID', 'slug-free-permalinks' ); ?></option>
-							<option value="slug" <?php selected( $native_field['fallback'] ?? 'id', 'slug' ); ?>><?php esc_html_e( 'Slug', 'slug-free-permalinks' ); ?></option>
-						</select></p>
+						<?php $this->render_custom_field_inputs( 'ptid-native', self::OPTION_NAME . '[custom_fields][post]', $native_field, false ); ?>
 					</td>
 				</tr>
 				<?php foreach ( $content_groups as $group => $objects ) : ?>
@@ -1206,24 +1201,16 @@ final class PTID_Permalink_Plugin {
 									}
 								}
 								$id = 'ptid-' . $group . '-' . $name;
+								$base = $is_taxonomy ? $this->get_taxonomy_route_slug( $name ) : $this->get_post_type_route_slug( $name );
 								?>
 								<p>
 									<label for="<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $object->labels->singular_name . ' (' . $name . ')' ); ?></label><br />
-									<input type="text" class="regular-text code" id="<?php echo esc_attr( $id ); ?>" name="<?php echo esc_attr( self::OPTION_NAME . '[' . $structures . '][' . $name . ']' ); ?>" value="<?php echo esc_attr( $value ); ?>" placeholder="<?php esc_attr_e( 'Default', 'slug-free-permalinks' ); ?>" />
+									<input type="text" class="regular-text code" id="<?php echo esc_attr( $id ); ?>" name="<?php echo esc_attr( self::OPTION_NAME . '[' . $structures . '][' . $name . ']' ); ?>" value="<?php echo esc_attr( $value ); ?>" placeholder="<?php esc_attr_e( 'Default', 'slug-free-permalinks' ); ?>" data-ptid-preview="<?php echo esc_attr( $base ); ?>" data-ptid-type="<?php echo esc_attr( $is_taxonomy ? 'term' : 'post' ); ?>" aria-describedby="<?php echo esc_attr( $id . '-preview' ); ?>" />
 								</p>
+								<p class="description ptid-url-preview" id="<?php echo esc_attr( $id . '-preview' ); ?>" hidden><?php esc_html_e( 'Example URL:', 'slug-free-permalinks' ); ?> <span></span></p>
 								<details <?php echo str_contains( $value, '%custom_field%' ) ? 'open' : ''; ?>>
 									<summary><?php esc_html_e( 'Custom field settings', 'slug-free-permalinks' ); ?></summary>
-									<p>
-										<label for="<?php echo esc_attr( $id . '-key' ); ?>"><?php esc_html_e( 'Custom field name', 'slug-free-permalinks' ); ?></label><br />
-										<input type="text" class="regular-text" id="<?php echo esc_attr( $id . '-key' ); ?>" name="<?php echo esc_attr( self::OPTION_NAME . '[' . $fields . '][' . $name . '][key]' ); ?>" value="<?php echo esc_attr( $field['key'] ?? '' ); ?>" />
-									</p>
-									<p>
-										<label for="<?php echo esc_attr( $id . '-fallback' ); ?>"><?php esc_html_e( 'Fallback identifier', 'slug-free-permalinks' ); ?></label><br />
-										<select id="<?php echo esc_attr( $id . '-fallback' ); ?>" name="<?php echo esc_attr( self::OPTION_NAME . '[' . $fields . '][' . $name . '][fallback]' ); ?>">
-											<option value="id" <?php selected( $field['fallback'] ?? 'id', 'id' ); ?>><?php esc_html_e( 'ID', 'slug-free-permalinks' ); ?></option>
-											<option value="slug" <?php selected( $field['fallback'] ?? 'id', 'slug' ); ?>><?php esc_html_e( 'Slug', 'slug-free-permalinks' ); ?></option>
-										</select>
-									</p>
+									<?php $this->render_custom_field_inputs( $id, self::OPTION_NAME . '[' . $fields . '][' . $name . ']', $field, $is_taxonomy ); ?>
 								</details>
 							<?php endforeach; ?>
 						</td>
@@ -1249,6 +1236,54 @@ final class PTID_Permalink_Plugin {
 		<?php if ( $custom_targets_enabled ) : ?>
 			<p class="description"><?php echo esc_html__( 'Custom post types and taxonomies are not controlled by the regular WordPress post permalink setting. Check their rewrite settings before deactivating the plugin.', 'slug-free-permalinks' ); ?></p>
 		<?php endif; ?>
+		<?php
+	}
+
+	/**
+	 * Loads the small progressive enhancement on the native settings screen only.
+	 *
+	 * @param string $hook Current admin page hook.
+	 */
+	public function enqueue_permalink_assets( string $hook ): void {
+		if ( 'options-permalink.php' !== $hook ) {
+			return;
+		}
+
+		wp_enqueue_style( 'ptid-permalink-settings', plugins_url( 'assets/settings.css', __FILE__ ), array(), self::PLUGIN_VERSION );
+		wp_enqueue_script( 'ptid-permalink-settings', plugins_url( 'assets/settings.js', __FILE__ ), array(), self::PLUGIN_VERSION, array( 'strategy' => 'defer', 'in_footer' => true ) );
+		wp_localize_script(
+			'ptid-permalink-settings',
+			'ptidPreview',
+			array(
+				'home'    => trailingslashit( home_url() ),
+				'default' => __( 'Use the default WordPress URL.', 'slug-free-permalinks' ),
+			)
+		);
+	}
+
+	/**
+	 * Renders the shared custom field and fallback controls.
+	 *
+	 * @param string $id       Input ID prefix.
+	 * @param string $name     Input name prefix.
+	 * @param array  $field    Saved field settings.
+	 * @param bool   $taxonomy Whether the controls configure a taxonomy.
+	 */
+	private function render_custom_field_inputs( string $id, string $name, array $field, bool $taxonomy ): void {
+		?>
+		<div class="ptid-field-controls">
+			<p>
+				<label for="<?php echo esc_attr( $id . '-key' ); ?>"><?php esc_html_e( 'Custom field name', 'slug-free-permalinks' ); ?></label><br />
+				<input type="text" class="regular-text" id="<?php echo esc_attr( $id . '-key' ); ?>" name="<?php echo esc_attr( $name . '[key]' ); ?>" value="<?php echo esc_attr( $field['key'] ?? '' ); ?>" />
+			</p>
+			<p>
+				<label for="<?php echo esc_attr( $id . '-fallback' ); ?>"><?php esc_html_e( 'Fallback identifier', 'slug-free-permalinks' ); ?></label><br />
+				<select id="<?php echo esc_attr( $id . '-fallback' ); ?>" name="<?php echo esc_attr( $name . '[fallback]' ); ?>">
+					<option value="id" <?php selected( $field['fallback'] ?? 'id', 'id' ); ?>><?php /* translators: %s: Literal permalink tag. */ printf( esc_html__( 'ID (%s)', 'slug-free-permalinks' ), esc_html( $taxonomy ? '%term_id%' : '%post_id%' ) ); ?></option>
+					<option value="slug" <?php selected( $field['fallback'] ?? 'id', 'slug' ); ?>><?php /* translators: %s: Literal permalink tag. */ printf( esc_html__( 'Slug (%s)', 'slug-free-permalinks' ), esc_html( $taxonomy ? '%term_slug%' : '%postname%' ) ); ?></option>
+				</select>
+			</p>
+		</div>
 		<?php
 	}
 

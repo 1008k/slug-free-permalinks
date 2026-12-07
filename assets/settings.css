@@ -1,0 +1,14 @@
+.ptid-field-controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 0 12px;
+}
+
+.ptid-field-controls p {
+	max-width: 100%;
+}
+
+.ptid-url-preview {
+	overflow-wrap: anywhere;
+}

@@ -55,12 +55,6 @@ msgstr "カスタムフィールド名"
 msgid "Fallback identifier"
 msgstr "代替識別子"
 
-msgid "ID"
-msgstr "ID"
-
-msgid "Slug"
-msgstr "スラッグ"
-
 msgid "Custom post types"
 msgstr "カスタム投稿タイプ"
 
@@ -84,3 +78,15 @@ msgstr "選択されたコンテンツタイプでリライトスラッグ「%1$
 
 msgid "The rewrite slug \"%1$s\" is shared by selected content types: %2$s. Choose unique rewrite slugs before saving."
 msgstr "選択されたコンテンツタイプでリライトスラッグ「%1$s」が重複しています: %2$s。保存する前に異なるリライトスラッグを設定してください。"
+
+msgid "ID (%s)"
+msgstr "ID（%s）"
+
+msgid "Slug (%s)"
+msgstr "スラッグ（%s）"
+
+msgid "Example URL:"
+msgstr "URLの例:"
+
+msgid "Use the default WordPress URL."
+msgstr "WordPress標準のURLを使用"

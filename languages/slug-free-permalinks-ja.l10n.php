@@ -25,8 +25,6 @@ return array(
         'Use %s in the custom structure above to insert the value of the field named below. Choose a field whose values may be publicly visible in URLs.' => '上部のカスタム構造に %s を指定すると、下記のフィールドの値が挿入されます。URLで公開しても問題のない値を持つフィールドを選択してください。',
         'Custom field name' => 'カスタムフィールド名',
         'Fallback identifier' => '代替識別子',
-        'ID' => 'ID',
-        'Slug' => 'スラッグ',
         'Custom post types' => 'カスタム投稿タイプ',
         'Taxonomies' => 'タクソノミー',
         'Default' => '既定',
@@ -35,5 +33,9 @@ return array(
         'Custom post types and taxonomies are not controlled by the regular WordPress post permalink setting. Check their rewrite settings before deactivating the plugin.' => 'カスタム投稿タイプとタクソノミーはWordPress標準の投稿パーマリンク設定では管理されません。プラグインを無効化する前に、それぞれのリライト設定を確認してください。',
         'The rewrite slug "%1$s" is shared by selected content types: %2$s. The conflicting saved selections were disabled.' => '選択されたコンテンツタイプでリライトスラッグ「%1$s」が重複しています: %2$s。競合する保存済みの設定を無効化しました。',
         'The rewrite slug "%1$s" is shared by selected content types: %2$s. Choose unique rewrite slugs before saving.' => '選択されたコンテンツタイプでリライトスラッグ「%1$s」が重複しています: %2$s。保存する前に異なるリライトスラッグを設定してください。',
+        'ID (%s)' => 'ID（%s）',
+        'Slug (%s)' => 'スラッグ（%s）',
+        'Example URL:' => 'URLの例:',
+        'Use the default WordPress URL.' => 'WordPress標準のURLを使用',
     ),
 );

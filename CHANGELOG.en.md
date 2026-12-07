@@ -6,6 +6,8 @@ Slug-Free Permalinks 2.0 shifts from providing ID-based URLs to extending the na
 
 ### Highlights
 
+- Show live example URLs for individual content structures and label fallback identifiers with their corresponding tags.
+
 - Integrate plugin settings into the native WordPress Settings > Permalinks screen.
 - Add `%post_type%` and `%custom_field%` to the available tags for regular posts, allowing post type names and existing custom field values in URLs.
 - Use `%post_type%` at the start of a structure to avoid adding a literal prefix to other URLs, such as author archives.
