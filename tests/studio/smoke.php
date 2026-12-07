@@ -539,6 +539,15 @@ $invalid_settings = $get_settings->invoke( new PTID_Permalink_Plugin() );
 ptid_studio_assert_same( array(), $invalid_settings['post_types'], 'Null explicit post structures must remain disabled.' );
 ptid_studio_assert_same( array(), $invalid_settings['taxonomies'], 'Null explicit term structures must remain disabled.' );
 
+// Validate individual routes against the native structure submitted in the same form.
+update_option( $settings_option, array( 'post_structures' => array(), 'term_structures' => array() ) );
+$settings_validator = new PTID_Permalink_Plugin();
+$submitted_settings = array( 'post_structures' => array( 'studio_book' => '/catalog/%post_id%' ) );
+$accepted_settings  = $settings_validator->sanitize_settings( $submitted_settings, '/news/%post_id%' );
+ptid_studio_assert_same( '/catalog/%post_id%', $accepted_settings['post_structures']['studio_book'] ?? '', 'A non-conflicting submitted native structure must allow the CPT structure.' );
+$rejected_settings = $settings_validator->sanitize_settings( $submitted_settings, '/catalog/%post_id%' );
+ptid_studio_assert_same( array(), $rejected_settings['post_types'], 'A conflicting submitted native structure must reject the CPT structure.' );
+
 // Existing v1 regular post routes migrate once to the equivalent native structure.
 $migration_original = get_option( 'permalink_structure' );
 foreach ( array(

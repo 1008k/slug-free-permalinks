@@ -941,7 +941,17 @@ final class PTID_Permalink_Plugin {
 			return;
 		}
 
-		$this->store_settings( $this->sanitize_settings( $input ) );
+		// Core saves its permalink structure after the load hook runs.
+		$native_structure = isset( $_POST['permalink_structure'] ) && is_string( $_POST['permalink_structure'] )
+			? sanitize_option( 'permalink_structure', wp_unslash( $_POST['permalink_structure'] ) ) // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Core option sanitizer.
+			: null;
+		if ( null !== $native_structure && isset( $_POST['selection'] ) && is_string( $_POST['selection'] ) && 'custom' !== $_POST['selection'] ) {
+			$native_structure = sanitize_option( 'permalink_structure', wp_unslash( $_POST['selection'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Core option sanitizer.
+		}
+		if ( null !== $native_structure && '' !== $native_structure ) {
+			$native_structure = preg_replace( '#/+#', '/', '/' . str_replace( '#', '', $native_structure ) );
+		}
+		$this->store_settings( $this->sanitize_settings( $input, $native_structure ) );
 	}
 
 	/**
@@ -1030,10 +1040,11 @@ final class PTID_Permalink_Plugin {
 	/**
 	 * Sanitizes submitted plugin settings.
 	 *
-	 * @param mixed $input Submitted setting value.
+	 * @param mixed       $input            Submitted setting value.
+	 * @param string|null $native_structure Submitted native structure, or null to use the saved structure.
 	 * @return array Sanitized settings.
 	 */
-	public function sanitize_settings( $input ): array {
+	public function sanitize_settings( $input, ?string $native_structure = null ): array {
 		$previous = $this->get_settings();
 		if ( ! is_array( $input ) ) {
 			return $previous;
@@ -1100,7 +1111,7 @@ final class PTID_Permalink_Plugin {
 		}
 
 		$routes = array();
-		$native = $this->compile_content_structure( (string) get_option( 'permalink_structure' ), 'post', false );
+		$native = $this->compile_content_structure( $native_structure ?? (string) get_option( 'permalink_structure' ), 'post', false );
 		if ( null !== $native ) {
 			$routes[] = $native;
 		}
