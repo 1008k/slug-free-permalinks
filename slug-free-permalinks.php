@@ -900,8 +900,6 @@ final class PTID_Permalink_Plugin {
 		foreach ( array( 'feed', 'paged' ) as $endpoint ) {
 			if ( isset( $matched[ $endpoint ] ) ) {
 				$wp->query_vars[ $endpoint ] = $matched[ $endpoint ];
-			} else {
-				unset( $wp->query_vars[ $endpoint ] );
 			}
 		}
 		$wp->query_vars['taxonomy'] = $taxonomy;

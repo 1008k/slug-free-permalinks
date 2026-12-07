@@ -666,6 +666,16 @@ foreach ( $term_endpoints as $endpoint => $expected ) {
 	ptid_studio_assert_same( $custom_term->slug, $term_request->query_vars['term'] ?? '', 'Term archive endpoint must retain its term.' );
 	ptid_studio_assert_same( $expected[1], (string) ( $term_request->query_vars[ $expected[0] ] ?? '' ), 'Term archive endpoint must retain pagination or feed.' );
 }
+// Query-string endpoints are valid WordPress archive requests too.
+foreach ( array( 'paged' => '2', 'feed' => 'rss2' ) as $endpoint => $value ) {
+	$term_request                = new WP();
+	$term_request->request       = trim( $term_path, '/' );
+	$term_request->matched_query = 'ptid_taxonomy=studio_genre&ptid_term_id=' . $custom_term_id . '&ptid_route=1';
+	$term_request->query_vars    = array( $endpoint => $value );
+	$hooked_plugin->resolve_term_request( $term_request );
+	ptid_studio_assert_same( $custom_term->slug, $term_request->query_vars['term'] ?? '', 'Query endpoint must retain its term.' );
+	ptid_studio_assert_same( $value, $term_request->query_vars[ $endpoint ] ?? '', 'Query endpoint must retain its value.' );
+}
 $_SERVER = $endpoint_server;
 
 ptid_studio_assert_same( $custom_post_id, url_to_postid( untrailingslashit( get_permalink( $custom_post_id ) ) . '/embed/' ), 'ID structure must support embed endpoints.' );
