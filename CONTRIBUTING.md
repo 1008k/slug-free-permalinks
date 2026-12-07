@@ -42,7 +42,7 @@ Thanks for contributing to Slug-Free Permalinks.
 - To update development dependencies without a local Composer installation, manually run **PHP Checks** on a development branch with **Update composer.lock on the selected development branch** enabled. It regenerates and validates the lockfile, then commits only `composer.lock` to that branch if changed. Updates to `main` and tags are excluded. Run PHP Checks again without the option to validate the updated code and dependencies.
 - Check PHP files with `composer check`.
 - Apply automatically fixable formatting changes with `composer fix`, then review the diff and run `composer check` again.
-- GitHub Actions runs PHP checks for non-draft pull requests that change PHP, Composer, PHPCS configuration, or the PHP-check workflow. Manual runs are available on draft branches.
+- GitHub Actions runs PHP checks for non-draft pull requests that change PHP, Composer, PHPCS configuration, or the PHP-check workflow. If checks fail on a same-repository development branch, the workflow attempts `composer fix` on a GitHub-hosted runner, commits tracked PHP formatting changes without force-pushing, and dispatches PHP Checks and Release Tooling for the updated branch. Fork pull requests remain check-only. Remaining violations require manual correction. Manual runs are available on draft branches; select **Apply PHP formatting fixes on the selected development branch** to request fixes explicitly. Do not combine the formatting and dependency-update options. Jobs with repository write permissions use GitHub-hosted runners.
 
 ## Release Tooling Tests
 
