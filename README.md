@@ -29,7 +29,7 @@ If a site already has a large volume of published content and established slug-b
 ## Features
 
 - Configure everything in the native WordPress `Settings > Permalinks` screen
-- Select `%sfp_slug%` from the native available tags to use a custom field in regular post URLs
+- Select `%post_type%` or `%sfp_slug%` from the native available tags to use a post type name or custom field in regular post URLs
 - Choose the default URL, an ID, or a custom field for each supported public custom post type
 - Choose the default URL or an ID for each supported public taxonomy
 - Use the registered rewrite slug and choose slash or hyphen format for custom post types and taxonomies
@@ -65,7 +65,7 @@ Use a single, unique value per post within its post type, up to 200 ASCII charac
 
 ### Upgrading from v1
 
-If v1 managed regular post URLs, the first administrative request after upgrading automatically sets the equivalent native structure and removes the legacy post route. Back up the site before upgrading: WordPress may change author archives and other URLs that inherit the permalink prefix. Check existing URLs after upgrading. Sites without v1 regular post routing keep their native structure.
+If v1 managed regular post URLs, the first administrative request after upgrading automatically sets the equivalent structure using `%post_type%` and `%post_id%`, and removes the legacy post route. Back up the site before upgrading: WordPress may change author archives and other URLs that inherit the permalink prefix. Check existing URLs after upgrading. Sites without v1 regular post routing keep their native structure.
 
 ## FAQ
 
@@ -107,7 +107,7 @@ For example, when Polylang exposes `/en/` as a language path, Slug-Free Permalin
 
 **How can I deactivate the plugin without changing regular post URLs?**
 
-Regular posts using only standard WordPress tags, such as `%post_id%`, do not require this plugin after migration. The custom tag `%sfp_slug%` does require the plugin; replace it with a native structure before deactivation. Check custom post type and taxonomy URLs separately.
+Regular posts using only standard WordPress tags, such as `%post_id%`, do not require this plugin. Both `%post_type%` and `%sfp_slug%` require the plugin. Replace `%post_type%` with `post` or choose a native structure before deactivation. A literal prefix may affect other URLs. Custom field values cannot generally be preserved using native tags alone. Check custom post type and taxonomy URLs separately.
 
 ## Requirements
 

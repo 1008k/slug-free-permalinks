@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Add `%post_type%` to the native tag picker to use the post type name without adding a literal global permalink prefix when used first.
+
 - Automatically migrate regular post ID URLs to native WordPress permalink settings. Back up before upgrading and check author archives and other URLs that inherit the permalink prefix afterward.
 
 ## [1.8.0]

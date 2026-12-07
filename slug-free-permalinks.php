@@ -28,7 +28,7 @@ final class PTID_Permalink_Plugin {
 	private const PLUGIN_VERSION                = '2.0.0-beta';
 	private const OPTION_NAME                   = 'ptid_permalink_settings';
 	private const REWRITE_MARKER                = 'ptid_route=1';
-	private const REWRITE_MARKER_VERSION        = '5';
+	private const REWRITE_MARKER_VERSION        = '6';
 	private const REWRITE_MARKER_VERSION_OPTION = 'ptid_rewrite_marker_version';
 	private const REWRITE_SIGNATURE_OPTION      = 'ptid_rewrite_signature';
 	/**
@@ -148,10 +148,14 @@ final class PTID_Permalink_Plugin {
 	 */
 	public function filter_permalink( string $post_link, $post ): string {
 
-		if ( $post instanceof WP_Post && 'post' === $post->post_type && ! in_array( 'post', $this->get_enabled_post_types(), true ) && str_contains( $post_link, '%sfp_slug%' ) ) {
-			$field      = $this->get_settings()['custom_fields']['post'] ?? null;
-			$identifier = null === $field ? (string) $post->ID : $this->get_custom_identifier( $post, $field['key'], $field['fallback'] );
-			return str_replace( '%sfp_slug%', $identifier, $post_link );
+		if ( $post instanceof WP_Post && 'post' === $post->post_type && ! in_array( 'post', $this->get_enabled_post_types(), true ) ) {
+			$post_link = str_replace( '%post_type%', 'post', $post_link );
+			if ( str_contains( $post_link, '%sfp_slug%' ) ) {
+				$field      = $this->get_settings()['custom_fields']['post'] ?? null;
+				$identifier = null === $field ? (string) $post->ID : $this->get_custom_identifier( $post, $field['key'], $field['fallback'] );
+				$post_link  = str_replace( '%sfp_slug%', $identifier, $post_link );
+			}
+			return $post_link;
 		}
 
 		if ( ! $this->is_feature_enabled() ) {
@@ -185,6 +189,7 @@ final class PTID_Permalink_Plugin {
 	 * Registers the extension tag for the native permalink editor and rewrite engine.
 	 */
 	public function register_custom_rewrite_tag(): void {
+		add_rewrite_tag( '%post_type%', '(post)', 'post_type=' );
 		add_rewrite_tag( '%sfp_slug%', '([^/]+)', 'ptid_native_identifier=' );
 		$this->enable_custom_verbose_page_rules();
 	}
@@ -197,6 +202,8 @@ final class PTID_Permalink_Plugin {
 	 */
 	public function add_available_permalink_tag( array $tags ): array {
 		/* translators: %s: Permalink structure tag. */
+		$tags['post_type'] = __( '%s (Post type name, for example post.)', 'slug-free-permalinks' );
+		/* translators: %s: Permalink structure tag. */
 		$tags['sfp_slug'] = __( '%s (Custom field identifier configured below.)', 'slug-free-permalinks' );
 		return $tags;
 	}
@@ -206,7 +213,7 @@ final class PTID_Permalink_Plugin {
 	 */
 	public function enable_custom_verbose_page_rules(): void {
 		global $wp_rewrite;
-		if ( preg_match( '/^[^%]*%sfp_slug%/', (string) $wp_rewrite->permalink_structure ) ) {
+		if ( preg_match( '/^[^%]*%(?:post_type|sfp_slug)%/', (string) $wp_rewrite->permalink_structure ) ) {
 			$wp_rewrite->use_verbose_page_rules = true;
 		}
 	}
@@ -1012,7 +1019,7 @@ final class PTID_Permalink_Plugin {
 	 */
 	private function get_legacy_post_structure( string $structure ): string {
 		$separator = 'hyphen' === $structure ? '-' : '/';
-		return '/' . user_trailingslashit( $this->get_post_type_route_slug( 'post' ) . $separator . '%post_id%', 'single' );
+		return '/' . user_trailingslashit( '%post_type%' . $separator . '%post_id%', 'single' );
 	}
 
 	/**

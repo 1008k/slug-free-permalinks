@@ -604,7 +604,7 @@ ptid_studio_assert_same(
 
 // Existing v1 regular post routes migrate once to the equivalent native structure.
 $migration_original = get_option( 'permalink_structure' );
-foreach ( array( 'slash' => '/post/%post_id%/', 'hyphen' => '/post-%post_id%/' ) as $format => $expected_structure ) {
+foreach ( array( 'slash' => '/%post_type%/%post_id%/', 'hyphen' => '/%post_type%-%post_id%/' ) as $format => $expected_structure ) {
 	$migration_settings = array(
 		'structure'       => $format,
 		'post_types'      => array( 'post', 'studio_book' ),
@@ -619,6 +619,7 @@ foreach ( array( 'slash' => '/post/%post_id%/', 'hyphen' => '/post-%post_id%/' )
 	$hooked_plugin->normalize_stored_settings();
 	$migrated_settings = get_option( $settings_option );
 	ptid_studio_assert_same( $expected_structure, get_option( 'permalink_structure' ), 'Migration must save the equivalent native structure.' );
+	ptid_studio_assert_same( '/', $GLOBALS['wp_rewrite']->front, 'The post type tag must not add a global permalink prefix.' );
 	ptid_studio_assert_same( array( 'studio_book' ), $migrated_settings['post_types'], 'Migration must remove only the regular post route.' );
 	ptid_studio_assert_same( array( 'category' ), $migrated_settings['taxonomies'], 'Migration must retain taxonomy settings.' );
 	ptid_studio_assert_same( $format, $migrated_settings['structure'], 'Migration must retain the CPT and taxonomy format.' );
@@ -665,6 +666,14 @@ ptid_studio_assert_same( home_url( '/books/archive/' . $identifier ), untrailing
 ptid_studio_assert_same( home_url( '/entry/000' . $created_post_id . '.html' ), get_permalink( $created_post_id ), 'Native custom tag must preserve leading zeroes.' );
 ptid_studio_assert_same( $custom_post_id, url_to_postid( get_permalink( $custom_post_id ) ), 'CPT custom URL must resolve to its post ID.' );
 ptid_studio_assert_same( $created_post_id, url_to_postid( get_permalink( $created_post_id ) ), 'Native custom URL must resolve to its post ID.' );
+
+// The post type tag also works with the custom field identifier.
+$GLOBALS['wp_rewrite']->set_permalink_structure( '/%post_type%/%sfp_slug%/' );
+$hooked_plugin->refresh_rewrite_rules_after_registration();
+flush_rewrite_rules( false );
+ptid_studio_assert_same( home_url( '/post/000' . $created_post_id . '/' ), get_permalink( $created_post_id ), 'The post type tag must expand to post.' );
+ptid_studio_assert_same( $created_post_id, url_to_postid( get_permalink( $created_post_id ) ), 'Combined custom tags must resolve to the post.' );
+ptid_studio_assert_same( '/', $GLOBALS['wp_rewrite']->front, 'Combined custom tags must not change the global prefix.' );
 
 // Root-level custom identifiers must not shadow existing pages.
 $page_fixture = wp_insert_post(
