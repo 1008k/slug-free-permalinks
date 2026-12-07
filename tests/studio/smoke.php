@@ -691,10 +691,12 @@ ptid_studio_assert_same( home_url( user_trailingslashit( 'subjects/' . $custom_t
 
 // Slug routes use the stored WordPress slug, including encoded Japanese characters.
 $original_book_slug = get_post_field( 'post_name', $custom_post_id, 'raw' );
-wp_update_post( array(
-	'ID'        => $custom_post_id,
-	'post_name' => '日本語の書籍',
-) );
+wp_update_post(
+	array(
+		'ID'        => $custom_post_id,
+		'post_name' => '日本語の書籍',
+	)
+);
 $original_genre_slug = get_term( $custom_term_id, 'studio_genre' )->slug;
 wp_update_term( $custom_term_id, 'studio_genre', array( 'slug' => '日本語の分類' ) );
 $structure_settings['post_structures']['studio_book']  = '/catalog/%postname%.html';
@@ -715,10 +717,12 @@ $slug_request           = new WP();
 $slug_request->parse_request();
 ptid_studio_assert_same( $genre_slug, $slug_request->query_vars['term'] ?? '', 'Encoded term slug URL must resolve.' );
 $_SERVER = $original_server;
-wp_update_post( array(
-	'ID'        => $custom_post_id,
-	'post_name' => $original_book_slug,
-) );
+wp_update_post(
+	array(
+		'ID'        => $custom_post_id,
+		'post_name' => $original_book_slug,
+	)
+);
 wp_update_term( $custom_term_id, 'studio_genre', array( 'slug' => $original_genre_slug ) );
 
 // Exercise term meta identifiers independently of the structure editor.
