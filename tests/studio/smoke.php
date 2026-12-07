@@ -540,7 +540,13 @@ ptid_studio_assert_same( array(), $invalid_settings['post_types'], 'Null explici
 ptid_studio_assert_same( array(), $invalid_settings['taxonomies'], 'Null explicit term structures must remain disabled.' );
 
 // Validate individual routes against the native structure submitted in the same form.
-update_option( $settings_option, array( 'post_structures' => array(), 'term_structures' => array() ) );
+update_option(
+	$settings_option,
+	array(
+		'post_structures' => array(),
+		'term_structures' => array(),
+	)
+);
 $settings_validator = new PTID_Permalink_Plugin();
 $submitted_settings = array( 'post_structures' => array( 'studio_book' => '/catalog/%post_id%' ) );
 $accepted_settings  = $settings_validator->sanitize_settings( $submitted_settings, '/news/%post_id%' );
