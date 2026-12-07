@@ -1035,8 +1035,8 @@ final class PTID_Permalink_Plugin {
 			$types  = $taxonomy ? 'taxonomies' : 'post_types';
 			$fields = $taxonomy ? 'term_fields' : 'custom_fields';
 			if ( ! isset( $input[ $group ] ) || ! is_array( $input[ $group ] ) ) {
-				$input[ $group ] = $previous[ $group ] ?? array();
-				$input[ $types ] = $previous[ $types ];
+				$input[ $group ]  = $previous[ $group ] ?? array();
+				$input[ $types ]  = $previous[ $types ];
 				$input[ $fields ] = $taxonomy ? ( $previous[ $fields ] ?? array() ) : array_merge( $previous[ $fields ], $input[ $fields ] ?? array() );
 				continue;
 			}
@@ -1853,7 +1853,7 @@ final class PTID_Permalink_Plugin {
 			}
 			// Invalid explicit structures must not become legacy selections on the next read.
 			$enabled_key = $taxonomy ? 'taxonomies' : 'post_types';
-			$valid = array_keys( $normalized[ $group ] ?? array() );
+			$valid       = array_keys( $normalized[ $group ] ?? array() );
 			if ( ! $taxonomy && in_array( 'post', $types, true ) ) {
 				$valid[] = 'post';
 			}
