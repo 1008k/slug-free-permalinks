@@ -28,7 +28,7 @@ final class PTID_Permalink_Plugin {
 	private const PLUGIN_VERSION                = '2.0.0-beta';
 	private const OPTION_NAME                   = 'ptid_permalink_settings';
 	private const REWRITE_MARKER                = 'ptid_route=1';
-	private const REWRITE_MARKER_VERSION        = '7';
+	private const REWRITE_MARKER_VERSION        = '8';
 	private const REWRITE_MARKER_VERSION_OPTION = 'ptid_rewrite_marker_version';
 	private const REWRITE_SIGNATURE_OPTION      = 'ptid_rewrite_signature';
 	/**
@@ -150,10 +150,10 @@ final class PTID_Permalink_Plugin {
 
 		if ( $post instanceof WP_Post && 'post' === $post->post_type && ! in_array( 'post', $this->get_enabled_post_types(), true ) ) {
 			$post_link = str_replace( '%post_type%', 'post', $post_link );
-			if ( str_contains( $post_link, '%sfp_slug%' ) ) {
+			if ( str_contains( $post_link, '%custom_field%' ) ) {
 				$field      = $this->get_settings()['custom_fields']['post'] ?? null;
 				$identifier = null === $field ? (string) $post->ID : $this->get_custom_identifier( $post, $field['key'], $field['fallback'] );
-				$post_link  = str_replace( '%sfp_slug%', $identifier, $post_link );
+				$post_link  = str_replace( '%custom_field%', $identifier, $post_link );
 			}
 			return $post_link;
 		}
@@ -190,7 +190,7 @@ final class PTID_Permalink_Plugin {
 	 */
 	public function register_custom_rewrite_tag(): void {
 		add_rewrite_tag( '%post_type%', '(post)', 'post_type=' );
-		add_rewrite_tag( '%sfp_slug%', '([^/]+)', 'ptid_native_identifier=' );
+		add_rewrite_tag( '%custom_field%', '([^/]+)', 'ptid_native_identifier=' );
 		$this->enable_custom_verbose_page_rules();
 	}
 
@@ -204,7 +204,7 @@ final class PTID_Permalink_Plugin {
 		/* translators: %s: Permalink structure tag. */
 		$tags['post_type'] = __( '%s (Post type name, for example post.)', 'slug-free-permalinks' );
 		/* translators: %s: Permalink structure tag. */
-		$tags['sfp_slug'] = __( '%s (Custom field identifier configured below.)', 'slug-free-permalinks' );
+		$tags['custom_field'] = __( '%s (Value of the custom field configured below.)', 'slug-free-permalinks' );
 		return $tags;
 	}
 
@@ -213,7 +213,7 @@ final class PTID_Permalink_Plugin {
 	 */
 	public function enable_custom_verbose_page_rules(): void {
 		global $wp_rewrite;
-		if ( preg_match( '/^[^%]*%(?:post_type|sfp_slug)%/', (string) $wp_rewrite->permalink_structure ) ) {
+		if ( preg_match( '/^[^%]*%(?:post_type|custom_field)%/', (string) $wp_rewrite->permalink_structure ) ) {
 			$wp_rewrite->use_verbose_page_rules = true;
 		}
 	}
@@ -617,7 +617,7 @@ final class PTID_Permalink_Plugin {
 	 */
 	public function add_custom_post_pagination_rules( array $rules ): array {
 		$structure = (string) get_option( 'permalink_structure', '' );
-		if ( false === strpos( $structure, '%sfp_slug%' ) ) {
+		if ( false === strpos( $structure, '%custom_field%' ) ) {
 			return $rules;
 		}
 
@@ -658,7 +658,7 @@ final class PTID_Permalink_Plugin {
 	 */
 	public function filter_url_to_postid( string $url ): string {
 		$settings = $this->get_settings();
-		if ( array() === $settings['custom_fields'] && ! str_contains( (string) get_option( 'permalink_structure' ), '%sfp_slug%' ) ) {
+		if ( array() === $settings['custom_fields'] && ! str_contains( (string) get_option( 'permalink_structure' ), '%custom_field%' ) ) {
 			return $url;
 		}
 
@@ -1002,12 +1002,12 @@ final class PTID_Permalink_Plugin {
 		<table class="form-table" role="presentation">
 			<tbody>
 				<tr>
-					<th scope="row"><?php esc_html_e( '%sfp_slug% settings', 'slug-free-permalinks' ); ?></th>
+					<th scope="row"><?php esc_html_e( 'Custom field (%custom_field%)', 'slug-free-permalinks' ); ?></th>
 					<td>
 						<p class="description">
 							<?php
 							/* translators: %s: Literal WordPress rewrite tag. */
-							printf( esc_html__( 'Use %s in the WordPress custom structure above to enable this identifier. Choose a field whose values may be publicly visible in URLs.', 'slug-free-permalinks' ), '<code>%sfp_slug%</code>' );
+							printf( esc_html__( 'Use %s in the custom structure above to insert the value of the field named below. Choose a field whose values may be publicly visible in URLs.', 'slug-free-permalinks' ), '<code>%custom_field%</code>' );
 							?>
 						</p>
 						<?php $native_field = $settings['custom_fields']['post'] ?? array(); ?>

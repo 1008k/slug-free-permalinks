@@ -29,7 +29,7 @@ If a site already has a large volume of published content and established slug-b
 ## Features
 
 - Configure everything in the native WordPress `Settings > Permalinks` screen
-- Select `%post_type%` or `%sfp_slug%` from the native available tags to use a post type name or custom field in regular post URLs
+- Select `%post_type%` or `%custom_field%` from the native available tags to use a post type name or custom field in regular post URLs
 - Choose the default URL, an ID, or a custom field for each supported public custom post type
 - Choose the default URL or an ID for each supported public taxonomy
 - Use the registered rewrite slug and choose slash or hyphen format for custom post types and taxonomies
@@ -40,7 +40,7 @@ If a site already has a large volume of published content and established slug-b
 
 1. Install and activate Slug-Free Permalinks from `Plugins > Add New`.
 2. Open `Settings > Permalinks`.
-3. For regular posts, use the standard custom structure, such as `/post/%post_id%/` for IDs or `/post/%sfp_slug%/` for custom field values.
+3. For regular posts, use the standard custom structure, such as `/post/%post_id%/` for IDs or `/post/%custom_field%/` for custom field values.
 4. For custom fields, enter the existing field name and choose a fallback (ID or slug). For custom post types, select the custom field mode.
 5. Select the desired modes for custom post types and taxonomies, choose their shared URL format, and save changes.
 
@@ -51,7 +51,7 @@ For manual installation, upload the `slug-free-permalinks` folder to `/wp-conten
 | Content | Setting | Example |
 | --- | --- | --- |
 | Regular post | `/post/%post_id%/` | `/post/123/` |
-| Regular post | `/post/%sfp_slug%/` | `/post/ABC-123/` |
+| Regular post | `/post/%custom_field%/` | `/post/ABC-123/` |
 | Custom post type with rewrite slug `products` | Custom field, slash | `/products/ABC-123/` |
 | Taxonomy with rewrite slug `category` | ID, hyphen | `/category-45/` |
 
@@ -107,7 +107,7 @@ For example, when Polylang exposes `/en/` as a language path, Slug-Free Permalin
 
 **How can I deactivate the plugin without changing regular post URLs?**
 
-Regular posts using only standard WordPress tags, such as `%post_id%`, do not require this plugin. Both `%post_type%` and `%sfp_slug%` require the plugin. Replace `%post_type%` with `post` or choose a native structure before deactivation. A literal prefix may affect other URLs. Custom field values cannot generally be preserved using native tags alone. Check custom post type and taxonomy URLs separately.
+Regular posts using only standard WordPress tags, such as `%post_id%`, do not require this plugin. Both `%post_type%` and `%custom_field%` require the plugin. Replace `%post_type%` with `post` or choose a native structure before deactivation. A literal prefix may affect other URLs. Custom field values cannot generally be preserved using native tags alone. Check custom post type and taxonomy URLs separately.
 
 ## Requirements
 

@@ -19,7 +19,7 @@ Configure regular posts with the standard WordPress custom structure. For custom
 == Features ==
 
 * Native Settings > Permalinks integration
-* Custom field tag `%sfp_slug%` for regular posts
+* Post type and custom field tags `%post_type%` and `%custom_field%` for regular posts
 * Default, ID or custom field mode for public custom post types with UI support
 * Default or ID mode for public taxonomies with UI support
 * Registered rewrite slugs and slash or hyphen format for custom post types and taxonomies
@@ -29,7 +29,7 @@ Configure regular posts with the standard WordPress custom structure. For custom
 Examples:
 
 * `/post/%post_id%/` → `/post/123/`
-* `/post/%sfp_slug%/` → `/post/ABC-123/`
+* `/post/%custom_field%/` → `/post/ABC-123/`
 * Custom post type with rewrite slug products → `/products/ABC-123/`
 * Taxonomy with rewrite slug category → `/category-45/`
 
@@ -64,7 +64,7 @@ Known limitations:
 2. Search for `Slug-Free Permalinks`.
 3. Click `Install Now`, then activate the plugin.
 4. Go to `Settings > Permalinks` and find the Slug-Free Permalinks section.
-5. Configure regular posts with the standard custom structure, for example `/post/%post_id%/` or `/post/%sfp_slug%/`.
+5. Configure regular posts with the standard custom structure, for example `/post/%post_id%/` or `/post/%custom_field%/`.
 6. For custom fields, enter the existing field name and select a fallback.
 7. Choose the desired modes and shared URL format for custom post types and taxonomies.
 8. Optionally enable legacy redirects, then save changes.
@@ -114,7 +114,7 @@ If v1 managed regular post URLs, the first administrative request after upgradin
 
 = How can I deactivate the plugin without changing regular post URLs? =
 
-Regular posts using only native tags such as `%post_id%` do not need the plugin. Both `%post_type%` and `%sfp_slug%` require the plugin. Replace `%post_type%` with `post` or choose a native structure before deactivation. A literal prefix may affect other URLs. Check custom post type and taxonomy URLs separately.
+Regular posts using only native tags such as `%post_id%` do not need the plugin. Both `%post_type%` and `%custom_field%` require the plugin. Replace `%post_type%` with `post` or choose a native structure before deactivation. A literal prefix may affect other URLs. Check custom post type and taxonomy URLs separately.
 
 == Screenshots ==
 
@@ -125,7 +125,7 @@ Regular posts using only native tags such as `%post_id%` do not need the plugin.
 = 2.0.0-beta =
 
 * Redesign Slug-Free Permalinks as an extension of native WordPress permalink settings, aiming for greater flexibility and more predictable operation
-* Integrate settings into Settings > Permalinks and add the %post_type% and %sfp_slug% tags for regular posts
+* Integrate settings into Settings > Permalinks and add the %post_type% and %custom_field% tags for regular posts
 * Breaking change: automatically migrate v1 regular post ID settings to an equivalent WordPress custom structure, replacing the previous native structure
 * Back up before upgrading and verify post, term and archive URLs afterward; URLs that inherit the WordPress permalink prefix may change
 * Plugin-specific tags require the plugin; switch to native tags before deactivation

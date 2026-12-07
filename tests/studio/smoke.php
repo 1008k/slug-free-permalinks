@@ -664,7 +664,7 @@ $v2_settings        = array(
 );
 $original_structure = get_option( 'permalink_structure' );
 update_option( $settings_option, $v2_settings );
-$GLOBALS['wp_rewrite']->set_permalink_structure( '/entry/%sfp_slug%.html' );
+$GLOBALS['wp_rewrite']->set_permalink_structure( '/entry/%custom_field%.html' );
 $hooked_plugin->refresh_rewrite_rules_after_registration();
 flush_rewrite_rules( false );
 
@@ -677,7 +677,7 @@ ptid_studio_assert_same( $custom_post_id, url_to_postid( get_permalink( $custom_
 ptid_studio_assert_same( $created_post_id, url_to_postid( get_permalink( $created_post_id ) ), 'Native custom URL must resolve to its post ID.' );
 
 // The post type tag also works with the custom field identifier.
-$GLOBALS['wp_rewrite']->set_permalink_structure( '/%post_type%/%sfp_slug%/' );
+$GLOBALS['wp_rewrite']->set_permalink_structure( '/%post_type%/%custom_field%/' );
 $hooked_plugin->refresh_rewrite_rules_after_registration();
 flush_rewrite_rules( false );
 ptid_studio_assert_same( home_url( '/post/000' . $created_post_id . '/' ), get_permalink( $created_post_id ), 'The post type tag must expand to post.' );
@@ -694,7 +694,7 @@ $page_fixture = wp_insert_post(
 	true
 );
 ptid_studio_assert_same( true, is_int( $page_fixture ) && 0 < $page_fixture, 'Page fixture must be created.' );
-$GLOBALS['wp_rewrite']->set_permalink_structure( '/%sfp_slug%/' );
+$GLOBALS['wp_rewrite']->set_permalink_structure( '/%custom_field%/' );
 $hooked_plugin->refresh_rewrite_rules_after_registration();
 flush_rewrite_rules( false );
 ptid_studio_assert_same( true, $GLOBALS['wp_rewrite']->use_verbose_page_rules, 'Root custom tag must enable native page precedence.' );
@@ -711,7 +711,7 @@ $_SERVER = $original_server;
 
 ptid_studio_assert_same( $created_post_id, url_to_postid( get_permalink( $created_post_id ) ), 'Non-page custom identifier must still resolve.' );
 
-$GLOBALS['wp_rewrite']->set_permalink_structure( '/%year%/%sfp_slug%/' );
+$GLOBALS['wp_rewrite']->set_permalink_structure( '/%year%/%custom_field%/' );
 $hooked_plugin->refresh_rewrite_rules_after_registration();
 flush_rewrite_rules( false );
 $paginated_url = trailingslashit( get_permalink( $created_post_id ) ) . '2/';
