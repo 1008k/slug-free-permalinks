@@ -1032,7 +1032,7 @@ final class PTID_Permalink_Plugin {
 				}
 				continue;
 			}
-			$objects = $taxonomy ? $this->get_available_taxonomies() : $this->get_available_post_types();
+			$objects         = $taxonomy ? $this->get_available_taxonomies() : $this->get_available_post_types();
 			$input[ $types ] = array();
 			foreach ( $objects as $name => $object ) {
 				if ( ! $taxonomy && 'post' === $name ) {
