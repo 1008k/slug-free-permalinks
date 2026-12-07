@@ -636,6 +636,15 @@ $hooked_plugin->normalize_stored_settings();
 ptid_studio_assert_same( '/%postname%/', get_option( 'permalink_structure' ), 'No stored settings must leave the native structure unchanged.' );
 $GLOBALS['wp_rewrite']->set_permalink_structure( $migration_original );
 
+// Exercise term meta identifiers independently of the structure editor.
+$term_field = array( 'key' => '_studio_term_identifier', 'fallback' => 'id' );
+update_term_meta( $custom_term_id, $term_field['key'], 'CAT-000' );
+$term_lookup = new ReflectionMethod( PTID_Permalink_Plugin::class, 'lookup_term_identifier' );
+$term_lookup->setAccessible( true );
+ptid_studio_assert_same( $custom_term_id, $term_lookup->invoke( $hooked_plugin, 'CAT-000', 'studio_genre', $term_field ), 'Term meta identifier must resolve in its own taxonomy.' );
+ptid_studio_assert_same( 0, $term_lookup->invoke( $hooked_plugin, 'CAT-000', 'category', $term_field ), 'Term meta lookup must not cross taxonomy boundaries.' );
+delete_term_meta( $custom_term_id, $term_field['key'] );
+
 // Exercise v2 identifiers without relying on the old ID-only settings.
 $v2_settings        = array(
 	'structure'       => 'slash',

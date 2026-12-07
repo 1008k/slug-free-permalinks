@@ -28,7 +28,7 @@ final class PTID_Permalink_Plugin {
 	private const PLUGIN_VERSION                = '2.0.0-beta';
 	private const OPTION_NAME                   = 'ptid_permalink_settings';
 	private const REWRITE_MARKER                = 'ptid_route=1';
-	private const REWRITE_MARKER_VERSION        = '6';
+	private const REWRITE_MARKER_VERSION        = '7';
 	private const REWRITE_MARKER_VERSION_OPTION = 'ptid_rewrite_marker_version';
 	private const REWRITE_SIGNATURE_OPTION      = 'ptid_rewrite_signature';
 	/**
@@ -390,12 +390,81 @@ final class PTID_Permalink_Plugin {
 		}
 
 		$taxonomy_slug = $this->get_taxonomy_route_slug( $taxonomy );
+		$field         = $this->get_settings()['term_fields'][ $taxonomy ] ?? null;
+		$identifier    = null === $field ? (string) $term->term_id : $this->get_term_identifier( $term, $field );
 
 		return $this->build_content_permalink(
 			$taxonomy_slug,
-			$term->term_id,
+			$identifier,
 			$this->get_polylang_home_url_for_term( $term->term_id )
 		);
+	}
+
+	/**
+	 * Returns an existing term meta value or its configured fallback.
+	 *
+	 * @param WP_Term $term  Term object.
+	 * @param array   $field Identifier configuration.
+	 * @return string Identifier.
+	 */
+	private function get_term_identifier( WP_Term $term, array $field ): string {
+		$values = get_term_meta( $term->term_id, $field['key'], false );
+		if ( 1 === count( $values ) && $this->is_valid_identifier( $values[0] ) ) {
+			return $values[0];
+		}
+		if ( 'slug' === $field['fallback'] && $this->is_valid_identifier( $term->slug ) ) {
+			return $term->slug;
+		}
+		return (string) $term->term_id;
+	}
+
+	/**
+	 * Finds a unique term identifier within the configured taxonomy.
+	 *
+	 * @param string $identifier Requested identifier.
+	 * @param string $taxonomy   Taxonomy name.
+	 * @param array  $field      Identifier configuration.
+	 * @return int Resolved term ID.
+	 */
+	private function lookup_term_identifier( string $identifier, string $taxonomy, array $field ): int {
+		if ( ! $this->is_valid_identifier( $identifier ) ) {
+			return 0;
+		}
+		$limit = 100;
+		$args  = array(
+			'taxonomy'   => $taxonomy,
+			'hide_empty' => false,
+			'fields'     => 'ids',
+			'number'     => $limit,
+		);
+		$ids   = get_terms(
+			array_merge(
+				$args,
+				array(
+					'meta_key'   => $field['key'], // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Scoped identifier lookup.
+					'meta_value' => $identifier, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Scoped identifier lookup.
+				)
+			)
+		);
+		$slugs = get_terms( array_merge( $args, array( 'slug' => $identifier ) ) );
+		if ( is_wp_error( $ids ) || is_wp_error( $slugs ) || count( $ids ) >= $limit || count( $slugs ) >= $limit ) {
+			return 0;
+		}
+		if ( ctype_digit( $identifier ) && 0 < (int) $identifier && (string) (int) $identifier === $identifier ) {
+			$ids[] = (int) $identifier;
+		}
+		$owner = 0;
+		foreach ( array_unique( array_merge( $ids, $slugs ) ) as $id ) {
+			$term = get_term( (int) $id, $taxonomy );
+			if ( ! ( $term instanceof WP_Term ) || $identifier !== $this->get_term_identifier( $term, $field ) ) {
+				continue;
+			}
+			if ( 0 !== $owner ) {
+				return 0;
+			}
+			$owner = (int) $term->term_id;
+		}
+		return $owner;
 	}
 
 	/**
@@ -455,6 +524,7 @@ final class PTID_Permalink_Plugin {
 	public function register_query_vars( array $query_vars ): array {
 		$query_vars[] = 'ptid_taxonomy';
 		$query_vars[] = 'ptid_term_id';
+		$query_vars[] = 'ptid_term_identifier';
 		$query_vars[] = 'ptid_route';
 		$query_vars[] = 'ptid_identifier';
 		$query_vars[] = 'ptid_native_identifier';
@@ -692,8 +762,21 @@ final class PTID_Permalink_Plugin {
 			return;
 		}
 
-		$taxonomy = sanitize_key( (string) ( $wp->query_vars['ptid_taxonomy'] ?? '' ) );
+		$matched = array();
+		parse_str( (string) $wp->matched_query, $matched );
+		$custom   = isset( $matched['ptid_term_identifier'], $matched['ptid_taxonomy'] ) && ! empty( $matched['ptid_route'] );
+		$taxonomy = sanitize_key( (string) ( $custom ? $matched['ptid_taxonomy'] : ( $wp->query_vars['ptid_taxonomy'] ?? '' ) ) );
 		$term_id  = absint( $wp->query_vars['ptid_term_id'] ?? 0 );
+
+		if ( $custom ) {
+			$field   = $this->get_settings()['term_fields'][ $taxonomy ] ?? null;
+			$term_id = null === $field ? 0 : $this->lookup_term_identifier( (string) $matched['ptid_term_identifier'], $taxonomy, $field );
+			if ( ! $term_id ) {
+				$wp->query_vars['post__in']              = array( 0 );
+				$wp->query_vars['ptid_custom_not_found'] = true;
+				return;
+			}
+		}
 
 		if ( '' === $taxonomy || 1 > $term_id ) {
 			return;
@@ -708,6 +791,20 @@ final class PTID_Permalink_Plugin {
 			return;
 		}
 
+		if ( $custom ) {
+			$url  = get_term_link( $term );
+			$home = trim( (string) wp_parse_url( (string) get_option( 'home' ), PHP_URL_PATH ), '/' );
+			$path = is_wp_error( $url ) ? '' : trim( (string) wp_parse_url( $url, PHP_URL_PATH ), '/' );
+			if ( '' !== $home && str_starts_with( $path, $home . '/' ) ) {
+				$path = substr( $path, strlen( $home ) + 1 );
+			}
+			if ( '' === $path || $path !== trim( $wp->request, '/' ) ) {
+				$wp->query_vars['post__in']              = array( 0 );
+				$wp->query_vars['ptid_custom_not_found'] = true;
+				return;
+			}
+			$wp->query_vars = array( 'taxonomy' => $taxonomy, 'term' => $term->slug );
+		}
 		$wp->query_vars['taxonomy'] = $taxonomy;
 		$wp->query_vars['term']     = $term->slug;
 
@@ -859,6 +956,7 @@ final class PTID_Permalink_Plugin {
 			$input['custom_fields'] = $fields;
 		}
 
+		$input['term_fields'] = $previous['term_fields'] ?? array();
 		$settings = $this->normalize_settings( $input );
 		$settings['post_types'] = array_values( array_diff( $settings['post_types'], array( 'post' ) ) );
 		// Keep the old route if the automatic migration could not be persisted.
@@ -1463,6 +1561,12 @@ final class PTID_Permalink_Plugin {
 		$settings['post_types']    = array_values( array_diff( $settings['post_types'], $conflicting_types ) );
 		$settings['taxonomies']    = array_values( array_diff( $settings['taxonomies'], $conflicting_types ) );
 		$settings['custom_fields'] = $this->normalize_custom_fields( $settings['custom_fields'], $settings['post_types'] );
+		if ( isset( $settings['term_fields'] ) ) {
+			$settings['term_fields'] = array_intersect_key( $settings['term_fields'], array_flip( $settings['taxonomies'] ) );
+			if ( array() === $settings['term_fields'] ) {
+				unset( $settings['term_fields'] );
+			}
+		}
 
 		return $settings;
 	}
@@ -1515,6 +1619,10 @@ final class PTID_Permalink_Plugin {
 			'redirect_legacy' => ! empty( $settings['redirect_legacy'] ),
 		);
 		$normalized['custom_fields'] = $this->normalize_custom_fields( $settings['custom_fields'] ?? array(), $normalized['post_types'] );
+		$term_fields                 = array_intersect_key( $this->normalize_custom_fields( $settings['term_fields'] ?? array(), $normalized['taxonomies'] ), array_flip( $normalized['taxonomies'] ) );
+		if ( array() !== $term_fields ) {
+			$normalized['term_fields'] = $term_fields;
+		}
 		return $normalized;
 	}
 
@@ -1962,6 +2070,14 @@ final class PTID_Permalink_Plugin {
 
 			foreach ( $taxonomies as $taxonomy ) {
 				$route_slug = preg_quote( $this->get_taxonomy_route_slug( $taxonomy ), '#' );
+				if ( isset( $this->get_settings()['term_fields'][ $taxonomy ] ) ) {
+					add_rewrite_rule(
+						$prefix_pattern . $route_slug . $separator . '([A-Za-z0-9._~-]+)/?$',
+						'index.php?ptid_taxonomy=' . $taxonomy . '&ptid_term_identifier=$matches[1]&' . self::REWRITE_MARKER,
+						'top'
+					);
+					continue;
+				}
 				add_rewrite_rule(
 					$prefix_pattern . $route_slug . $separator . '([0-9]+)/?$',
 					'index.php?ptid_taxonomy=' . $taxonomy . '&ptid_term_id=$matches[1]&' . self::REWRITE_MARKER,
@@ -2018,6 +2134,7 @@ final class PTID_Permalink_Plugin {
 				'post_routes'     => $post_routes,
 				'custom_types'    => $custom_types,
 				'taxonomy_routes' => $taxonomy_routes,
+				'custom_terms'    => array_keys( $this->get_settings()['term_fields'] ?? array() ),
 				'path_prefixes'   => $this->get_rewrite_path_prefixes(),
 			)
 		);
