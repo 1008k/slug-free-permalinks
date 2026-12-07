@@ -534,10 +534,9 @@ $read_only_plugin->normalize_stored_settings();
 ptid_studio_assert_same(
 	array(
 		'structure'       => 'slash',
-		'post_types'      => array(),
-		'taxonomies'      => array( 'category' ),
 		'redirect_legacy' => false,
 		'custom_fields'   => array(),
+		'post_structures' => array(),
 		'term_structures' => array( 'category' => '/category/%term_id%' ),
 	),
 	get_option( $settings_option ),
@@ -560,10 +559,10 @@ $read_only_plugin->normalize_stored_settings();
 ptid_studio_assert_same(
 	array(
 		'structure'       => 'slash',
-		'post_types'      => array(),
-		'taxonomies'      => array(),
 		'redirect_legacy' => false,
 		'custom_fields'   => array(),
+		'post_structures' => array(),
+		'term_structures' => array(),
 	),
 	get_option( $settings_option ),
 	'Admin-side normalization must disable stored content types with conflicting rewrite slugs.'
@@ -598,18 +597,17 @@ $read_only_plugin->normalize_stored_settings();
 ptid_studio_assert_same(
 	array(
 		'structure'       => 'slash',
-		'post_types'      => array(),
-		'taxonomies'      => array( 'category' ),
 		'redirect_legacy' => false,
 		'custom_fields'   => array(),
+		'post_structures' => array(),
 		'term_structures' => array( 'category' => '/category/%term_id%' ),
 	),
 	get_option( $settings_option ),
 	'Admin-side normalization must discard unavailable content types and migrate regular posts.'
 );
 ptid_studio_assert_same(
-	get_option( $settings_option ),
-	$get_settings->invoke( $read_only_plugin ),
+	array( 'category' ),
+	$get_settings->invoke( $read_only_plugin )['taxonomies'],
 	'Admin-side normalization must refresh the request-local settings cache.'
 );
 
@@ -634,8 +632,8 @@ foreach ( array(
 	$migrated_settings = get_option( $settings_option );
 	ptid_studio_assert_same( $expected_structure, get_option( 'permalink_structure' ), 'Migration must save the equivalent native structure.' );
 	ptid_studio_assert_same( '/', $GLOBALS['wp_rewrite']->front, 'The post type tag must not add a global permalink prefix.' );
-	ptid_studio_assert_same( array( 'studio_book' ), $migrated_settings['post_types'], 'Migration must remove only the regular post route.' );
-	ptid_studio_assert_same( array( 'category' ), $migrated_settings['taxonomies'], 'Migration must retain taxonomy settings.' );
+	ptid_studio_assert_same( false, isset( $migrated_settings['post_types'] ), 'Migration must remove legacy post selections.' );
+	ptid_studio_assert_same( false, isset( $migrated_settings['taxonomies'] ), 'Migration must remove legacy taxonomy selections.' );
 	ptid_studio_assert_same( $format, $migrated_settings['structure'], 'Migration must retain the legacy redirect format.' );
 	$separator = 'hyphen' === $format ? '-' : '/';
 	ptid_studio_assert_same( '/books/archive' . $separator . '%post_id%', $migrated_settings['post_structures']['studio_book'], 'Migration must persist the equivalent CPT structure.' );
@@ -647,6 +645,9 @@ foreach ( array(
 	$GLOBALS['wp_rewrite']->set_permalink_structure( '/%postname%/' );
 	$hooked_plugin->normalize_stored_settings();
 	ptid_studio_assert_same( '/%postname%/', get_option( 'permalink_structure' ), 'Migration must not overwrite a subsequent native structure change.' );
+	ptid_studio_assert_same( $migrated_settings, get_option( $settings_option ), 'Repeated migration must not modify the stored structure maps.' );
+	ptid_studio_assert_same( array( 'studio_book' ), $get_settings->invoke( $hooked_plugin )['post_types'], 'Enabled post types must be derived from saved structures.' );
+	ptid_studio_assert_same( array( 'category' ), $get_settings->invoke( $hooked_plugin )['taxonomies'], 'Enabled taxonomies must be derived from saved structures.' );
 }
 delete_option( $settings_option );
 $hooked_plugin->normalize_stored_settings();

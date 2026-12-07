@@ -967,9 +967,7 @@ final class PTID_Permalink_Plugin {
 			$normalized['post_types'] = array_values( array_diff( $normalized['post_types'], array( 'post' ) ) );
 		}
 
-		if ( $settings !== $normalized ) {
-			$this->store_settings( $normalized );
-		}
+		$this->store_settings( $normalized );
 
 		if ( $migrating ) {
 			// Rebuild on the next request, when other content types use the new WordPress front.
@@ -983,11 +981,20 @@ final class PTID_Permalink_Plugin {
 	 * @param array $settings Validated settings.
 	 */
 	private function store_settings( array $settings ): void {
-		if ( get_option( self::OPTION_NAME ) === $settings ) {
+		$stored = $settings;
+		// Keep the legacy post selection only while native migration is pending.
+		unset( $stored['post_types'], $stored['taxonomies'] );
+		if ( in_array( 'post', $settings['post_types'], true ) ) {
+			$stored['post_types'] = array( 'post' );
+		}
+		$stored['post_structures'] = $settings['post_structures'] ?? array();
+		$stored['term_structures'] = $settings['term_structures'] ?? array();
+		if ( get_option( self::OPTION_NAME ) === $stored ) {
+			$this->prime_settings_cache( $settings );
 			return;
 		}
 
-		if ( ! update_option( self::OPTION_NAME, $settings ) ) {
+		if ( ! update_option( self::OPTION_NAME, $stored ) ) {
 			add_settings_error( self::OPTION_NAME, 'ptid_save_failed', __( 'Could not save permalink settings.', 'slug-free-permalinks' ) );
 			return;
 		}
@@ -1045,7 +1052,8 @@ final class PTID_Permalink_Plugin {
 				$input[ $fields ] = $taxonomy ? ( $previous[ $fields ] ?? array() ) : array_merge( $previous[ $fields ], $input[ $fields ] ?? array() );
 				continue;
 			}
-			$objects         = $taxonomy ? $this->get_available_taxonomies() : $this->get_available_post_types();
+			$objects = $taxonomy ? $this->get_available_taxonomies() : $this->get_available_post_types();
+			$input[ $group ] = array_intersect_key( $input[ $group ], $objects );
 			$input[ $types ] = array();
 			foreach ( $objects as $name => $object ) {
 				if ( ! $taxonomy && 'post' === $name ) {
@@ -1053,7 +1061,7 @@ final class PTID_Permalink_Plugin {
 				}
 				$value = $input[ $group ][ $name ] ?? '';
 				if ( '' === $value ) {
-					unset( $input[ $fields ][ $name ] );
+					unset( $input[ $group ][ $name ], $input[ $fields ][ $name ] );
 					continue;
 				}
 				$route = is_string( $value ) ? $this->compile_content_structure( $value, $name, $taxonomy ) : null;
@@ -1806,6 +1814,17 @@ final class PTID_Permalink_Plugin {
 			),
 			'redirect_legacy' => ! empty( $settings['redirect_legacy'] ),
 		);
+		// Explicit structures determine enabled targets. Legacy lists are read only for migration.
+		if ( isset( $settings['post_structures'] ) && is_array( $settings['post_structures'] ) ) {
+			$names = array_diff( array_keys( $settings['post_structures'] ), array( 'post' ) );
+			$normalized['post_types'] = array_values( array_unique( array_merge(
+				array_intersect( $normalized['post_types'], array( 'post' ) ),
+				$this->sanitize_enabled_items( $names, array_keys( $this->get_available_post_types() ) )
+			) ) );
+		}
+		if ( isset( $settings['term_structures'] ) && is_array( $settings['term_structures'] ) ) {
+			$normalized['taxonomies'] = $this->sanitize_enabled_items( array_keys( $settings['term_structures'] ), array_keys( $this->get_available_taxonomies() ) );
+		}
 		$normalized['custom_fields'] = $this->normalize_custom_fields( $settings['custom_fields'] ?? array(), $normalized['post_types'] );
 		$term_fields                 = array_intersect_key( $this->normalize_custom_fields( $settings['term_fields'] ?? array(), $normalized['taxonomies'] ), array_flip( $normalized['taxonomies'] ) );
 		if ( array() !== $term_fields ) {
