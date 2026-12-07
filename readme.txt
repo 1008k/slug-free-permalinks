@@ -122,6 +122,15 @@ Regular posts using only native tags such as `%post_id%` do not need the plugin.
 
 == Changelog ==
 
+= 2.0.0-beta =
+
+* Redesign Slug-Free Permalinks as an extension of native WordPress permalink settings, aiming for greater flexibility and more predictable operation
+* Integrate settings into Settings > Permalinks and add the %post_type% and %sfp_slug% tags for regular posts
+* Breaking change: automatically migrate v1 regular post ID settings to an equivalent WordPress custom structure, replacing the previous native structure
+* Back up before upgrading and verify post, term and archive URLs afterward; URLs that inherit the WordPress permalink prefix may change
+* Plugin-specific tags require the plugin; switch to native tags before deactivation
+* Individual custom structures for custom post types and taxonomies are still in development
+
 = 1.8.0 =
 
 * Redirect unresolved URLs in the previous slash or hyphen ID format when legacy redirects are enabled

@@ -2,9 +2,28 @@
 
 ## [Unreleased]
 
-- Add `%post_type%` to the native tag picker to use the post type name without adding a literal global permalink prefix when used first.
+Slug-Free Permalinks 2.0 shifts from providing ID-based URLs to extending the native WordPress permalink settings. By using WordPress mechanisms wherever possible and limiting custom routing to what is needed, the new design aims to offer more flexible and extensible URL configuration with safer, more predictable operation.
 
-- Automatically migrate regular post ID URLs to native WordPress permalink settings. Back up before upgrading and check author archives and other URLs that inherit the permalink prefix afterward.
+### Highlights
+
+- Integrate plugin settings into the native WordPress Settings > Permalinks screen.
+- Add `%post_type%` and `%sfp_slug%` to the available tags for regular posts, allowing post type names and existing custom field values in URLs.
+- Use `%post_type%` at the start of a structure to avoid adding a literal prefix to other URLs, such as author archives.
+
+### Breaking changes and upgrade notes
+
+- Remove the separate v1 settings screen. Regular post URL structures are now managed through native WordPress settings.
+- If v1 ID-based URLs were enabled for regular posts, the first administrative request after upgrading automatically migrates them to an equivalent custom structure, replacing the existing WordPress permalink structure.
+- Depending on the previous structure, URLs that inherit the WordPress permalink prefix, including author archives, custom post types and taxonomies, may change.
+- Structures using plugin-specific tags require the plugin. Switch to a structure using only native tags before deactivation and check the impact on existing URLs.
+
+Back up your site before upgrading and verify post, term and archive URLs afterward.
+
+### In development
+
+- Replace the shared slash/hyphen format selector with individual custom structures for post types and taxonomies.
+- Provide consistent access to post and term IDs, slugs and existing custom field values.
+- Refine deactivation behavior and verify URL resolution after migration.
 
 ## [1.8.0]
 
