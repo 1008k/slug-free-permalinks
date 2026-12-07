@@ -417,9 +417,7 @@ foreach ( array( '/%year%/%monthnum%/%postname%/', '/%category%/%postname%/' ) a
 $GLOBALS['wp_rewrite']->set_permalink_structure( $original_wp_structure );
 update_option( $settings_option, $settings );
 
-// Exercise alternate-format resolution without replacing native rewrite rules.
-$previous_target = new ReflectionMethod( PTID_Permalink_Plugin::class, 'get_previous_format_target' );
-$previous_target->setAccessible( true );
+// Locate the active plugin instance for settings and rewrite tests.
 $hooked_plugin = null;
 foreach ( $GLOBALS['wp_filter']['post_link']->callbacks[10] as $callback ) {
 	if ( is_array( $callback['function'] ) && $callback['function'][0] instanceof PTID_Permalink_Plugin ) {
@@ -428,85 +426,6 @@ foreach ( $GLOBALS['wp_filter']['post_link']->callbacks[10] as $callback ) {
 	}
 }
 ptid_studio_assert_same( true, $hooked_plugin instanceof PTID_Permalink_Plugin, 'The active permalink filter must be available.' );
-$format_targets = array(
-	'post'           => $created_post_id,
-	'books/archive'  => $custom_post_id,
-	'category'       => $term_id,
-	'genres/archive' => $custom_term_id,
-);
-foreach ( array( 'slash', 'hyphen' ) as $format ) {
-	$format_settings              = $settings;
-	$format_settings['structure'] = $format;
-	update_option( $settings_option, $format_settings );
-	$hooked_plugin->refresh_rewrite_rules_after_registration();
-	$format_plugin = $hooked_plugin;
-	$current_sep   = 'slash' === $format ? '/' : '-';
-	$previous_sep  = 'slash' === $format ? '-' : '/';
-
-	foreach ( $format_targets as $slug => $target_id ) {
-		ptid_studio_assert_same(
-			home_url( '/' . $slug . $current_sep . $target_id . '/' ),
-			$previous_target->invoke( $format_plugin, home_url( '/' . $slug . $previous_sep . $target_id . '/?utm_source=legacy' ) ),
-			'Previous ID format must resolve to the current canonical URL.'
-		);
-	}
-
-	ptid_studio_assert_same(
-		'',
-		$previous_target->invoke( $format_plugin, home_url( '/unknown' . $previous_sep . $created_post_id . '/' ) ),
-		'Unrelated routes must not be redirected.'
-	);
-	ptid_studio_assert_same(
-		'',
-		$previous_target->invoke( $format_plugin, home_url( '/books/archive' . $previous_sep . $created_post_id . '/' ) ),
-		'Previous format must not resolve a post from another post type.'
-	);
-	ptid_studio_assert_same(
-		'',
-		$previous_target->invoke( $format_plugin, home_url( '/en/post' . $previous_sep . $created_post_id . '/' ) ),
-		'A language prefix must match the canonical URL.'
-	);
-	$original_user_id = get_current_user_id();
-	$private_post_id  = wp_insert_post(
-		array(
-			'post_title'  => 'Studio private redirect test',
-			'post_status' => 'private',
-		),
-		true
-	);
-	ptid_studio_assert_same( true, is_int( $private_post_id ) && 0 < $private_post_id, 'Private test post must be created.' );
-	wp_set_current_user( 0 );
-	ptid_studio_assert_same(
-		'',
-		$previous_target->invoke( $format_plugin, home_url( '/post' . $previous_sep . $private_post_id . '/' ) ),
-		'Anonymous requests must not reveal private post URLs.'
-	);
-	$admin_ids = get_users(
-		array(
-			'role'   => 'administrator',
-			'fields' => 'ID',
-			'number' => 1,
-		)
-	);
-	ptid_studio_assert_same( true, ! empty( $admin_ids ), 'The Studio site must have an administrator.' );
-	wp_set_current_user( (int) $admin_ids[0] );
-	ptid_studio_assert_same(
-		home_url( '/post' . $current_sep . $private_post_id . '/' ),
-		$previous_target->invoke( $format_plugin, home_url( '/post' . $previous_sep . $private_post_id . '/' ) ),
-		'Authorized users must be able to resolve private post URLs.'
-	);
-	wp_set_current_user( $original_user_id );
-	wp_delete_post( $private_post_id, true );
-
-	$format_settings['redirect_legacy'] = false;
-	update_option( $settings_option, $format_settings );
-	ptid_studio_assert_same(
-		'',
-		$previous_target->invoke( new PTID_Permalink_Plugin(), home_url( '/post' . $previous_sep . $created_post_id . '/' ) ),
-		'Disabled legacy redirects must not resolve the previous format.'
-	);
-}
-update_option( $settings_option, $settings );
 $hooked_plugin->refresh_rewrite_rules_after_registration();
 
 $legacy_settings = array(
@@ -533,7 +452,6 @@ $read_only_plugin->normalize_stored_settings();
 
 ptid_studio_assert_same(
 	array(
-		'structure'       => 'slash',
 		'redirect_legacy' => false,
 		'custom_fields'   => array(),
 		'post_structures' => array(),
@@ -558,7 +476,6 @@ $read_only_plugin->normalize_stored_settings();
 
 ptid_studio_assert_same(
 	array(
-		'structure'       => 'slash',
 		'redirect_legacy' => false,
 		'custom_fields'   => array(),
 		'post_structures' => array(),
@@ -596,7 +513,6 @@ $read_only_plugin->normalize_stored_settings();
 
 ptid_studio_assert_same(
 	array(
-		'structure'       => 'slash',
 		'redirect_legacy' => false,
 		'custom_fields'   => array(),
 		'post_structures' => array(),
@@ -634,7 +550,7 @@ foreach ( array(
 	ptid_studio_assert_same( '/', $GLOBALS['wp_rewrite']->front, 'The post type tag must not add a global permalink prefix.' );
 	ptid_studio_assert_same( false, isset( $migrated_settings['post_types'] ), 'Migration must remove legacy post selections.' );
 	ptid_studio_assert_same( false, isset( $migrated_settings['taxonomies'] ), 'Migration must remove legacy taxonomy selections.' );
-	ptid_studio_assert_same( $format, $migrated_settings['structure'], 'Migration must retain the legacy redirect format.' );
+	ptid_studio_assert_same( false, isset( $migrated_settings['structure'] ), 'Migration must remove the legacy shared format.' );
 	$separator = 'hyphen' === $format ? '-' : '/';
 	ptid_studio_assert_same( '/books/archive' . $separator . '%post_id%', $migrated_settings['post_structures']['studio_book'], 'Migration must persist the equivalent CPT structure.' );
 	ptid_studio_assert_same( '/category' . $separator . '%term_id%', $migrated_settings['term_structures']['category'], 'Migration must persist the equivalent taxonomy structure.' );
@@ -891,7 +807,6 @@ ptid_studio_assert_same( false, isset( $archive_request->query_vars['ptid_custom
 $_SERVER = $original_server;
 
 update_post_meta( $custom_post_id, '_studio_identifier', $identifier );
-ptid_studio_assert_same( untrailingslashit( get_permalink( $custom_post_id ) ), untrailingslashit( $previous_target->invoke( $hooked_plugin, home_url( '/books/archive-' . $identifier . '/' ) ) ), 'Alternate custom format must resolve to the current canonical URL.' );
 
 update_post_meta( $custom_post_id, '_studio_identifier', 'unsafe/value' );
 ptid_studio_assert_same( home_url( '/books/archive/' . $custom_post_id ), untrailingslashit( get_permalink( $custom_post_id ) ), 'Invalid custom field must fall back to ID.' );

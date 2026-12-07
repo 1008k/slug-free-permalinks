@@ -986,6 +986,8 @@ final class PTID_Permalink_Plugin {
 		unset( $stored['post_types'], $stored['taxonomies'] );
 		if ( in_array( 'post', $settings['post_types'], true ) ) {
 			$stored['post_types'] = array( 'post' );
+		} else {
+			unset( $stored['structure'] );
 		}
 		$stored['post_structures'] = $settings['post_structures'] ?? array();
 		$stored['term_structures'] = $settings['term_structures'] ?? array();
@@ -1039,7 +1041,6 @@ final class PTID_Permalink_Plugin {
 		}
 
 		// Structure input is authoritative for each content group.
-		$input['structure'] = $previous['structure'];
 		foreach ( array(
 			'post_structures' => false,
 			'term_structures' => true,
@@ -1272,11 +1273,10 @@ final class PTID_Permalink_Plugin {
 		$target_url = '';
 
 		if ( is_404() ) {
-			if ( get_query_var( 'ptid_custom_not_found' ) ) {
-				return;
-			}
-			$target_url = $this->get_previous_format_target( $this->get_current_request_url() );
-		} elseif ( is_singular() ) {
+			return;
+		}
+
+		if ( is_singular() ) {
 			$post = get_queried_object();
 
 			if ( ! ( $post instanceof WP_Post ) ) {
@@ -1329,129 +1329,6 @@ final class PTID_Permalink_Plugin {
 		if ( wp_safe_redirect( $redirect_url, 301, 'Slug-Free Permalinks' ) ) {
 			exit;
 		}
-	}
-
-	/**
-	 * Finds an accessible target for an exact previous-format ID path.
-	 *
-	 * @param string $current_url Request URL.
-	 * @return string Canonical target or an empty string.
-	 */
-	private function get_previous_format_target( string $current_url ): string {
-		if ( ! $this->should_redirect_legacy_requests() ) {
-			return '';
-		}
-
-		$path      = trim( (string) wp_parse_url( $current_url, PHP_URL_PATH ), '/' );
-		$home_path = trim( (string) wp_parse_url( (string) get_option( 'home' ), PHP_URL_PATH ), '/' );
-		if ( '' !== $home_path ) {
-			if ( 0 !== strpos( $path, $home_path . '/' ) ) {
-				return '';
-			}
-			$path = substr( $path, strlen( $home_path ) + 1 );
-		}
-
-		$separator      = 'hyphen' === $this->get_permalink_structure() ? '/' : '-';
-		$custom_targets = $this->get_previous_custom_format_targets( $path, $separator );
-		if ( array() !== $custom_targets ) {
-			return 1 === count( $custom_targets ) ? $custom_targets[0] : '';
-		}
-		if ( 1 !== preg_match( '#^(.+)' . preg_quote( $separator, '#' ) . '([1-9][0-9]*)$#D', $path, $matches ) ) {
-			return '';
-		}
-
-		$route     = $matches[1];
-		$object_id = (int) $matches[2];
-		if ( (string) $object_id !== $matches[2] ) {
-			return '';
-		}
-
-		$targets = array();
-		foreach ( $this->get_rewrite_path_prefixes() as $prefix ) {
-			$base = '' === $prefix ? '' : trim( $prefix, '/' ) . '/';
-			foreach ( $this->get_enabled_post_types() as $post_type ) {
-				if ( ( 'post' !== $post_type && isset( $this->get_settings()['custom_fields'][ $post_type ] ) ) || $route !== $base . $this->get_post_type_route_slug( $post_type ) ) {
-					continue;
-				}
-
-				$post = get_post( $object_id );
-				if ( $post instanceof WP_Post && $post->post_type === $post_type && ( 'publish' === $post->post_status || ( 'private' === $post->post_status && current_user_can( 'read_post', $object_id ) ) ) ) {
-					$targets[] = get_permalink( $post );
-				}
-			}
-
-			foreach ( $this->get_enabled_taxonomies() as $taxonomy ) {
-				if ( $route !== $base . $this->get_taxonomy_route_slug( $taxonomy ) ) {
-					continue;
-				}
-
-				$term = get_term( $object_id, $taxonomy );
-				if ( $term instanceof WP_Term ) {
-					$targets[] = get_term_link( $term );
-				}
-			}
-		}
-
-		// Do not redirect ambiguous paths or cross-language URLs.
-		if ( 1 !== count( $targets ) || ! is_string( $targets[0] ) || '' === $targets[0] ) {
-			return '';
-		}
-
-		$target = $targets[0];
-		$parts  = wp_parse_url( $target );
-		$source = wp_parse_url( $current_url );
-		if ( ! is_array( $parts ) || ! is_array( $source ) || empty( $parts['path'] ) || empty( $source['path'] ) ) {
-			return '';
-		}
-
-		if ( strtolower( $parts['host'] ?? '' ) !== strtolower( $source['host'] ?? '' ) || ( $parts['port'] ?? null ) !== ( $source['port'] ?? null ) ) {
-			return '';
-		}
-
-		$current_separator = 'hyphen' === $this->get_permalink_structure() ? '-' : '/';
-		$previous_path     = preg_replace( '#' . preg_quote( $current_separator, '#' ) . '([1-9][0-9]*)/?$#D', $separator . '$1', $parts['path'] );
-		if ( ! is_string( $previous_path ) || trim( $previous_path, '/' ) !== trim( $source['path'], '/' ) ) {
-			return '';
-		}
-
-		return $target;
-	}
-
-
-	/**
-	 * Resolves an alternate custom identifier path only after native routing fails.
-	 *
-	 * @param string $path      Request relative to the site home.
-	 * @param string $separator Previous format separator.
-	 * @return array Verified target URLs.
-	 */
-	private function get_previous_custom_format_targets( string $path, string $separator ): array {
-		$targets = array();
-		$current = 'hyphen' === $this->get_permalink_structure() ? '-' : '/';
-		foreach ( $this->get_rewrite_path_prefixes() as $prefix ) {
-			$base = '' === $prefix ? '' : trim( $prefix, '/' ) . '/';
-			foreach ( $this->get_enabled_post_types() as $type ) {
-				$field = $this->get_settings()['custom_fields'][ $type ] ?? null;
-				if ( 'post' === $type || null === $field ) {
-					continue;
-				}
-				$route = $base . $this->get_post_type_route_slug( $type );
-				if ( ! str_starts_with( $path, $route . $separator ) ) {
-					continue;
-				}
-				$identifier = substr( $path, strlen( $route . $separator ) );
-				$id         = $this->lookup_custom_identifier( $identifier, $type, $field['key'], $field['fallback'] );
-				if ( ! $id ) {
-					continue;
-				}
-				$target   = get_permalink( $id );
-				$expected = home_url( '/' . $route . $current . $identifier );
-				if ( untrailingslashit( $target ) === untrailingslashit( $expected ) ) {
-					$targets[] = $target;
-				}
-			}
-		}
-		return array_values( array_unique( $targets ) );
 	}
 
 	/**
@@ -1771,15 +1648,6 @@ final class PTID_Permalink_Plugin {
 		}
 
 		return $settings;
-	}
-
-	/**
-	 * Returns the selected permalink structure.
-	 *
-	 * @return string Permalink structure name.
-	 */
-	private function get_permalink_structure(): string {
-		return $this->get_settings()['structure'];
 	}
 
 	/**

@@ -45,7 +45,7 @@ Missing, invalid or multiple values use the selected fallback (ID or slug); an u
 
 == A focused, predictable change ==
 
-Legacy redirects are optional. Supported exact matches in the alternate slash or hyphen format can redirect to the current format without site-wide slug guessing.
+Legacy redirects are optional. Content WordPress can already resolve can redirect to its current permalink without site-wide slug guessing.
 
 The plugin is intended for new sites, structured-content sites, or projects that are still defining a permalink policy.
 
@@ -84,7 +84,7 @@ No. Regular posts follow the native structure, and custom post types and taxonom
 = Does it redirect every old slug URL? =
 
 No. Slug-Free Permalinks avoids aggressive 404 slug guessing.
-Redirects use content WordPress can resolve or supported exact paths in the alternate format. Previous custom field values are not tracked.
+Redirects use content WordPress can already resolve. Previous custom field values are not tracked.
 
 This keeps the plugin lightweight and predictable.
 

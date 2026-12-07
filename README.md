@@ -105,7 +105,7 @@ The plugin focuses on regular posts, custom post types, and taxonomies.
 
 No. Slug-Free Permalinks intentionally avoids aggressive 404-based slug guessing.
 
-Redirects use content WordPress can resolve and supported exact matches in the alternate slash or hyphen format. Unrelated 404 URLs are not searched. Previous custom field values are not tracked.
+Redirects use content WordPress can already resolve. Unrelated 404 URLs are not searched. Previous custom field values are not tracked.
 
 ---
 
