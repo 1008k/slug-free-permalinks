@@ -28,7 +28,7 @@ final class PTID_Permalink_Plugin {
 	private const PLUGIN_VERSION                = '2.0.0-beta';
 	private const OPTION_NAME                   = 'ptid_permalink_settings';
 	private const REWRITE_MARKER                = 'ptid_route=1';
-	private const REWRITE_MARKER_VERSION        = '8';
+	private const REWRITE_MARKER_VERSION        = '9';
 	private const REWRITE_MARKER_VERSION_OPTION = 'ptid_rewrite_marker_version';
 	private const REWRITE_SIGNATURE_OPTION      = 'ptid_rewrite_signature';
 	/**
@@ -1469,6 +1469,12 @@ final class PTID_Permalink_Plugin {
 	 * @return string Route slug.
 	 */
 	private function get_taxonomy_route_slug( string $taxonomy ): string {
+		// Core updates these options independently of taxonomy registration.
+		if ( 'category' === $taxonomy || 'post_tag' === $taxonomy ) {
+			$base = trim( (string) get_option( 'category' === $taxonomy ? 'category_base' : 'tag_base' ), '/' );
+			return '' !== $base ? $base : ( 'category' === $taxonomy ? 'category' : 'tag' );
+		}
+
 		if ( isset( $this->taxonomy_route_slug_cache[ $taxonomy ] ) ) {
 			return $this->taxonomy_route_slug_cache[ $taxonomy ];
 		}
@@ -1486,6 +1492,44 @@ final class PTID_Permalink_Plugin {
 		$this->taxonomy_route_slug_cache[ $taxonomy ] = $route_slug;
 
 		return $route_slug;
+	}
+
+	/**
+	 * Compiles a custom content structure into one identifier slot and literal paths.
+	 *
+	 * @param string $structure Requested structure.
+	 * @param string $name      Registered content type name.
+	 * @param bool   $taxonomy  Whether the type is a taxonomy.
+	 * @return array|null Compiled structure, or null for unsupported input.
+	 */
+	private function compile_content_structure( string $structure, string $name, bool $taxonomy ): ?array {
+		$base_tag = $taxonomy ? '%taxonomy%' : '%post_type%';
+		$base     = $taxonomy ? $this->get_taxonomy_route_slug( $name ) : $this->get_post_type_route_slug( $name );
+		$tags     = $taxonomy ? array( '%term_id%', '%term_slug%', '%custom_field%' ) : array( '%post_id%', '%postname%', '%custom_field%' );
+
+		if ( strlen( $structure ) > 200 || ! str_starts_with( $structure, '/' ) ) {
+			return null;
+		}
+		$expanded = trim( str_replace( $base_tag, $base, $structure ), '/' );
+		preg_match_all( '/%[^%]+%/', $expanded, $matches );
+		if ( 1 !== count( $matches[0] ) || ! in_array( $matches[0][0], $tags, true ) ) {
+			return null;
+		}
+
+		$tag = $matches[0][0];
+		list( $prefix, $suffix ) = explode( $tag, $expanded, 2 );
+		// Require a literal namespace, and disallow ambiguous or unsafe path segments.
+		if ( '' === $prefix || ! preg_match( '#\\A[A-Za-z0-9._~/-]+\\z#D', $prefix )
+			|| ( '' !== $suffix && ! preg_match( '#\\A[A-Za-z0-9._~/-]+\\z#D', $suffix ) )
+			|| preg_match( '#(?:^|/)(?:\\.{1,2})(?:/|$)|//#', $prefix . 'identifier' . $suffix ) ) {
+			return null;
+		}
+
+		return array(
+			'prefix' => $prefix,
+			'suffix' => $suffix,
+			'tag'    => $tag,
+		);
 	}
 
 	/**

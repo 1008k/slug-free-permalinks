@@ -636,6 +636,29 @@ $hooked_plugin->normalize_stored_settings();
 ptid_studio_assert_same( '/%postname%/', get_option( 'permalink_structure' ), 'No stored settings must leave the native structure unchanged.' );
 $GLOBALS['wp_rewrite']->set_permalink_structure( $migration_original );
 
+// Structure tokens use URL-facing rewrite slugs, not registered names.
+$compile_structure = new ReflectionMethod( PTID_Permalink_Plugin::class, 'compile_content_structure' );
+ptid_studio_assert_same(
+	array( 'prefix' => 'books/archive/', 'suffix' => '.html', 'tag' => '%post_id%' ),
+	$compile_structure->invoke( $hooked_plugin, '/%post_type%/%post_id%.html', 'studio_book', false ),
+	'Post type tag must use the registered rewrite slug.'
+);
+ptid_studio_assert_same(
+	array( 'prefix' => 'genres/archive-', 'suffix' => '', 'tag' => '%term_id%' ),
+	$compile_structure->invoke( $hooked_plugin, '/%taxonomy%-%term_id%/', 'studio_genre', true ),
+	'Taxonomy tag must use the registered rewrite slug.'
+);
+$original_tag_base = get_option( 'tag_base' );
+update_option( 'tag_base', 'topics' );
+ptid_studio_assert_same(
+	array( 'prefix' => 'topics/', 'suffix' => '', 'tag' => '%term_slug%' ),
+	$compile_structure->invoke( $hooked_plugin, '/%taxonomy%/%term_slug%/', 'post_tag', true ),
+	'Taxonomy tag must honor the native tag base setting.'
+);
+update_option( 'tag_base', $original_tag_base );
+ptid_studio_assert_same( null, $compile_structure->invoke( $hooked_plugin, '/%post_id%/', 'studio_book', false ), 'Custom post structures must have a literal namespace.' );
+ptid_studio_assert_same( null, $compile_structure->invoke( $hooked_plugin, '/books/%term_id%/', 'studio_book', false ), 'Tags must match the content type.' );
+
 // Exercise term meta identifiers independently of the structure editor.
 $term_field = array( 'key' => '_studio_term_identifier', 'fallback' => 'id' );
 update_term_meta( $custom_term_id, $term_field['key'], 'CAT-000' );
