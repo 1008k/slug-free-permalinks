@@ -1017,35 +1017,47 @@ final class PTID_Permalink_Plugin {
 			return $previous;
 		}
 
-		if ( isset( $input['post_modes'] ) && is_array( $input['post_modes'] ) ) {
-			$input['post_types'] = array();
-			$fields              = array();
-			foreach ( $this->get_available_post_types() as $type => $object ) {
-				if ( 'post' === $type ) {
+		// Structure input is authoritative for each content group.
+		$input['structure'] = $previous['structure'];
+		foreach ( array(
+			'post_structures' => false,
+			'term_structures' => true,
+		) as $group => $taxonomy ) {
+			$types  = $taxonomy ? 'taxonomies' : 'post_types';
+			$fields = $taxonomy ? 'term_fields' : 'custom_fields';
+			if ( ! isset( $input[ $group ] ) || ! is_array( $input[ $group ] ) ) {
+				$input[ $group ] = $previous[ $group ] ?? array();
+				if ( $taxonomy ) {
+					$input[ $fields ] = $previous[ $fields ] ?? array();
+				}
+				continue;
+			}
+			$objects = $taxonomy ? $this->get_available_taxonomies() : $this->get_available_post_types();
+			$input[ $types ] = array();
+			foreach ( $objects as $name => $object ) {
+				if ( ! $taxonomy && 'post' === $name ) {
 					continue;
 				}
-				$mode = $input['post_modes'][ $type ] ?? '';
-				if ( 'id' === $mode || 'custom' === $mode ) {
-					$input['post_types'][] = $type;
+				$value = $input[ $group ][ $name ] ?? '';
+				if ( '' === $value ) {
+					unset( $input[ $fields ][ $name ] );
+					continue;
 				}
-				if ( 'custom' === $mode ) {
-					$fields[ $type ] = $input['custom_fields'][ $type ] ?? array();
-					if ( ! isset( $this->normalize_custom_fields( $fields, array( $type ) )[ $type ] ) ) {
+				$route = is_string( $value ) ? $this->compile_content_structure( $value, $name, $taxonomy ) : null;
+				if ( null === $route ) {
+					add_settings_error( self::OPTION_NAME, 'ptid_invalid_structure', __( 'Enter a valid permalink structure containing one identifier tag and a fixed prefix.', 'slug-free-permalinks' ) );
+					return $previous;
+				}
+				if ( '%custom_field%' === $route['tag'] ) {
+					if ( ! isset( $this->normalize_custom_fields( $input[ $fields ] ?? array(), array( $name ) )[ $name ] ) ) {
 						add_settings_error( self::OPTION_NAME, 'ptid_invalid_meta_key', __( 'Enter a valid custom field name for each selected custom field identifier.', 'slug-free-permalinks' ) );
 						return $previous;
 					}
+				} else {
+					unset( $input[ $fields ][ $name ] );
 				}
+				$input[ $types ][] = $name;
 			}
-			if ( isset( $input['custom_fields']['post'] ) ) {
-				$fields['post'] = $input['custom_fields']['post'];
-			}
-			$input['custom_fields'] = $fields;
-		}
-
-		$input['term_fields'] = $previous['term_fields'] ?? array();
-		// Preserve explicit routes until the structure editor replaces the legacy controls.
-		foreach ( array( 'post_structures', 'term_structures' ) as $group ) {
-			$input[ $group ] = $previous[ $group ] ?? array();
 		}
 		$settings               = $this->normalize_settings( $input );
 		$settings['post_types'] = array_values( array_diff( $settings['post_types'], array( 'post' ) ) );
@@ -1058,6 +1070,22 @@ final class PTID_Permalink_Plugin {
 		if ( '' !== $native_key && ! isset( $settings['custom_fields']['post'] ) ) {
 			add_settings_error( self::OPTION_NAME, 'ptid_invalid_meta_key', __( 'Enter a valid custom field name for each selected custom field identifier.', 'slug-free-permalinks' ) );
 			return $previous;
+		}
+
+		$patterns = array();
+		foreach ( array(
+			'post_structures' => false,
+			'term_structures' => true,
+		) as $group => $taxonomy ) {
+			foreach ( $settings[ $group ] ?? array() as $name => $value ) {
+				$route = $this->compile_content_structure( $value, $name, $taxonomy );
+				$key   = $route['prefix'] . '%' . $route['suffix'];
+				if ( isset( $patterns[ $key ] ) ) {
+					add_settings_error( self::OPTION_NAME, 'ptid_structure_conflict', __( 'Two content types use conflicting permalink structures.', 'slug-free-permalinks' ) );
+					return $previous;
+				}
+				$patterns[ $key ] = true;
+			}
 		}
 
 		$conflicts = $this->get_route_slug_conflicts( $settings['post_types'], $settings['taxonomies'] );
@@ -1088,7 +1116,7 @@ final class PTID_Permalink_Plugin {
 			'taxonomies' => $taxonomies,
 		);
 		?>
-		<p><?php echo esc_html__( 'Regular posts use the WordPress permalink structure above. The URL format below applies only to custom post types and taxonomies.', 'slug-free-permalinks' ); ?></p>
+		<p><?php echo esc_html__( 'Regular posts use the WordPress permalink structure above. Leave a content structure empty to keep its default URL.', 'slug-free-permalinks' ); ?></p>
 		<table class="form-table" role="presentation">
 			<tbody>
 				<tr>
@@ -1110,23 +1138,6 @@ final class PTID_Permalink_Plugin {
 						</select></p>
 					</td>
 				</tr>
-				<tr>
-					<th scope="row"><label for="ptid-structure"><?php echo esc_html__( 'Custom post type and taxonomy URL format', 'slug-free-permalinks' ); ?></label></th>
-					<td>
-						<select id="ptid-structure" name="<?php echo esc_attr( self::OPTION_NAME ); ?>[structure]">
-							<option value="slash" <?php selected( $settings['structure'], 'slash' ); ?>>
-							<?php echo esc_html( '/{type}/123/' ); ?>
-							</option>
-							<option value="hyphen" <?php selected( $settings['structure'], 'hyphen' ); ?>>
-							<?php echo esc_html( '/{type}-123/' ); ?>
-							</option>
-						</select>
-						<p class="description">
-							<?php echo esc_html__( '{type} is replaced with the post type or taxonomy rewrite slug.', 'slug-free-permalinks' ); ?>
-							<?php echo esc_html__( ' Examples below use the saved format.', 'slug-free-permalinks' ); ?>
-						</p>
-					</td>
-				</tr>
 				<?php foreach ( $content_groups as $group => $objects ) : ?>
 					<?php if ( array() === $objects ) : ?>
 						<?php continue; ?>
@@ -1134,44 +1145,42 @@ final class PTID_Permalink_Plugin {
 					<tr>
 						<th scope="row"><?php echo 'post_types' === $group ? esc_html__( 'Custom post types', 'slug-free-permalinks' ) : esc_html__( 'Taxonomies', 'slug-free-permalinks' ); ?></th>
 						<td>
+							<?php
+							$is_taxonomy = 'taxonomies' === $group;
+							$structures  = $is_taxonomy ? 'term_structures' : 'post_structures';
+							$fields      = $is_taxonomy ? 'term_fields' : 'custom_fields';
+							?>
+							<p class="description"><code><?php echo esc_html( $is_taxonomy ? '%taxonomy% %term_id% %term_slug% %custom_field%' : '%post_type% %post_id% %postname% %custom_field%' ); ?></code></p>
 							<?php foreach ( $objects as $name => $object ) : ?>
+								<?php
+								$field = $settings[ $fields ][ $name ] ?? array();
+								$value = '';
+								if ( in_array( $name, $settings[ $group ], true ) ) {
+									$route = $this->get_content_route( $name, $is_taxonomy );
+									if ( null !== $route ) {
+										$value = $settings[ $structures ][ $name ] ?? ( '/' . $route['prefix'] . $route['tag'] . $route['suffix'] );
+									}
+								}
+								$id = 'ptid-' . $group . '-' . $name;
+								?>
 								<p>
-									<label for="<?php echo esc_attr( 'ptid-' . $group . '-' . $name ); ?>"><?php echo esc_html( $object->labels->singular_name . ' (' . $name . ')' ); ?></label><br />
-									<?php if ( 'post_types' === $group ) : ?>
-										<?php
-										$field = $settings['custom_fields'][ $name ] ?? array();
-										$mode  = array() !== $field ? 'custom' : ( in_array( $name, $settings['post_types'], true ) ? 'id' : '' );
-										?>
-										<select id="<?php echo esc_attr( 'ptid-' . $group . '-' . $name ); ?>" name="<?php echo esc_attr( self::OPTION_NAME . '[post_modes][' . $name . ']' ); ?>">
-											<option value="" <?php selected( $mode, '' ); ?>><?php esc_html_e( 'Default', 'slug-free-permalinks' ); ?></option>
-											<option value="id" <?php selected( $mode, 'id' ); ?>><?php esc_html_e( 'ID', 'slug-free-permalinks' ); ?></option>
-											<option value="custom" <?php selected( $mode, 'custom' ); ?>><?php esc_html_e( 'Custom field', 'slug-free-permalinks' ); ?></option>
-										</select>
-									<?php else : ?>
-										<select id="<?php echo esc_attr( 'ptid-' . $group . '-' . $name ); ?>" name="<?php echo esc_attr( self::OPTION_NAME . '[' . $group . '][]' ); ?>">
-											<option value="" <?php selected( ! in_array( $name, $settings[ $group ], true ) ); ?>><?php esc_html_e( 'Default', 'slug-free-permalinks' ); ?></option>
-											<option value="<?php echo esc_attr( $name ); ?>" <?php selected( in_array( $name, $settings[ $group ], true ) ); ?>><?php esc_html_e( 'ID', 'slug-free-permalinks' ); ?></option>
-										</select>
-									<?php endif; ?>
-									<?php $route_slug = 'post_types' === $group ? $this->get_post_type_route_slug( $name ) : $this->get_taxonomy_route_slug( $name ); ?>
-									<code><?php echo esc_html( '/' . user_trailingslashit( $this->build_id_path( $route_slug, 123 ) ) ); ?></code>
+									<label for="<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $object->labels->singular_name . ' (' . $name . ')' ); ?></label><br />
+									<input type="text" class="regular-text code" id="<?php echo esc_attr( $id ); ?>" name="<?php echo esc_attr( self::OPTION_NAME . '[' . $structures . '][' . $name . ']' ); ?>" value="<?php echo esc_attr( $value ); ?>" placeholder="<?php esc_attr_e( 'Default', 'slug-free-permalinks' ); ?>" />
 								</p>
-								<?php if ( 'post_types' === $group ) : ?>
-									<details <?php echo 'custom' === $mode ? 'open' : ''; ?>>
-										<summary><?php esc_html_e( 'Custom field settings', 'slug-free-permalinks' ); ?></summary>
-										<p>
-											<label for="<?php echo esc_attr( 'ptid-key-' . $name ); ?>"><?php esc_html_e( 'Custom field name', 'slug-free-permalinks' ); ?></label><br />
-											<input type="text" id="<?php echo esc_attr( 'ptid-key-' . $name ); ?>" name="<?php echo esc_attr( self::OPTION_NAME . '[custom_fields][' . $name . '][key]' ); ?>" value="<?php echo esc_attr( $field['key'] ?? '' ); ?>" class="regular-text" />
-										</p>
-										<p>
-											<label for="<?php echo esc_attr( 'ptid-fallback-' . $name ); ?>"><?php esc_html_e( 'Fallback identifier', 'slug-free-permalinks' ); ?></label><br />
-											<select id="<?php echo esc_attr( 'ptid-fallback-' . $name ); ?>" name="<?php echo esc_attr( self::OPTION_NAME . '[custom_fields][' . $name . '][fallback]' ); ?>">
-												<option value="id" <?php selected( $field['fallback'] ?? 'id', 'id' ); ?>><?php esc_html_e( 'ID', 'slug-free-permalinks' ); ?></option>
-												<option value="slug" <?php selected( $field['fallback'] ?? 'id', 'slug' ); ?>><?php esc_html_e( 'Slug', 'slug-free-permalinks' ); ?></option>
-											</select>
-										</p>
-									</details>
-								<?php endif; ?>
+								<details <?php echo str_contains( $value, '%custom_field%' ) ? 'open' : ''; ?>>
+									<summary><?php esc_html_e( 'Custom field settings', 'slug-free-permalinks' ); ?></summary>
+									<p>
+										<label for="<?php echo esc_attr( $id . '-key' ); ?>"><?php esc_html_e( 'Custom field name', 'slug-free-permalinks' ); ?></label><br />
+										<input type="text" class="regular-text" id="<?php echo esc_attr( $id . '-key' ); ?>" name="<?php echo esc_attr( self::OPTION_NAME . '[' . $fields . '][' . $name . '][key]' ); ?>" value="<?php echo esc_attr( $field['key'] ?? '' ); ?>" />
+									</p>
+									<p>
+										<label for="<?php echo esc_attr( $id . '-fallback' ); ?>"><?php esc_html_e( 'Fallback identifier', 'slug-free-permalinks' ); ?></label><br />
+										<select id="<?php echo esc_attr( $id . '-fallback' ); ?>" name="<?php echo esc_attr( self::OPTION_NAME . '[' . $fields . '][' . $name . '][fallback]' ); ?>">
+											<option value="id" <?php selected( $field['fallback'] ?? 'id', 'id' ); ?>><?php esc_html_e( 'ID', 'slug-free-permalinks' ); ?></option>
+											<option value="slug" <?php selected( $field['fallback'] ?? 'id', 'slug' ); ?>><?php esc_html_e( 'Slug', 'slug-free-permalinks' ); ?></option>
+										</select>
+									</p>
+								</details>
 							<?php endforeach; ?>
 						</td>
 					</tr>
