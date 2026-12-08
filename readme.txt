@@ -70,7 +70,7 @@ Known limitations:
 4. Go to `Settings > Permalinks` and find the Slug-Free Permalinks section.
 5. Configure regular posts with the standard custom structure, for example `/%post_type%/%post_id%/` or `/%post_type%/%custom_field%/`.
 6. For custom fields, enter the existing field name and select a fallback.
-7. Enter an individual structure for each custom post type or taxonomy. Leave the others blank to use their default URLs.
+7. Enter an individual structure for each custom post type or taxonomy and check the live example URL. Leave the others blank to use their default URLs.
 8. Optionally enable legacy redirects, then save changes.
 
 If you prefer manual installation, upload the plugin folder to `/wp-content/plugins/` and activate it from the `Plugins` screen.
@@ -114,7 +114,7 @@ For example, when Polylang exposes `/en/` as a language path, the plugin registe
 
 = How do I upgrade from v1? =
 
-If v1 managed regular post URLs, the first administrative request after upgrading automatically sets the equivalent structure using `%post_type%` and `%post_id%`, and removes the legacy post route. Back up before upgrading and check existing URLs afterward: WordPress may change author archives and other URLs that inherit the permalink prefix.
+If v1 managed regular post URLs, the first administrative request after upgrading automatically sets the equivalent structure using `%post_type%` and `%post_id%`, and removes the legacy post route. Existing custom post type and taxonomy selections migrate to equivalent individual structures. Back up before upgrading and check existing URLs afterward: WordPress may change author archives and other URLs that inherit the permalink prefix. The v1 redirect for unresolved alternate slash or hyphen formats is no longer available.
 
 = How can I deactivate the plugin without changing regular post URLs? =
 
@@ -134,6 +134,7 @@ Regular posts using only native tags such as `%post_id%` do not need the plugin.
 * Back up before upgrading and verify post, term and archive URLs afterward; URLs that inherit the WordPress permalink prefix may change
 * Plugin-specific tags require the plugin; switch to native tags before deactivation
 * Replace the shared format selector with individual structures for custom post types and taxonomies, including post and term IDs, slugs and existing custom fields
+* Show live example URLs for individual structures and label fallback identifiers with their corresponding tags
 * Limit optional legacy redirects to URLs WordPress can already resolve; remove alternate slash or hyphen format lookup for unresolved URLs
 
 = 1.8.0 =

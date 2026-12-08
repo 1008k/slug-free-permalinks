@@ -39,8 +39,8 @@ If a site already has a large volume of published content and established slug-b
 1. Install and activate Slug-Free Permalinks from `Plugins > Add New`.
 2. Open `Settings > Permalinks`.
 3. For regular posts, use the standard custom structure, such as `/%post_type%/%post_id%/` for IDs or `/%post_type%/%custom_field%/` for custom field values.
-4. Enter a structure for each custom post type or taxonomy you want to change. Leave the others blank.
-5. If a structure uses `%custom_field%`, enter the existing field name and select a fallback (ID or slug). Save changes.
+4. Enter a structure for each custom post type or taxonomy you want to change and check the live example URL. Leave the others blank to keep their default URLs.
+5. If a structure uses `%custom_field%`, enter the existing field name and select a fallback (ID or slug, labeled with its corresponding tag). Save changes.
 
 For manual installation, upload the `slug-free-permalinks` folder to `/wp-content/plugins/` and activate it.
 
@@ -79,7 +79,7 @@ Literal prefixes in the plugin's individual CPT and taxonomy structures do not s
 | Tag slug | `/%taxonomy%/%term_slug%/` | `/tag/wordpress/` |
 | Term code | `/%taxonomy%/%custom_field%/` | `/product-category/SHIRTS/` |
 
-For custom post types and taxonomies, start with `/`, include a fixed URL namespace and exactly one identifier tag. The examples assume matching native trailing-slash settings; the final slash follows WordPress, not the individual input. Slug tags use the leaf slug, not its parent path. Ambiguous slugs may return 404. Test existing pages and archives for collisions before using a custom namespace.
+For custom post types and taxonomies, start with `/`, include a fixed URL namespace and exactly one identifier tag. The live examples use illustrative values rather than actual content and do not validate the structure. The examples assume matching native trailing-slash settings; the final slash follows WordPress, not the individual input. Slug tags use the leaf slug, not its parent path. Ambiguous slugs may return 404. Test existing pages and archives for collisions before using a custom namespace.
 
 ### Custom field identifiers
 
@@ -89,7 +89,7 @@ Use a single, unique value per post or term within its post type or taxonomy, up
 
 ### Upgrading from v1
 
-If v1 managed regular post URLs, the first administrative request after upgrading automatically sets the equivalent structure using `%post_type%` and `%post_id%`, and removes the legacy post route. Back up the site before upgrading: WordPress may change author archives and other URLs that inherit the permalink prefix. Check existing URLs after upgrading. Sites without v1 regular post routing keep their native structure. Existing custom post type and taxonomy selections are migrated to equivalent individual structures with literal URL bases.
+If v1 managed regular post URLs, the first administrative request after upgrading automatically sets the equivalent structure using `%post_type%` and `%post_id%`, and removes the legacy post route. Back up the site before upgrading: WordPress may change author archives and other URLs that inherit the permalink prefix. Check existing URLs after upgrading. Sites without v1 regular post routing keep their native structure. Existing custom post type and taxonomy selections are migrated to equivalent individual structures with literal URL bases. The v1 redirect for unresolved alternate slash or hyphen formats is no longer available.
 
 ## FAQ
 
@@ -140,8 +140,6 @@ Regular posts using only standard WordPress tags, such as `%post_id%`, do not re
 - PHP 8.2 or later
 
 These are the supported minimum versions. Older WordPress and PHP releases are outside the support scope.
-
-
 
 ## Notes
 
