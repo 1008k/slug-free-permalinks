@@ -13,6 +13,7 @@ Slug-Free Permalinksは、WordPress標準のパーマリンク設定を拡張し
 - WordPress標準のパーマリンク画面で設定
 - 通常投稿で標準タグに加え `%post_type%`・`%custom_field%` を利用
 - CPT・タクソノミーごとのID・スラッグ・カスタムフィールドを使った個別URL構造
+- `%post_type%`・`%taxonomy%` によるコンテンツ種別を含むURL構造
 - 対応する旧URLからの任意リダイレクト
 
 ### 紹介ページ用の短文
@@ -29,7 +30,7 @@ WordPress管理画面で「Slug-Free Permalinks」を検索し、「設定 > パ
 
 ### 公開時の確認
 
-既存URLへの影響を導入前に確認するよう案内する。公開前に移行・URL解決・Polylang・設定画面を実環境で検証し、LP・スクリーンショット・Live Previewを公開版の仕様に合わせる。
+既存URLへの影響を導入前に確認するよう案内する。公開前に移行・URL解決・Polylang・設定画面を実環境で検証し、LP・スクリーンショット・Live Previewを公開版の仕様に合わせる。LPの識別子比較表は通常投稿・CPT・タクソノミーとID・スラッグ・カスタムフィールドの比較に絞り、`%post_type%`・`%taxonomy%` によるURL構造の柔軟性は補足で伝える。
 
 ## 対応環境
 

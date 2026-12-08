@@ -52,6 +52,8 @@ If a site already has a large volume of published content and established slug-b
 | Custom post types | ✓ | ✓ | ✓ |
 | Taxonomies | ✓ | ✓ | ✓ |
 
+You can also use `%post_type%` and `%taxonomy%` to incorporate the post type or taxonomy into the URL structure, independently of the identifier you choose.
+
 The comparison covers identifiers in human-readable permalink paths using the standard configuration, not query-string URLs or custom PHP rewrite rules. Pages are outside the plugin's scope.
 
 ## Getting started

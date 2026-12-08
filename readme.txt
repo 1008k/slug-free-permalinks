@@ -24,6 +24,8 @@ Configure regular posts with the standard WordPress custom structure. For custom
 * Optional redirects for supported legacy URLs
 * Language paths exposed by Polylang for plugin-managed routes
 
+Choose an ID, slug or existing custom field as the permalink identifier for regular posts, custom post types and taxonomies. Use `%post_type%` or `%taxonomy%` to incorporate the content type into the URL structure independently of that identifier.
+
 Examples:
 
 * `/%post_type%/%post_id%/` → `/post/123/`
