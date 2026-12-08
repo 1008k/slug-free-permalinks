@@ -46,40 +46,62 @@ WordPressのスラッグは便利ですが、日々の運用では地味に面�
 
 ### 利用可能なタグ
 
-通常投稿ではWordPress標準タグに加えて `%post_type%` と `%custom_field%` を使用できます。カスタム投稿タイプ・タクソノミーの個別構造では以下のタグを使用できます。
+Slug-Free Permalinksは、通常投稿のWordPress標準パーマリンク設定に `%post_type%` と `%custom_field%` を追加します。CPT・タクソノミーの個別構造で使えるタグも含め、以下にまとめています。
 
-| タグ | CPT | タクソノミー | 値 |
-| --- | --- | --- | --- |
-| `%post_type%` | ○ | — | 投稿タイプのrewrite slug |
-| `%taxonomy%` | — | ○ | タクソノミーのrewrite slug |
-| `%post_id%` | ○ | — | 投稿ID |
-| `%postname%` | ○ | — | 投稿のスラッグ |
-| `%term_id%` | — | ○ | タームID |
-| `%term_slug%` | — | ○ | タームのスラッグ |
-| `%custom_field%` | ○ | ○ | 投稿・タームの既存メタ値 |
+| タグ | 通常投稿 | CPT | タクソノミー | 値の例 |
+| --- | --- | --- | --- | --- |
+| `%post_type%` | ○（追加） | ○ | — | `post` / `books` |
+| `%taxonomy%` | — | — | ○ | `category` |
+| `%post_id%` | ○（標準） | ○ | — | `123` |
+| `%postname%` | ○（標準） | ○ | — | `my-book` |
+| `%term_id%` | — | — | ○ | `45` |
+| `%term_slug%` | — | — | ○ | `news` |
+| `%custom_field%` | ○（追加） | ○ | ○ | `ABC-123` |
 
-ベースのタグは登録済みrewrite slugを優先し、未設定なら内部登録名を使います。カテゴリー・タグではWordPress標準のカテゴリーベース・タグベースを参照します。
+通常投稿では、`%year%`、`%monthnum%`、`%category%` など、その他の[WordPress標準タグ](https://wordpress.org/documentation/article/customize-permalinks/#structure-tags)も引き続き利用できます。CPT・タクソノミーの個別構造で使えるタグは表の範囲です。
+
+通常投稿の `%post_type%` は `post` になります。CPT・タクソノミーでは登録済みrewrite slugを優先し、未設定なら内部登録名を使います。カテゴリー・タグの `%taxonomy%` はWordPress標準のカテゴリーベース・タグベースを参照します。`%custom_field%` は指定した既存の投稿・タームのメタ値を使用します。
+
+### 構造テンプレート
+
+用途に合った構造を該当する設定欄へコピーし、サイトに合わせて調整してください。
+
+#### 通常投稿
+
+| 用途 | 構造 | URL例 |
+| --- | --- | --- |
+| ID | `/%post_type%/%post_id%/` | `/post/123/` |
+| 短いID形式 | `/%post_type%-%post_id%/` | `/post-123/` |
+| カスタムフィールドの識別子 | `/%post_type%/%custom_field%/` | `/post/ABC-123/` |
+| 年とID | `/%year%/%post_id%/` | `/2026/123/` |
+| IDのみ（標準） | `/%post_id%/` | `/123/` |
+
+#### カスタム投稿タイプ（CPT）
+
+| 用途 | 構造 | URL例 |
+| --- | --- | --- |
+| 書籍ID | `/%post_type%/%post_id%/` | `/books/123/` |
+| 商品コード（フィールド `_sku`） | `/%post_type%/%custom_field%/` | `/product/ABC-123/` |
+| 拡張子付き | `/%post_type%/%post_id%.html` | `/books/123.html` |
+| スラッグ | `/%post_type%/%postname%/` | `/books/my-book/` |
+| 任意のURLベース | `/catalog/%post_id%/` | `/catalog/123/` |
+
+#### タクソノミー
+
+| 用途 | 構造 | URL例 |
+| --- | --- | --- |
+| カテゴリーID | `/%taxonomy%/%term_id%/` | `/category/45/` |
+| 短いカテゴリーID形式 | `/%taxonomy%-%term_id%/` | `/category-45/` |
+| タグのスラッグ | `/%taxonomy%/%term_slug%/` | `/tag/wordpress/` |
+| 分類コード | `/%taxonomy%/%custom_field%/` | `/product-category/SHIRTS/` |
+
+CPT・タクソノミーの個別構造は `/` から始め、識別子の前にURLベース（ベースタグまたは固定文字列）を置き、識別子タグを1個含めます。構造は最大200バイトです。末尾スラッシュはWordPress標準の設定に従います。入力欄のURL例は固定のサンプル値を使った例示であり、構造の妥当性を保証するものではありません。スラッグは親階層を含まない末端の値を使用し、重複すると404になる場合があります。既存ページやアーカイブとの競合を確認してください。
 
 ### 他のURLへの意図しない影響を避ける
 
 通常投稿のWordPress標準パーマリンク構造は、`%post_type%` などのタグから始めることを推奨します。最初のタグより前に固定文字列を置くと、WordPressの共通接頭辞（`front`）として扱われます。例えば `/catalog/%post_id%.html` を指定すると、著者アーカイブが `/author/admin/` から `/catalog/author/admin/` に変わるほか、共通接頭辞を引き継ぐ（`with_front` が有効な）CPTやタクソノミーのURLも変わる場合があります。`/%post_type%/%post_id%.html` ならこの共通接頭辞を追加せず、通常投稿では `%post_type%` が `post` に展開されます。
 
 SFPのCPT・タクソノミー個別構造に固定文字列を指定しても、WordPress全体の共通接頭辞にはなりません。ただし既存ルートとの競合には注意が必要です。すでに運用している通常投稿の構造を変更する場合は、固定接頭辞を取り除くときも含め、既存URLへの影響を確認してください。
-
-### 構造テンプレート
-
-| 用途 | 構造 | URL例 |
-| --- | --- | --- |
-| 通常投稿のID | `/%post_type%/%post_id%/` | `/post/123/` |
-| 書籍ID | `/%post_type%/%post_id%/` | `/books/123/` |
-| 商品コード（フィールド `_sku`） | `/%post_type%/%custom_field%/` | `/product/ABC-123/` |
-| 拡張子付きURL（CPT） | `/%post_type%/%post_id%.html` | `/books/123.html` |
-| CPTのスラッグ | `/%post_type%/%postname%/` | `/books/my-book/` |
-| カテゴリーID | `/%taxonomy%-%term_id%/` | `/category-45/` |
-| タグのスラッグ | `/%taxonomy%/%term_slug%/` | `/tag/wordpress/` |
-| 分類コード | `/%taxonomy%/%custom_field%/` | `/product-category/SHIRTS/` |
-
-CPT・タクソノミーの構造は `/` から始め、固定のURL名前空間と識別子タグ1個を含めます。末尾スラッシュは個別入力ではなくWordPress標準の設定に従います。入力欄のURL例には固定のサンプル値を使っており、実在するコンテンツのURLや構造の妥当性を保証するものではありません。スラッグは末端の値を使い、親階層は含みません。重複すると404になる場合があります。固定文字列を指定する場合は既存ページやアーカイブと競合しないか確認してください。
 
 ### カスタムフィールドの値
 

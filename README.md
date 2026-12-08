@@ -46,40 +46,62 @@ For manual installation, upload the `slug-free-permalinks` folder to `/wp-conten
 
 ### Available tags
 
-Regular posts support the native WordPress tags plus `%post_type%` and `%custom_field%`. The following tags are available in the individual structure fields.
+Slug-Free Permalinks adds two tags to the native regular-post permalink editor: `%post_type%` and `%custom_field%`. The individual CPT and taxonomy fields support the tags listed below.
 
-| Tag | Custom post types | Taxonomies | Value |
-| --- | --- | --- | --- |
-| `%post_type%` | Yes | — | Post type rewrite slug |
-| `%taxonomy%` | — | Yes | Taxonomy rewrite slug |
-| `%post_id%` | Yes | — | Post ID |
-| `%postname%` | Yes | — | Stored post slug |
-| `%term_id%` | — | Yes | Term ID |
-| `%term_slug%` | — | Yes | Stored term slug |
-| `%custom_field%` | Yes | Yes | Existing post or term meta value |
+| Tag | Regular posts | CPT | Taxonomies | Example value |
+| --- | --- | --- | --- | --- |
+| `%post_type%` | Yes (added) | Yes | — | `post` / `books` |
+| `%taxonomy%` | — | — | Yes | `category` |
+| `%post_id%` | Yes (native) | Yes | — | `123` |
+| `%postname%` | Yes (native) | Yes | — | `my-book` |
+| `%term_id%` | — | — | Yes | `45` |
+| `%term_slug%` | — | — | Yes | `news` |
+| `%custom_field%` | Yes (added) | Yes | Yes | `ABC-123` |
 
-The base tags use the registered rewrite slug, or the registered name if no slug is specified. For categories and tags, they respect the native category and tag base settings.
+Regular posts retain the other [native WordPress structure tags](https://wordpress.org/documentation/article/customize-permalinks/#structure-tags), such as `%year%`, `%monthnum%` and `%category%`. These additional native tags are not supported in the individual CPT and taxonomy fields.
+
+For regular posts, `%post_type%` is always `post`. For CPTs and taxonomies, the base tags use the registered rewrite slug or the registered name if no slug is specified. For categories and tags, `%taxonomy%` respects the native category and tag base settings. `%custom_field%` uses the configured existing post or term meta value.
+
+### Structure templates
+
+Copy a structure into the corresponding settings field and adapt it to your site.
+
+#### Regular posts
+
+| Use case | Structure | Example URL |
+| --- | --- | --- |
+| ID | `/%post_type%/%post_id%/` | `/post/123/` |
+| Compact ID | `/%post_type%-%post_id%/` | `/post-123/` |
+| Custom field identifier | `/%post_type%/%custom_field%/` | `/post/ABC-123/` |
+| Year and ID | `/%year%/%post_id%/` | `/2026/123/` |
+| ID only (native) | `/%post_id%/` | `/123/` |
+
+#### Custom post types
+
+| Use case | Structure | Example URL |
+| --- | --- | --- |
+| Book ID | `/%post_type%/%post_id%/` | `/books/123/` |
+| Product code (field `_sku`) | `/%post_type%/%custom_field%/` | `/product/ABC-123/` |
+| File extension | `/%post_type%/%post_id%.html` | `/books/123.html` |
+| Slug | `/%post_type%/%postname%/` | `/books/my-book/` |
+| Custom URL base | `/catalog/%post_id%/` | `/catalog/123/` |
+
+#### Taxonomies
+
+| Use case | Structure | Example URL |
+| --- | --- | --- |
+| Category ID | `/%taxonomy%/%term_id%/` | `/category/45/` |
+| Compact category ID | `/%taxonomy%-%term_id%/` | `/category-45/` |
+| Tag slug | `/%taxonomy%/%term_slug%/` | `/tag/wordpress/` |
+| Term code | `/%taxonomy%/%custom_field%/` | `/product-category/SHIRTS/` |
+
+For individual CPT and taxonomy structures, start with `/`, use a URL namespace before the identifier (a base tag or literal prefix), and include exactly one identifier tag. The maximum structure length is 200 bytes. Trailing slashes follow the native WordPress setting; the examples assume matching settings. The live examples use illustrative values and do not validate the structure. Slug tags use the leaf slug rather than its parent path; ambiguous slugs may return 404. Check existing pages and archives for collisions.
 
 ### Avoid unintended changes to other URLs
 
 In the native regular-post permalink structure, prefer starting with a tag, such as `%post_type%`. A literal prefix before the first tag becomes WordPress's shared rewrite prefix (`front`). For example, `/catalog/%post_id%.html` can change author archive URLs from `/author/admin/` to `/catalog/author/admin/`, as well as custom post type and taxonomy URLs that inherit the prefix (`with_front`). Use `/%post_type%/%post_id%.html` to avoid introducing that shared prefix; regular posts expand `%post_type%` to `post`.
 
 Literal prefixes in the plugin's individual CPT and taxonomy structures do not set WordPress's shared rewrite prefix, but may still collide with existing routes. These prefixes are allowed, not required. Check existing URLs when changing a previously established native structure, including when removing a literal prefix.
-
-### Structure templates
-
-| Use case | Structure | Example URL |
-| --- | --- | --- |
-| Regular post ID | `/%post_type%/%post_id%/` | `/post/123/` |
-| Book ID | `/%post_type%/%post_id%/` | `/books/123/` |
-| Product code (field `_sku`) | `/%post_type%/%custom_field%/` | `/product/ABC-123/` |
-| Custom extension (CPT) | `/%post_type%/%post_id%.html` | `/books/123.html` |
-| Custom post slug | `/%post_type%/%postname%/` | `/books/my-book/` |
-| Category ID | `/%taxonomy%-%term_id%/` | `/category-45/` |
-| Tag slug | `/%taxonomy%/%term_slug%/` | `/tag/wordpress/` |
-| Term code | `/%taxonomy%/%custom_field%/` | `/product-category/SHIRTS/` |
-
-For custom post types and taxonomies, start with `/`, include a fixed URL namespace and exactly one identifier tag. The live examples use illustrative values rather than actual content and do not validate the structure. The examples assume matching native trailing-slash settings; the final slash follows WordPress, not the individual input. Slug tags use the leaf slug, not its parent path. Ambiguous slugs may return 404. Test existing pages and archives for collisions before using a custom namespace.
 
 ### Custom field identifiers
 
