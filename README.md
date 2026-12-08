@@ -34,6 +34,26 @@ If a site already has a large volume of published content and established slug-b
 - Optionally redirect supported legacy URLs
 - Preserve language paths exposed by Polylang for plugin-managed routes
 
+### Permalink identifiers at a glance
+
+**WordPress (standard settings)**
+
+| Content type | ID | Slug | Custom field |
+| --- | :---: | :---: | :---: |
+| Regular posts | ✓ | ✓ | — |
+| Custom post types | — | ✓ | — |
+| Taxonomies | — | ✓ | — |
+
+**With Slug-Free Permalinks**
+
+| Content type | ID | Slug | Custom field |
+| --- | :---: | :---: | :---: |
+| Regular posts | ✓ | ✓ | ✓ |
+| Custom post types | ✓ | ✓ | ✓ |
+| Taxonomies | ✓ | ✓ | ✓ |
+
+The comparison covers identifiers in human-readable permalink paths using the standard configuration, not query-string URLs or custom PHP rewrite rules. Pages are outside the plugin's scope.
+
 ## Getting started
 
 1. Install and activate Slug-Free Permalinks from `Plugins > Add New`.
