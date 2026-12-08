@@ -6,6 +6,7 @@ import { buildDist, distDir } from '../../scripts/build-dist.mjs';
 
 const expectedTopLevelEntries = [
   'LICENSE',
+  'assets',
   'languages',
   'readme.txt',
   'slug-free-permalinks.php',
@@ -22,6 +23,8 @@ test('buildDist creates only the distributable plugin files', () => {
     'slug-free-permalinks.php',
     'readme.txt',
     'uninstall.php',
+    'assets/settings.css',
+    'assets/settings.js',
   ]) {
     assert.equal(fs.statSync(path.join(distDir, requiredFile)).isFile(), true);
   }
