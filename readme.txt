@@ -1,4 +1,4 @@
-=== Slug-Free Permalinks - Simple ID-Based URLs ===
+=== Slug-Free Permalinks - Permalink Settings Extension ===
 Contributors: cck23
 Tags: permalinks, slugs, custom post types, taxonomy, urls
 Requires at least: 6.4
@@ -8,13 +8,27 @@ Stable tag: 2.0.0-beta
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Use ID-based permalinks for selected post types and taxonomies without managing slugs.
+Extend WordPress permalink settings with IDs, slugs and custom fields for posts, custom post types and taxonomies.
 
 == Description ==
 
-Choosing a slug for every post, term, or language version adds editorial work. Slug-Free Permalinks extends the native WordPress permalink screen so you can use IDs or existing custom field identifiers in URLs.
+Slug-Free Permalinks extends the native WordPress permalink settings. Choose IDs, slugs or existing custom field values as URL identifiers for regular posts, custom post types and taxonomies, all from Settings > Permalinks.
 
-Configure regular posts with the standard WordPress custom structure. For custom post types and taxonomies, choose which content types to change and keep the others on their default URLs.
+**WordPress standard settings:**
+
+* Regular posts: ID or slug
+* Custom post types: slug
+* Taxonomies: slug
+
+**With Slug-Free Permalinks:**
+
+* Regular posts: ID, slug or custom field
+* Custom post types: ID, slug or custom field
+* Taxonomies: ID, slug or custom field
+
+This comparison covers permalink paths, not query-string URLs or custom PHP rewrite rules. Pages are outside the plugin's scope.
+
+Configure regular posts with the standard WordPress custom structure. Set individual structures for custom post types and taxonomies, or leave them on their default URLs. Reduce slug management or reuse existing identifiers such as product codes.
 
 == Features ==
 
@@ -24,7 +38,7 @@ Configure regular posts with the standard WordPress custom structure. For custom
 * Optional redirects for supported legacy URLs
 * Language paths exposed by Polylang for plugin-managed routes
 
-Choose an ID, slug or existing custom field as the permalink identifier for regular posts, custom post types and taxonomies. Use `%post_type%` or `%taxonomy%` to incorporate the content type into the URL structure independently of that identifier.
+Use `%post_type%` or `%taxonomy%` to incorporate the content type into the URL structure independently of that identifier.
 
 Examples:
 
