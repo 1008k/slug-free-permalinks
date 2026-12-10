@@ -14,17 +14,21 @@ Extend WordPress permalink settings with IDs, slugs and custom fields for posts,
 
 Slug-Free Permalinks extends the native WordPress permalink settings. Choose IDs, slugs or existing custom field values as URL identifiers for regular posts, custom post types and taxonomies, all from Settings > Permalinks.
 
-**WordPress standard settings:**
+**WordPress (standard settings)**
 
-* Regular posts: ID or slug
-* Custom post types: slug
-* Taxonomies: slug
+| Content type | ID | Slug | Custom field |
+| --- | :---: | :---: | :---: |
+| Regular posts | ✓ | ✓ | — |
+| Custom post types | — | ✓ | — |
+| Taxonomies | — | ✓ | — |
 
-**With Slug-Free Permalinks:**
+**With Slug-Free Permalinks**
 
-* Regular posts: ID, slug or custom field
-* Custom post types: ID, slug or custom field
-* Taxonomies: ID, slug or custom field
+| Content type | ID | Slug | Custom field |
+| --- | :---: | :---: | :---: |
+| Regular posts | ✓ | ✓ | ✓ |
+| Custom post types | ✓ | ✓ | ✓ |
+| Taxonomies | ✓ | ✓ | ✓ |
 
 This comparison covers permalink paths, not query-string URLs or custom PHP rewrite rules. Pages are outside the plugin's scope.
 
