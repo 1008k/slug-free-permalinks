@@ -554,6 +554,11 @@ ptid_studio_assert_same( '/catalog/%post_id%', $accepted_settings['post_structur
 $rejected_settings = $settings_validator->sanitize_settings( $submitted_settings, '/catalog/%post_id%' );
 ptid_studio_assert_same( array(), $rejected_settings['post_types'], 'A conflicting submitted native structure must reject the CPT structure.' );
 
+$validate_submission = new ReflectionMethod( PTID_Permalink_Plugin::class, 'validate_settings' );
+ptid_studio_assert_same( null, $validate_submission->invoke( $settings_validator, $submitted_settings, '/catalog/%post_id%' ), 'Rejected combined settings must be distinguishable from an unchanged valid submission.' );
+ptid_studio_assert_same( null, $validate_submission->invoke( $settings_validator, array(), '/entry/%custom_field%/' ), 'Native custom field structure must require a field name.' );
+ptid_studio_assert_same( true, is_array( $validate_submission->invoke( $settings_validator, array(), '/news/%post_id%' ) ), 'Unchanged valid submission must not be rejected.' );
+
 // Existing v1 regular post routes migrate once to the equivalent native structure.
 $migration_original = get_option( 'permalink_structure' );
 foreach ( array(
@@ -680,6 +685,20 @@ foreach ( array(
 	ptid_studio_assert_same( $value, $term_request->query_vars[ $endpoint ] ?? '', 'Query endpoint must retain its value.' );
 }
 $_SERVER = $endpoint_server;
+
+$missing_term_request                = new WP();
+$missing_term_request->request       = 'subjects/0';
+$missing_term_request->matched_query = 'ptid_taxonomy=studio_genre&ptid_term_id=0&ptid_route=1';
+$hooked_plugin->resolve_term_request( $missing_term_request );
+ptid_studio_assert_same( true, $missing_term_request->query_vars['ptid_custom_not_found'] ?? false, 'Missing term ID must mark the custom route as not found.' );
+
+$post_endpoint_request                = new WP();
+$post_endpoint_request->request       = trim( (string) wp_parse_url( get_permalink( $custom_post_id ), PHP_URL_PATH ), '/' );
+$post_endpoint_request->matched_query = 'post_type=studio_book&p=' . $custom_post_id . '&ptid_route=1';
+$post_endpoint_request->query_vars    = array( 'feed' => 'rss2' );
+$hooked_plugin->resolve_custom_request( $post_endpoint_request );
+ptid_studio_assert_same( $custom_post_id, $post_endpoint_request->query_vars['p'] ?? 0, 'Post query endpoint must retain the resolved post.' );
+ptid_studio_assert_same( 'rss2', $post_endpoint_request->query_vars['feed'] ?? '', 'Post query endpoint must retain its feed value.' );
 
 ptid_studio_assert_same( $custom_post_id, url_to_postid( untrailingslashit( get_permalink( $custom_post_id ) ) . '/embed/' ), 'ID structure must support embed endpoints.' );
 
