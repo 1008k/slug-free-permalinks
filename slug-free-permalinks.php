@@ -1120,7 +1120,7 @@ final class PTID_Permalink_Plugin {
 			return null;
 		}
 
-		$native_key = $input['custom_fields']['post']['key'] ?? '';
+		$native_key       = $input['custom_fields']['post']['key'] ?? '';
 		$native_structure = $native_structure ?? (string) get_option( 'permalink_structure' );
 		if ( ( '' !== $native_key || str_contains( $native_structure, '%custom_field%' ) ) && ! isset( $settings['custom_fields']['post'] ) ) {
 			add_settings_error( self::OPTION_NAME, 'ptid_invalid_meta_key', __( 'Enter a valid custom field name for each selected custom field identifier.', 'slug-free-permalinks' ) );
