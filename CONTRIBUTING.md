@@ -1,5 +1,7 @@
 # Contributing
 
+Follow the [common contribution guidelines](https://github.com/1008k/.github/blob/main/CONTRIBUTING.md). Project-specific instructions take precedence.
+
 Thanks for contributing to Slug-Free Permalinks.
 
 ## Project Records
