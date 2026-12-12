@@ -2,6 +2,30 @@
 
 ## [Unreleased]
 
+Slug-Free Permalinks 2.0 shifts from providing ID-based URLs to extending the native WordPress permalink settings. By using WordPress mechanisms wherever possible and limiting custom routing to what is needed, the new design aims to offer more flexible and extensible URL configuration with safer, more predictable operation.
+
+### Highlights
+
+- Integrate plugin settings into the native WordPress Settings > Permalinks screen.
+- Add `%post_type%` and `%custom_field%` to the available tags for regular posts, allowing post type names and existing custom field values in URLs.
+- Use `%post_type%` at the start of a structure to avoid adding a literal prefix to other URLs, such as author archives.
+- Replace the shared format selector with individual structures using post and term IDs, slugs and existing custom fields. Legacy selections migrate to equivalent individual structures.
+- Preview regular post, CPT and taxonomy URLs in real time and edit structures using tag buttons.
+- Choose existing custom field names from suggestions and see corresponding tags on fallback identifiers.
+- Tested with WordPress 7.2.
+
+- Combine ID, slug and custom field tags in individual CPT and taxonomy structures.
+
+### Breaking changes and upgrade notes
+
+- Remove the separate v1 settings screen. Regular post URL structures are now managed through native WordPress settings.
+- If v1 ID-based URLs were enabled for regular posts, the first administrative request after upgrading automatically migrates them to an equivalent custom structure, replacing the existing WordPress permalink structure.
+- Depending on the previous structure, URLs that inherit the WordPress permalink prefix, including author archives, custom post types and taxonomies, may change.
+- Structures using plugin-specific tags require the plugin. Switch to a structure using only native tags before deactivation and check the impact on existing URLs.
+- Limit legacy redirects to URLs WordPress can already resolve; remove alternate slash or hyphen format lookup for unresolved URLs.
+
+Back up your site before upgrading and verify post, term and archive URLs afterward.
+
 ## [1.8.0]
 
 - Redirect unresolved URLs in the previous slash or hyphen ID format when legacy redirects are enabled.

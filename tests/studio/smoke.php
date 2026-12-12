@@ -65,6 +65,7 @@ register_post_type(
 		'public'       => true,
 		'show_ui'      => true,
 		'supports'     => array( 'title' ),
+		'has_archive'  => true,
 		'rewrite'      => array( 'slug' => 'books/archive' ),
 		'show_in_rest' => true,
 	)
@@ -95,6 +96,7 @@ $settings = array(
 	'post_types'      => array( 'post', 'studio_book' ),
 	'taxonomies'      => array( 'category', 'studio_genre' ),
 	'redirect_legacy' => true,
+	'custom_fields'   => array(),
 );
 
 update_option( $settings_option, $settings );
@@ -102,7 +104,16 @@ update_option( $settings_option, $settings );
 $smoke_plugin = new PTID_Permalink_Plugin();
 
 ptid_studio_assert_same(
-	$settings,
+	array_merge(
+		$settings,
+		array(
+			'post_structures' => array( 'studio_book' => '/books/archive/%post_id%' ),
+			'term_structures' => array(
+				'category'     => '/category/%term_id%',
+				'studio_genre' => '/genres/archive/%term_id%',
+			),
+		)
+	),
 	$smoke_plugin->sanitize_settings(
 		array(
 			'structure'       => 'slash',
@@ -184,13 +195,6 @@ ptid_studio_assert_same(
 	home_url( '/post/' . $created_post_id . '/' ),
 	$prefixed_post_url,
 	'Arbitrary prefixes from existing post URLs must not be preserved.'
-);
-
-$query_prefixed_post_url = $smoke_plugin->filter_permalink( home_url( '/en/?p=' . $created_post_id ), $created_post );
-ptid_studio_assert_same(
-	home_url( '/post/' . $created_post_id . '/' ),
-	$query_prefixed_post_url,
-	'Query-style existing URLs must not add an arbitrary path prefix.'
 );
 
 $prefixed_term_url = $smoke_plugin->filter_term_link( home_url( '/en/studio-smoke-test-category/' ), $created_term, 'category' );
@@ -302,16 +306,6 @@ ptid_studio_assert_same(
 	'Taxonomy ID base rewrite rule must be registered.'
 );
 ptid_studio_assert_same(
-	'index.php?post_type=post&p=$matches[1]&ptid_route=1',
-	$rewrite_rules['^post/([0-9]+)/?$'],
-	'Post ID rewrite rules must carry the plugin ownership marker.'
-);
-ptid_studio_assert_same(
-	'index.php?ptid_taxonomy=category&ptid_term_id=$matches[1]&ptid_route=1',
-	$rewrite_rules['^en/category/([0-9]+)/?$'],
-	'Polylang taxonomy rewrite rules must carry the plugin ownership marker.'
-);
-ptid_studio_assert_same(
 	false,
 	isset( $rewrite_rules['^(?:[^/]+/)*post/([0-9]+)/?$'] ),
 	'Arbitrary path-prefix rewrite rules must not be registered.'
@@ -327,88 +321,7 @@ ptid_studio_assert_same(
 	'Polylang custom taxonomy rewrite rule must use the configured rewrite slug.'
 );
 
-/*
- * Freeze v1 behavior before introducing configurable permalink structures in v2.
- * WordPress's permalink setting must not leak date/category prefixes into
- * selected posts' ID URLs, and both existing plugin formats must stay stable.
- */
-$original_wp_structure = get_option( 'permalink_structure' );
-foreach ( array( '/%year%/%monthnum%/%postname%/', '/%category%/%postname%/' ) as $wp_structure ) {
-	$GLOBALS['wp_rewrite']->set_permalink_structure( $wp_structure );
-
-	foreach ( array( 'slash', 'hyphen' ) as $plugin_structure ) {
-		$compat_settings               = $settings;
-		$compat_settings['structure']  = $plugin_structure;
-		$compat_settings['post_types'] = array( 'post', 'studio_book' );
-		$compat_settings['taxonomies'] = array( 'category', 'studio_genre' );
-		update_option( $settings_option, $compat_settings );
-		$compat_plugin = new PTID_Permalink_Plugin();
-
-		// Obtain the actual WordPress permalink without the plugin's post_link filter.
-		$plugin_post_link_callbacks = array();
-		foreach ( $GLOBALS['wp_filter']['post_link']->callbacks as $priority => $callbacks ) {
-			foreach ( $callbacks as $entry ) {
-				$callback = $entry['function'];
-				if ( is_array( $callback ) && $callback[0] instanceof PTID_Permalink_Plugin ) {
-					$plugin_post_link_callbacks[] = array( $callback, $priority, $entry['accepted_args'] );
-					remove_filter( 'post_link', $callback, $priority );
-				}
-			}
-		}
-		$core_post_url = get_permalink( $created_post );
-		foreach ( $plugin_post_link_callbacks as $entry ) {
-			add_filter( 'post_link', $entry[0], $entry[1], $entry[2] );
-		}
-
-		ptid_studio_assert_same(
-			true,
-			false !== strpos( $core_post_url, '/' . $created_post->post_name . '/' ),
-			'WordPress must generate a slug-based URL before the plugin replaces it.'
-		);
-
-		$post_path = 'slash' === $plugin_structure
-			? '/post/' . $created_post_id . '/'
-			: '/post-' . $created_post_id . '/';
-		ptid_studio_assert_same(
-			home_url( $post_path ),
-			$compat_plugin->filter_permalink( $core_post_url, $created_post ),
-			'Selected post URL must remain in the v1 ID format regardless of WordPress structure: ' . $wp_structure . ' / ' . $plugin_structure
-		);
-
-		$book_path = 'slash' === $plugin_structure
-			? '/books/archive/' . $custom_post_id . '/'
-			: '/books/archive-' . $custom_post_id . '/';
-		ptid_studio_assert_same(
-			home_url( $book_path ),
-			$compat_plugin->filter_permalink( home_url( '/books/archive/studio-smoke-test-book/' ), $custom_post ),
-			'Custom post type ID URLs must remain stable: ' . $wp_structure . ' / ' . $plugin_structure
-		);
-
-		$category_path = 'slash' === $plugin_structure
-			? '/category/' . $term_id . '/'
-			: '/category-' . $term_id . '/';
-		ptid_studio_assert_same(
-			home_url( $category_path ),
-			$compat_plugin->filter_term_link( home_url( '/category/studio-smoke-test-category/' ), $created_term, 'category' ),
-			'Selected taxonomy ID URLs must remain stable: ' . $wp_structure . ' / ' . $plugin_structure
-		);
-
-		$genre_path = 'slash' === $plugin_structure
-			? '/genres/archive/' . $custom_term_id . '/'
-			: '/genres/archive-' . $custom_term_id . '/';
-		ptid_studio_assert_same(
-			home_url( $genre_path ),
-			$compat_plugin->filter_term_link( home_url( '/genres/archive/studio-smoke-test-genre/' ), $custom_term, 'studio_genre' ),
-			'Custom taxonomy ID URLs must remain stable: ' . $wp_structure . ' / ' . $plugin_structure
-		);
-	}
-}
-$GLOBALS['wp_rewrite']->set_permalink_structure( $original_wp_structure );
-update_option( $settings_option, $settings );
-
-// Exercise alternate-format resolution without replacing native rewrite rules.
-$previous_target = new ReflectionMethod( PTID_Permalink_Plugin::class, 'get_previous_format_target' );
-$previous_target->setAccessible( true );
+// Locate the active plugin instance for settings and rewrite tests.
 $hooked_plugin = null;
 foreach ( $GLOBALS['wp_filter']['post_link']->callbacks[10] as $callback ) {
 	if ( is_array( $callback['function'] ) && $callback['function'][0] instanceof PTID_Permalink_Plugin ) {
@@ -417,85 +330,6 @@ foreach ( $GLOBALS['wp_filter']['post_link']->callbacks[10] as $callback ) {
 	}
 }
 ptid_studio_assert_same( true, $hooked_plugin instanceof PTID_Permalink_Plugin, 'The active permalink filter must be available.' );
-$format_targets = array(
-	'post'           => $created_post_id,
-	'books/archive'  => $custom_post_id,
-	'category'       => $term_id,
-	'genres/archive' => $custom_term_id,
-);
-foreach ( array( 'slash', 'hyphen' ) as $format ) {
-	$format_settings              = $settings;
-	$format_settings['structure'] = $format;
-	update_option( $settings_option, $format_settings );
-	$hooked_plugin->refresh_rewrite_rules_after_registration();
-	$format_plugin = $hooked_plugin;
-	$current_sep   = 'slash' === $format ? '/' : '-';
-	$previous_sep  = 'slash' === $format ? '-' : '/';
-
-	foreach ( $format_targets as $slug => $target_id ) {
-		ptid_studio_assert_same(
-			home_url( '/' . $slug . $current_sep . $target_id . '/' ),
-			$previous_target->invoke( $format_plugin, home_url( '/' . $slug . $previous_sep . $target_id . '/?utm_source=legacy' ) ),
-			'Previous ID format must resolve to the current canonical URL.'
-		);
-	}
-
-	ptid_studio_assert_same(
-		'',
-		$previous_target->invoke( $format_plugin, home_url( '/unknown' . $previous_sep . $created_post_id . '/' ) ),
-		'Unrelated routes must not be redirected.'
-	);
-	ptid_studio_assert_same(
-		'',
-		$previous_target->invoke( $format_plugin, home_url( '/books/archive' . $previous_sep . $created_post_id . '/' ) ),
-		'Previous format must not resolve a post from another post type.'
-	);
-	ptid_studio_assert_same(
-		'',
-		$previous_target->invoke( $format_plugin, home_url( '/en/post' . $previous_sep . $created_post_id . '/' ) ),
-		'A language prefix must match the canonical URL.'
-	);
-	$original_user_id = get_current_user_id();
-	$private_post_id  = wp_insert_post(
-		array(
-			'post_title'  => 'Studio private redirect test',
-			'post_status' => 'private',
-		),
-		true
-	);
-	ptid_studio_assert_same( true, is_int( $private_post_id ) && 0 < $private_post_id, 'Private test post must be created.' );
-	wp_set_current_user( 0 );
-	ptid_studio_assert_same(
-		'',
-		$previous_target->invoke( $format_plugin, home_url( '/post' . $previous_sep . $private_post_id . '/' ) ),
-		'Anonymous requests must not reveal private post URLs.'
-	);
-	$admin_ids = get_users(
-		array(
-			'role'   => 'administrator',
-			'fields' => 'ID',
-			'number' => 1,
-		)
-	);
-	ptid_studio_assert_same( true, ! empty( $admin_ids ), 'The Studio site must have an administrator.' );
-	wp_set_current_user( (int) $admin_ids[0] );
-	ptid_studio_assert_same(
-		home_url( '/post' . $current_sep . $private_post_id . '/' ),
-		$previous_target->invoke( $format_plugin, home_url( '/post' . $previous_sep . $private_post_id . '/' ) ),
-		'Authorized users must be able to resolve private post URLs.'
-	);
-	wp_set_current_user( $original_user_id );
-	wp_delete_post( $private_post_id, true );
-
-	$format_settings['redirect_legacy'] = false;
-	update_option( $settings_option, $format_settings );
-	ptid_studio_assert_same(
-		'',
-		$previous_target->invoke( new PTID_Permalink_Plugin(), home_url( '/post' . $previous_sep . $created_post_id . '/' ) ),
-		'Disabled legacy redirects must not resolve the previous format.'
-	);
-}
-update_option( $settings_option, $settings );
 $hooked_plugin->refresh_rewrite_rules_after_registration();
 
 $legacy_settings = array(
@@ -503,6 +337,7 @@ $legacy_settings = array(
 	'post_types'      => 'not-an-array',
 	'taxonomies'      => array( 'category', 'category' ),
 	'redirect_legacy' => false,
+	'custom_fields'   => array(),
 );
 update_option( $settings_option, $legacy_settings );
 
@@ -521,10 +356,10 @@ $read_only_plugin->normalize_stored_settings();
 
 ptid_studio_assert_same(
 	array(
-		'structure'       => 'slash',
-		'post_types'      => array(),
-		'taxonomies'      => array( 'category' ),
 		'redirect_legacy' => false,
+		'custom_fields'   => array(),
+		'post_structures' => array(),
+		'term_structures' => array( 'category' => '/category/%term_id%' ),
 	),
 	get_option( $settings_option ),
 	'Admin-side normalization must persist the normalized settings.'
@@ -535,6 +370,7 @@ $conflicting_settings = array(
 	'post_types'      => array( 'post' ),
 	'taxonomies'      => array( 'studio_post_route' ),
 	'redirect_legacy' => false,
+	'custom_fields'   => array(),
 );
 update_option( $settings_option, $conflicting_settings );
 $GLOBALS['wp_rewrite']->extra_rules['legacy-plugin-post-rule'] = 'index.php?post_type=post&p=$matches[1]&ptid_route=1';
@@ -544,10 +380,10 @@ $read_only_plugin->normalize_stored_settings();
 
 ptid_studio_assert_same(
 	array(
-		'structure'       => 'slash',
-		'post_types'      => array(),
-		'taxonomies'      => array(),
 		'redirect_legacy' => false,
+		'custom_fields'   => array(),
+		'post_structures' => array(),
+		'term_structures' => array(),
 	),
 	get_option( $settings_option ),
 	'Admin-side normalization must disable stored content types with conflicting rewrite slugs.'
@@ -573,6 +409,7 @@ $invalid_settings = array(
 	'post_types'      => array( 'post', 'page', 'not_registered' ),
 	'taxonomies'      => array( 'category', 'post_format', 'not_registered' ),
 	'redirect_legacy' => false,
+	'custom_fields'   => array(),
 );
 update_option( $settings_option, $invalid_settings );
 
@@ -580,18 +417,431 @@ $read_only_plugin->normalize_stored_settings();
 
 ptid_studio_assert_same(
 	array(
-		'structure'       => 'slash',
-		'post_types'      => array( 'post' ),
-		'taxonomies'      => array( 'category' ),
 		'redirect_legacy' => false,
+		'custom_fields'   => array(),
+		'post_structures' => array(),
+		'term_structures' => array( 'category' => '/category/%term_id%' ),
 	),
 	get_option( $settings_option ),
-	'Admin-side normalization must discard unavailable content types.'
+	'Admin-side normalization must discard unavailable content types and migrate regular posts.'
 );
 ptid_studio_assert_same(
-	get_option( $settings_option ),
-	$get_settings->invoke( $read_only_plugin ),
+	array( 'category' ),
+	$get_settings->invoke( $read_only_plugin )['taxonomies'],
 	'Admin-side normalization must refresh the request-local settings cache.'
 );
+
+// Explicit invalid structures must not fall back to legacy ID routes.
+update_option(
+	$settings_option,
+	array(
+		'post_structures' => array( 'studio_book' => null ),
+		'term_structures' => array( 'category' => null ),
+	)
+);
+$invalid_settings = $get_settings->invoke( new PTID_Permalink_Plugin() );
+ptid_studio_assert_same( array(), $invalid_settings['post_types'], 'Null explicit post structures must remain disabled.' );
+ptid_studio_assert_same( array(), $invalid_settings['taxonomies'], 'Null explicit term structures must remain disabled.' );
+
+// Validate individual routes against the native structure submitted in the same form.
+update_option(
+	$settings_option,
+	array(
+		'post_structures' => array(),
+		'term_structures' => array(),
+	)
+);
+$settings_validator = new PTID_Permalink_Plugin();
+$submitted_settings = array(
+	'post_structures' => array( 'studio_book' => 'catalog/%post_id%' ),
+	'term_structures' => array(
+		'category' => '%taxonomy%-%term_id%',
+		'post_tag' => '%taxonomy%-%term_id%',
+	),
+);
+$accepted_settings  = $settings_validator->sanitize_settings( $submitted_settings, '/news/%post_id%' );
+ptid_studio_assert_same( '/catalog/%post_id%', $accepted_settings['post_structures']['studio_book'] ?? '', 'A non-conflicting submitted native structure must allow the CPT structure and normalize its leading slash.' );
+ptid_studio_assert_same( '/%taxonomy%-%term_id%', $accepted_settings['term_structures']['category'] ?? '', 'Category structure must accept a missing leading slash.' );
+ptid_studio_assert_same( '/%taxonomy%-%term_id%', $accepted_settings['term_structures']['post_tag'] ?? '', 'Tag structure must accept a missing leading slash.' );
+
+$validate_submission = new ReflectionMethod( PTID_Permalink_Plugin::class, 'validate_settings' );
+ptid_studio_assert_same(
+	null,
+	$validate_submission->invoke(
+		$settings_validator,
+		$submitted_settings,
+		'/news/%post_id%',
+		array(
+			'category' => 'shared',
+			'post_tag' => 'shared',
+		)
+	),
+	'Pending category and tag bases must be checked for collisions before saving.'
+);
+ptid_studio_assert_same(
+	true,
+	is_array(
+		$validate_submission->invoke(
+			$settings_validator,
+			$submitted_settings,
+			'/news/%post_id%',
+			array(
+				'category' => 'topics',
+				'post_tag' => 'labels',
+			)
+		)
+	),
+	'Distinct pending taxonomy bases must be accepted.'
+);
+ptid_studio_assert_same( null, $validate_submission->invoke( $settings_validator, $submitted_settings, '/catalog/%post_id%' ), 'Rejected combined settings must be distinguishable from an unchanged valid submission.' );
+ptid_studio_assert_same( null, $validate_submission->invoke( $settings_validator, array(), '/entry/%custom_field%/' ), 'Native custom field structure must require a field name.' );
+ptid_studio_assert_same( true, is_array( $validate_submission->invoke( $settings_validator, array(), '/news/%post_id%' ) ), 'Unchanged valid submission must not be rejected.' );
+
+// Existing v1 regular post routes migrate once to the equivalent native structure.
+$migration_original = get_option( 'permalink_structure' );
+foreach ( array(
+	'slash'  => '/%post_type%/%post_id%/',
+	'hyphen' => '/%post_type%-%post_id%/',
+) as $format => $expected_structure ) {
+	$migration_settings = array(
+		'structure'       => $format,
+		'post_types'      => array( 'post', 'studio_book' ),
+		'taxonomies'      => array( 'category' ),
+		'redirect_legacy' => true,
+	);
+	update_option( $settings_option, $migration_settings );
+	$GLOBALS['wp_rewrite']->set_permalink_structure( '/%postname%/' );
+	$hooked_plugin->refresh_rewrite_rules_after_registration();
+	$old_url = get_permalink( $created_post_id );
+
+	$hooked_plugin->normalize_stored_settings();
+	$migrated_settings = get_option( $settings_option );
+	ptid_studio_assert_same( $expected_structure, get_option( 'permalink_structure' ), 'Migration must save the equivalent native structure.' );
+	ptid_studio_assert_same( '/', $GLOBALS['wp_rewrite']->front, 'The post type tag must not add a global permalink prefix.' );
+	ptid_studio_assert_same( false, isset( $migrated_settings['post_types'] ), 'Migration must remove legacy post selections.' );
+	ptid_studio_assert_same( false, isset( $migrated_settings['taxonomies'] ), 'Migration must remove legacy taxonomy selections.' );
+	ptid_studio_assert_same( false, isset( $migrated_settings['structure'] ), 'Migration must remove the legacy shared format.' );
+	$separator = 'hyphen' === $format ? '-' : '/';
+	ptid_studio_assert_same( '/books/archive' . $separator . '%post_id%', $migrated_settings['post_structures']['studio_book'], 'Migration must persist the equivalent CPT structure.' );
+	ptid_studio_assert_same( '/category' . $separator . '%term_id%', $migrated_settings['term_structures']['category'], 'Migration must persist the equivalent taxonomy structure.' );
+	ptid_studio_assert_same( true, $migrated_settings['redirect_legacy'], 'Migration must retain redirect settings.' );
+	ptid_studio_assert_same( $old_url, get_permalink( $created_post_id ), 'Migration must preserve the existing post URL.' );
+	ptid_studio_assert_same( $created_post_id, url_to_postid( $old_url ), 'Migrated native URL must resolve to the same post.' );
+
+	$GLOBALS['wp_rewrite']->set_permalink_structure( '/%postname%/' );
+	$hooked_plugin->normalize_stored_settings();
+	ptid_studio_assert_same( '/%postname%/', get_option( 'permalink_structure' ), 'Migration must not overwrite a subsequent native structure change.' );
+	ptid_studio_assert_same( $migrated_settings, get_option( $settings_option ), 'Repeated migration must not modify the stored structure maps.' );
+}
+delete_option( $settings_option );
+$hooked_plugin->normalize_stored_settings();
+ptid_studio_assert_same( '/%postname%/', get_option( 'permalink_structure' ), 'No stored settings must leave the native structure unchanged.' );
+$GLOBALS['wp_rewrite']->set_permalink_structure( $migration_original );
+
+// Structure tokens use URL-facing rewrite slugs, not registered names.
+$compile_structure = new ReflectionMethod( PTID_Permalink_Plugin::class, 'compile_content_structure' );
+ptid_studio_assert_same(
+	array(
+		'prefix'    => 'books/archive/',
+		'suffix'    => '.html',
+		'tag'       => '%post_id%',
+		'tags'      => array( '%post_id%' ),
+		'structure' => 'books/archive/%post_id%.html',
+	),
+	$compile_structure->invoke( $hooked_plugin, '/%post_type%/%post_id%.html', 'studio_book', false ),
+	'Post type tag must use the registered rewrite slug.'
+);
+ptid_studio_assert_same(
+	array(
+		'prefix'    => 'genres/archive-',
+		'suffix'    => '',
+		'tag'       => '%term_id%',
+		'tags'      => array( '%term_id%' ),
+		'structure' => 'genres/archive-%term_id%',
+	),
+	$compile_structure->invoke( $hooked_plugin, '/%taxonomy%-%term_id%/', 'studio_genre', true ),
+	'Taxonomy tag must use the registered rewrite slug.'
+);
+$original_tag_base = get_option( 'tag_base' );
+update_option( 'tag_base', 'topics' );
+ptid_studio_assert_same(
+	array(
+		'prefix'    => 'topics/',
+		'suffix'    => '',
+		'tag'       => '%term_slug%',
+		'tags'      => array( '%term_slug%' ),
+		'structure' => 'topics/%term_slug%',
+	),
+	$compile_structure->invoke( $hooked_plugin, '/%taxonomy%/%term_slug%/', 'post_tag', true ),
+	'Taxonomy tag must honor the native tag base setting.'
+);
+update_option( 'tag_base', $original_tag_base );
+ptid_studio_assert_same( null, $compile_structure->invoke( $hooked_plugin, '/%post_id%/', 'studio_book', false ), 'Custom post structures must have a literal namespace.' );
+ptid_studio_assert_same( null, $compile_structure->invoke( $hooked_plugin, '/books/%term_id%/', 'studio_book', false ), 'Tags must match the content type.' );
+
+ptid_studio_assert_same( null, $compile_structure->invoke( $hooked_plugin, '//books/%post_id%', 'studio_book', false ), 'Structures must not contain doubled slashes.' );
+
+// Explicit content structures and legacy selections share the same routing compiler.
+$structure_settings = array(
+	'structure'       => 'slash',
+	'post_types'      => array( 'studio_book' ),
+	'taxonomies'      => array( 'studio_genre' ),
+	'post_structures' => array( 'studio_book' => '/catalog/%post_id%.html' ),
+	'term_structures' => array( 'studio_genre' => '/subjects/%term_id%' ),
+);
+update_option( $settings_option, $structure_settings );
+$hooked_plugin->refresh_rewrite_rules_after_registration();
+flush_rewrite_rules( false );
+ptid_studio_assert_same( home_url( user_trailingslashit( 'catalog/' . $custom_post_id . '.html' ) ), get_permalink( $custom_post_id ), 'Explicit post structure must generate the URL.' );
+ptid_studio_assert_same( $custom_post_id, url_to_postid( get_permalink( $custom_post_id ) ), 'Explicit post ID URL must resolve.' );
+ptid_studio_assert_same( 0, url_to_postid( home_url( '/catalog/' . $created_post_id . '.html' ) ), 'A post ID route must not resolve a post from another type.' );
+ptid_studio_assert_same( home_url( user_trailingslashit( 'subjects/' . $custom_term_id ) ), get_term_link( $custom_term ), 'Explicit taxonomy structure must generate the URL.' );
+
+// Term archive endpoints must resolve through the configured structure, including numeric IDs.
+$endpoint_server = $_SERVER;
+$term_path       = untrailingslashit( (string) wp_parse_url( get_term_link( $custom_term ), PHP_URL_PATH ) );
+$term_endpoints  = array(
+	'/' . $GLOBALS['wp_rewrite']->pagination_base . '/2/' => array( 'paged', '2' ),
+	'/' . $GLOBALS['wp_rewrite']->feed_base . '/rss2/'    => array( 'feed', 'rss2' ),
+);
+foreach ( $term_endpoints as $endpoint => $expected ) {
+	$_SERVER['REQUEST_URI'] = $term_path . $endpoint;
+	$_SERVER['PATH_INFO']   = '';
+	$_SERVER['PHP_SELF']    = '/index.php';
+	$term_request           = new WP();
+	$term_request->parse_request();
+	ptid_studio_assert_same( $custom_term->slug, $term_request->query_vars['term'] ?? '', 'Term archive endpoint must retain its term.' );
+	ptid_studio_assert_same( $expected[1], (string) ( $term_request->query_vars[ $expected[0] ] ?? '' ), 'Term archive endpoint must retain pagination or feed.' );
+}
+// Query-string endpoints are valid WordPress archive requests too.
+foreach ( array(
+	'paged' => '2',
+	'feed'  => 'rss2',
+) as $endpoint => $value ) {
+	$term_request                = new WP();
+	$term_request->request       = trim( $term_path, '/' );
+	$term_request->matched_query = 'ptid_taxonomy=studio_genre&ptid_term_id=' . $custom_term_id . '&ptid_route=1';
+	$term_request->query_vars    = array( $endpoint => $value );
+	$hooked_plugin->resolve_term_request( $term_request );
+	ptid_studio_assert_same( $custom_term->slug, $term_request->query_vars['term'] ?? '', 'Query endpoint must retain its term.' );
+	ptid_studio_assert_same( $value, $term_request->query_vars[ $endpoint ] ?? '', 'Query endpoint must retain its value.' );
+}
+$_SERVER = $endpoint_server;
+
+$missing_term_request                = new WP();
+$missing_term_request->request       = 'subjects/0';
+$missing_term_request->matched_query = 'ptid_taxonomy=studio_genre&ptid_term_id=0&ptid_route=1';
+$hooked_plugin->resolve_term_request( $missing_term_request );
+ptid_studio_assert_same( true, $missing_term_request->query_vars['ptid_custom_not_found'] ?? false, 'Missing term ID must mark the custom route as not found.' );
+
+$post_endpoint_request                = new WP();
+$post_endpoint_request->request       = trim( (string) wp_parse_url( get_permalink( $custom_post_id ), PHP_URL_PATH ), '/' );
+$post_endpoint_request->matched_query = 'post_type=studio_book&p=' . $custom_post_id . '&ptid_route=1';
+$post_endpoint_request->query_vars    = array( 'feed' => 'rss2' );
+$hooked_plugin->resolve_custom_request( $post_endpoint_request );
+ptid_studio_assert_same( $custom_post_id, $post_endpoint_request->query_vars['p'] ?? 0, 'Post query endpoint must retain the resolved post.' );
+ptid_studio_assert_same( 'rss2', $post_endpoint_request->query_vars['feed'] ?? '', 'Post query endpoint must retain its feed value.' );
+
+ptid_studio_assert_same( $custom_post_id, url_to_postid( untrailingslashit( get_permalink( $custom_post_id ) ) . '/embed/' ), 'ID structure must support embed endpoints.' );
+
+// Slug routes use the stored WordPress slug, including encoded Japanese characters.
+$original_book_slug = get_post_field( 'post_name', $custom_post_id, 'raw' );
+wp_update_post(
+	array(
+		'ID'        => $custom_post_id,
+		'post_name' => '日本語の書籍',
+	)
+);
+$original_genre_slug = get_term( $custom_term_id, 'studio_genre' )->slug;
+wp_update_term( $custom_term_id, 'studio_genre', array( 'slug' => '日本語の分類' ) );
+$structure_settings['post_structures']['studio_book']  = '/catalog/%postname%.html';
+$structure_settings['term_structures']['studio_genre'] = '/subjects/%term_slug%';
+update_option( $settings_option, $structure_settings );
+$hooked_plugin->refresh_rewrite_rules_after_registration();
+flush_rewrite_rules( false );
+$book_slug  = get_post_field( 'post_name', $custom_post_id, 'raw' );
+$genre_slug = get_term( $custom_term_id, 'studio_genre' )->slug;
+ptid_studio_assert_same( home_url( user_trailingslashit( 'catalog/' . $book_slug . '.html' ) ), get_permalink( $custom_post_id ), 'Post slug structure must use the stored slug.' );
+ptid_studio_assert_same( $custom_post_id, url_to_postid( get_permalink( $custom_post_id ) ), 'Encoded slug URL must resolve.' );
+ptid_studio_assert_same( home_url( user_trailingslashit( 'subjects/' . $genre_slug ) ), get_term_link( $custom_term_id, 'studio_genre' ), 'Term slug structure must use the stored slug.' );
+$original_server        = $_SERVER;
+$_SERVER['REQUEST_URI'] = (string) wp_parse_url( get_term_link( $custom_term_id, 'studio_genre' ), PHP_URL_PATH );
+$_SERVER['PATH_INFO']   = '';
+$_SERVER['PHP_SELF']    = '/index.php';
+$slug_request           = new WP();
+$slug_request->parse_request();
+ptid_studio_assert_same( $genre_slug, $slug_request->query_vars['term'] ?? '', 'Encoded term slug URL must resolve.' );
+$_SERVER = $original_server;
+wp_update_post(
+	array(
+		'ID'        => $custom_post_id,
+		'post_name' => $original_book_slug,
+	)
+);
+wp_update_term( $custom_term_id, 'studio_genre', array( 'slug' => $original_genre_slug ) );
+
+// Combined routes resolve using one primary ID capture, even when the slug comes first.
+$structure_settings['post_structures']['studio_book']  = '/catalog/%post_id%-%postname%';
+$structure_settings['term_structures']['studio_genre'] = '/subjects/%term_slug%/%term_id%';
+update_option( $settings_option, $structure_settings );
+$hooked_plugin->refresh_rewrite_rules_after_registration();
+flush_rewrite_rules( false );
+ptid_studio_assert_same( home_url( user_trailingslashit( 'catalog/' . $custom_post_id . '-' . $original_book_slug ) ), get_permalink( $custom_post_id ), 'Combined post structure must expand both identifiers.' );
+ptid_studio_assert_same( $custom_post_id, url_to_postid( get_permalink( $custom_post_id ) ), 'Combined post URL must resolve by ID.' );
+ptid_studio_assert_same( 0, url_to_postid( home_url( '/catalog/' . $custom_post_id . '-wrong-slug/' ) ), 'Noncanonical secondary identifier must be rejected when redirects are disabled.' );
+ptid_studio_assert_same( home_url( user_trailingslashit( 'subjects/' . $original_genre_slug . '/' . $custom_term_id ) ), get_term_link( $custom_term_id, 'studio_genre' ), 'Combined term structure must expand both identifiers.' );
+$original_server        = $_SERVER;
+$_SERVER['REQUEST_URI'] = untrailingslashit( (string) wp_parse_url( get_term_link( $custom_term_id, 'studio_genre' ), PHP_URL_PATH ) ) . '/' . $GLOBALS['wp_rewrite']->pagination_base . '/2/';
+$_SERVER['PATH_INFO']   = '';
+$_SERVER['PHP_SELF']    = '/index.php';
+$combined_request       = new WP();
+$combined_request->parse_request();
+ptid_studio_assert_same( $original_genre_slug, $combined_request->query_vars['term'] ?? '', 'Combined term route must resolve its term.' );
+ptid_studio_assert_same( '2', (string) ( $combined_request->query_vars['paged'] ?? '' ), 'Combined term route must preserve pagination capture.' );
+$_SERVER = $original_server;
+ptid_studio_assert_same( null, $compile_structure->invoke( $hooked_plugin, '/catalog/%post_id%/%post_id%', 'studio_book', false ), 'Repeated identifier tags must be rejected.' );
+
+// Exercise term meta identifiers independently of the structure editor.
+$term_field = array(
+	'key'      => '_studio_term_identifier',
+	'fallback' => 'id',
+);
+update_term_meta( $custom_term_id, $term_field['key'], 'CAT-000' );
+$term_lookup = new ReflectionMethod( PTID_Permalink_Plugin::class, 'lookup_term_identifier' );
+$term_lookup->setAccessible( true );
+ptid_studio_assert_same( $custom_term_id, $term_lookup->invoke( $hooked_plugin, 'CAT-000', 'studio_genre', $term_field ), 'Term meta identifier must resolve in its own taxonomy.' );
+ptid_studio_assert_same( 0, $term_lookup->invoke( $hooked_plugin, 'CAT-000', 'category', $term_field ), 'Term meta lookup must not cross taxonomy boundaries.' );
+delete_term_meta( $custom_term_id, $term_field['key'] );
+
+// Exercise v2 identifiers without relying on the old ID-only settings.
+$v2_settings        = array(
+	'post_structures' => array( 'studio_book' => '/%post_type%/%custom_field%' ),
+	'term_structures' => array(),
+	'redirect_legacy' => true,
+	'custom_fields'   => array(
+		'studio_book' => array(
+			'key'      => '_studio_identifier',
+			'fallback' => 'id',
+		),
+		'post'        => array(
+			'key'      => '_studio_identifier',
+			'fallback' => 'id',
+		),
+	),
+);
+$original_structure = get_option( 'permalink_structure' );
+update_option( $settings_option, $v2_settings );
+$GLOBALS['wp_rewrite']->set_permalink_structure( '/entry/%custom_field%.html' );
+$hooked_plugin->refresh_rewrite_rules_after_registration();
+flush_rewrite_rules( false );
+
+$identifier = 'abc-' . $custom_post_id;
+update_post_meta( $custom_post_id, '_studio_identifier', $identifier );
+update_post_meta( $created_post_id, '_studio_identifier', '000' . $created_post_id );
+ptid_studio_assert_same( home_url( '/books/archive/' . $identifier ), untrailingslashit( get_permalink( $custom_post_id ) ), 'CPT must use the configured custom field.' );
+ptid_studio_assert_same( home_url( '/entry/000' . $created_post_id . '.html' ), get_permalink( $created_post_id ), 'Native custom tag must preserve leading zeroes.' );
+ptid_studio_assert_same( $custom_post_id, url_to_postid( get_permalink( $custom_post_id ) ), 'CPT custom URL must resolve to its post ID.' );
+ptid_studio_assert_same( $created_post_id, url_to_postid( get_permalink( $created_post_id ) ), 'Native custom URL must resolve to its post ID.' );
+
+// The post type tag also works with the custom field identifier.
+$GLOBALS['wp_rewrite']->set_permalink_structure( '/%post_type%/%custom_field%/' );
+$hooked_plugin->refresh_rewrite_rules_after_registration();
+flush_rewrite_rules( false );
+ptid_studio_assert_same( home_url( '/post/000' . $created_post_id . '/' ), get_permalink( $created_post_id ), 'The post type tag must expand to post.' );
+ptid_studio_assert_same( $created_post_id, url_to_postid( get_permalink( $created_post_id ) ), 'Combined custom tags must resolve to the post.' );
+ptid_studio_assert_same( '/', $GLOBALS['wp_rewrite']->front, 'Combined custom tags must not change the global prefix.' );
+
+// Root-level custom identifiers must not shadow existing pages.
+$page_fixture = wp_insert_post(
+	array(
+		'post_title'  => 'Studio page ' . wp_generate_uuid4(),
+		'post_type'   => 'page',
+		'post_status' => 'publish',
+	),
+	true
+);
+ptid_studio_assert_same( true, is_int( $page_fixture ) && 0 < $page_fixture, 'Page fixture must be created.' );
+$GLOBALS['wp_rewrite']->set_permalink_structure( '/%custom_field%/' );
+$hooked_plugin->refresh_rewrite_rules_after_registration();
+flush_rewrite_rules( false );
+ptid_studio_assert_same( $page_fixture, url_to_postid( get_permalink( $page_fixture ) ), 'Existing page URL must resolve.' );
+$original_server        = $_SERVER;
+$_SERVER['REQUEST_URI'] = (string) wp_parse_url( get_permalink( $page_fixture ), PHP_URL_PATH );
+$_SERVER['PATH_INFO']   = '';
+$_SERVER['PHP_SELF']    = '/index.php';
+$page_request           = new WP();
+$page_request->parse_request();
+$page_query = new WP_Query( $page_request->query_vars );
+ptid_studio_assert_same( $page_fixture, $page_query->get_queried_object_id(), 'Core request parsing must preserve the existing page.' );
+$_SERVER = $original_server;
+
+ptid_studio_assert_same( $created_post_id, url_to_postid( get_permalink( $created_post_id ) ), 'Non-page custom identifier must still resolve.' );
+
+$GLOBALS['wp_rewrite']->set_permalink_structure( '/%year%/%custom_field%/' );
+$hooked_plugin->refresh_rewrite_rules_after_registration();
+flush_rewrite_rules( false );
+$paginated_url = trailingslashit( get_permalink( $created_post_id ) ) . '2/';
+ptid_studio_assert_same( $created_post_id, url_to_postid( $paginated_url ), 'Custom pagination with a preceding year tag must resolve.' );
+$original_server        = $_SERVER;
+$_SERVER['REQUEST_URI'] = (string) wp_parse_url( $paginated_url, PHP_URL_PATH );
+$_SERVER['PATH_INFO']   = '';
+$_SERVER['PHP_SELF']    = '/index.php';
+$post_request           = new WP();
+$post_request->parse_request();
+ptid_studio_assert_same( $created_post_id, $post_request->query_vars['p'] ?? 0, 'Paginated request must resolve the correct post.' );
+ptid_studio_assert_same( 2, (int) ( $post_request->query_vars['page'] ?? 0 ), 'Paginated request must preserve the page number.' );
+$_SERVER = $original_server;
+
+wp_delete_post( $page_fixture, true );
+
+$duplicate_id = wp_insert_post(
+	array(
+		'post_title'  => 'Studio identifier collision ' . wp_generate_uuid4(),
+		'post_type'   => 'studio_book',
+		'post_status' => 'publish',
+	),
+	true
+);
+ptid_studio_assert_same( true, is_int( $duplicate_id ) && 0 < $duplicate_id, 'Collision fixture must be created.' );
+wp_update_post(
+	array(
+		'ID'        => $duplicate_id,
+		'post_name' => strtolower( $identifier ),
+	)
+);
+ptid_studio_assert_same( $custom_post_id, url_to_postid( get_permalink( $custom_post_id ) ), 'An unused CPT slug must not block a custom identifier.' );
+update_post_meta( $duplicate_id, '_studio_identifier', $identifier );
+ptid_studio_assert_same( 0, url_to_postid( get_permalink( $custom_post_id ) ), 'Ambiguous URL must not resolve through core.' );
+wp_delete_post( $duplicate_id, true );
+
+// Archive feed URLs must remain native, even when metadata uses a reserved segment.
+$GLOBALS['wp_rewrite']->set_permalink_structure( '/%postname%/' );
+$hooked_plugin->refresh_rewrite_rules_after_registration();
+flush_rewrite_rules( false );
+update_post_meta( $custom_post_id, '_studio_identifier', 'rss2' );
+ptid_studio_assert_same( home_url( '/books/archive/' . $custom_post_id ), untrailingslashit( get_permalink( $custom_post_id ) ), 'Reserved archive feed identifier must fall back to ID.' );
+$original_server        = $_SERVER;
+$_SERVER['REQUEST_URI'] = (string) wp_parse_url( home_url( '/books/archive/rss2/' ), PHP_URL_PATH );
+$_SERVER['PATH_INFO']   = '';
+$_SERVER['PHP_SELF']    = '/index.php';
+$archive_request        = new WP();
+$archive_request->parse_request();
+ptid_studio_assert_same( 'studio_book', $archive_request->query_vars['post_type'] ?? '', 'Archive feed must retain its post type.' );
+ptid_studio_assert_same( 'rss2', $archive_request->query_vars['feed'] ?? '', 'Archive feed must retain its feed query.' );
+ptid_studio_assert_same( false, isset( $archive_request->query_vars['ptid_custom_not_found'] ), 'Archive feed must not become a custom identifier 404.' );
+$_SERVER = $original_server;
+
+update_post_meta( $custom_post_id, '_studio_identifier', $identifier );
+
+update_post_meta( $custom_post_id, '_studio_identifier', 'unsafe/value' );
+ptid_studio_assert_same( home_url( '/books/archive/' . $custom_post_id ), untrailingslashit( get_permalink( $custom_post_id ) ), 'Invalid custom field must fall back to ID.' );
+add_post_meta( $custom_post_id, '_studio_identifier', $identifier );
+ptid_studio_assert_same( home_url( '/books/archive/' . $custom_post_id ), untrailingslashit( get_permalink( $custom_post_id ) ), 'Multiple meta values must fall back to ID.' );
+delete_post_meta( $custom_post_id, '_studio_identifier' );
+delete_post_meta( $created_post_id, '_studio_identifier' );
+$GLOBALS['wp_rewrite']->set_permalink_structure( $original_structure );
+update_option( $settings_option, $settings );
+$hooked_plugin->refresh_rewrite_rules_after_registration();
+flush_rewrite_rules( false );
 
 echo "Slug-Free Permalinks Studio smoke tests passed.\n";

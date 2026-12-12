@@ -23,11 +23,11 @@ test('buildDist creates only the distributable plugin files', () => {
     'slug-free-permalinks.php',
     'readme.txt',
     'uninstall.php',
+    'assets/settings.css',
+    'assets/settings.js',
   ]) {
     assert.equal(fs.statSync(path.join(distDir, requiredFile)).isFile(), true);
   }
 
-  assert.equal(fs.statSync(path.join(distDir, 'assets')).isDirectory(), true);
-  assert.equal(fs.statSync(path.join(distDir, 'assets', 'admin.js')).isFile(), true);
   assert.equal(fs.statSync(path.join(distDir, 'languages')).isDirectory(), true);
 });

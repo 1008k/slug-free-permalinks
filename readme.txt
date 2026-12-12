@@ -1,47 +1,72 @@
-=== Slug-Free Permalinks - Simple ID-Based URLs ===
+=== Slug-Free Permalinks - Permalink Settings Extension ===
 Contributors: cck23
 Tags: permalinks, slugs, custom post types, taxonomy, urls
 Requires at least: 6.4
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 1.8.0
+Stable tag: 2.0.0-beta
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Use ID-based permalinks for selected post types and taxonomies without managing slugs.
+Extend WordPress permalink settings with IDs, slugs and custom fields for posts, custom post types and taxonomies.
 
 == Description ==
 
-Choosing a new slug for every post, term, or language version is extra URL design work. Slug-Free Permalinks lets you move that work out of the publishing flow by using an item's ID in the permalink instead.
+Slug-Free Permalinks extends the native WordPress permalink settings. Choose IDs, slugs or existing custom field values as URL identifiers for regular posts, custom post types and taxonomies, all from Settings > Permalinks.
 
-Select the public post types and taxonomies you want to change, choose a URL format, and keep the rest of your site on its existing permalink structure. The plugin is intentionally focused: it changes URL structure without adding content features or front-end UI.
+**WordPress (standard settings)**
 
-== Why use ID-based permalinks? ==
+| Content type | ID | Slug | Custom field |
+| --- | :---: | :---: | :---: |
+| Regular posts | ✓ | ✓ | — |
+| Custom post types | — | ✓ | — |
+| Taxonomies | — | ✓ | — |
 
-* Reduce the number of slug decisions and maintenance steps as your content grows.
-* Keep the URL pattern consistent even when titles, translations, or editorial wording change.
-* Apply the change selectively instead of switching every post type at once.
+**With Slug-Free Permalinks**
 
-You can choose between:
+| Content type | ID | Slug | Custom field |
+| --- | :---: | :---: | :---: |
+| Regular posts | ✓ | ✓ | ✓ |
+| Custom post types | ✓ | ✓ | ✓ |
+| Taxonomies | ✓ | ✓ | ✓ |
 
-* `/post/123/`
-* `/post-123/`
+This comparison covers permalink paths, not query-string URLs or custom PHP rewrite rules. Pages are outside the plugin's scope.
 
-The plugin only affects the post types and taxonomies you enable in the settings screen.
+Configure regular posts with the standard WordPress custom structure. Set individual structures for custom post types and taxonomies, or leave them on their default URLs. Reduce slug management or reuse existing identifiers such as product codes.
 
-What you can configure:
+== Features ==
 
-* Select individual public post types
-* Select individual public taxonomies
-* Use each selected type's registered rewrite slug for the ID-based route
-* Choose slash or hyphen based ID permalink format
-* Optionally redirect legacy slug and alternate ID-format URLs to the current ID-based permalink
-* Preserve Polylang language URLs using the language home URLs Polylang actually exposes
-* Flush rewrite rules automatically when settings change
+* Native Settings > Permalinks integration
+* Live example URLs for regular posts, custom post types and taxonomies
+* Post type and custom field tags `%post_type%` and `%custom_field%` for regular posts
+* Individual structures combining IDs, slugs and existing custom fields for public custom post types and taxonomies with UI support
+* Optional redirects for supported legacy URLs
+* Language paths exposed by Polylang for plugin-managed routes
+
+Use `%post_type%` or `%taxonomy%` to incorporate the content type into the URL structure independently of that identifier.
+
+Examples:
+
+* `/%post_type%/%post_id%/` → `/post/123/`
+* `/%post_type%/%custom_field%/` → `/post/ABC-123/`
+* `/%post_type%/%custom_field%/` → `/product/ABC-123/` (for example, field `_sku`)
+* `/%taxonomy%-%term_id%/` → `/category-45/`
+* `/%taxonomy%/%term_slug%/` → `/tag/wordpress/`
+* `/%post_type%/%post_id%.html` → `/books/123.html` (custom post type)
+
+Prefer a tag such as `%post_type%` at the start of the native regular-post structure. A literal prefix before the first tag can also change author archives and other WordPress URLs that inherit the shared rewrite prefix. Individual custom post type and taxonomy structures do not set this shared prefix, but can still conflict with existing routes.
+
+See the [README](https://github.com/1008k/slug-free-permalinks) for available tags, structure templates and limitations.
+
+== Custom field identifiers ==
+
+Enter the name of an existing field whose value may be public in URLs. The plugin reads the value without editing it. Use unique single values within a post type or taxonomy: up to 200 ASCII letters, digits, dots, underscores, tildes and hyphens. A single dot and two dots are invalid.
+
+Missing, invalid or multiple values use the selected fallback (ID or slug); an unsuitable slug falls back to ID. Ambiguous identifiers may return 404. Previous field values are not tracked.
 
 == A focused, predictable change ==
 
-Legacy redirects are optional. Existing valid routes take priority; unresolved URLs in the other ID format (slash or hyphen) can redirect to the current format without site-wide slug guessing.
+Legacy redirects are optional. Content WordPress can already resolve can redirect to its current permalink without site-wide slug guessing.
 
 The plugin is intended for new sites, structured-content sites, or projects that are still defining a permalink policy.
 
@@ -63,11 +88,11 @@ Known limitations:
 1. In the WordPress admin screen, go to `Plugins > Add New`.
 2. Search for `Slug-Free Permalinks`.
 3. Click `Install Now`, then activate the plugin.
-4. Go to `Settings > Slug-Free Permalinks`.
-5. Choose a permalink format.
-6. Check the post types and taxonomies you want to convert to ID-based permalinks.
-7. Optionally enable legacy permalink redirects.
-8. Save changes.
+4. Go to `Settings > Permalinks` and find the Slug-Free Permalinks section.
+5. Configure regular posts with the standard custom structure, for example `/%post_type%/%post_id%/` or `/%post_type%/%custom_field%/`.
+6. For custom fields, choose a suggested field name or enter it manually, then select a fallback.
+7. Enter an individual structure for each custom post type or taxonomy and check the live example URL. Leave the others blank to use their default URLs.
+8. Optionally enable legacy redirects, then save changes.
 
 If you prefer manual installation, upload the plugin folder to `/wp-content/plugins/` and activate it from the `Plugins` screen.
 
@@ -75,12 +100,12 @@ If you prefer manual installation, upload the plugin folder to `/wp-content/plug
 
 = Does this change every post type automatically? =
 
-No. Only the post types and taxonomies you check in the settings screen are affected.
+No. Regular posts follow the native structure, and custom post types and taxonomies use their individual structures.
 
 = Does it redirect every old slug URL? =
 
 No. Slug-Free Permalinks avoids aggressive 404 slug guessing.
-Redirects use content WordPress can resolve, or an exact unresolved path in the other ID format. Existing valid routes take priority.
+Redirects use content WordPress can already resolve. Previous custom field values are not tracked.
 
 This keeps the plugin lightweight and predictable.
 
@@ -96,7 +121,7 @@ No. Pages are intentionally excluded to avoid conflicts with typical WordPress p
 
 = Does it support taxonomies too? =
 
-Yes. Public taxonomies with UI support can be switched to the same ID-based format.
+Yes. Public taxonomies with UI support can use term IDs, slugs or existing term meta values in their individual structures.
 
 = Can a post type and taxonomy share the same slug? =
 
@@ -104,23 +129,36 @@ The settings screen rejects selected post types or taxonomies with identical reg
 
 = Does it work with Polylang or language-directory URLs such as `/en/`? =
 
-Yes. Polylang integration uses the language home URL returned by Polylang instead of accepting arbitrary path prefixes.
+Plugin-managed routes use the language home URL returned by Polylang instead of accepting arbitrary path prefixes.
 
-For example, when Polylang exposes `/en/` as a language path, the plugin registers `/en/post/123/` and `/en/category/45/` alongside the base routes. Domain-based or query-based language modes continue to use the URL returned by Polylang without inventing an extra path prefix.
+For example, when Polylang exposes `/en/` as a language path, the plugin registers `/en/products/123/` and `/en/category/45/` alongside the base routes. Domain-based or query-based language modes continue to use the URL returned by Polylang without inventing an extra path prefix.
+
+= How do I upgrade from v1? =
+
+If v1 managed regular post URLs, the first administrative request after upgrading automatically sets the equivalent structure using `%post_type%` and `%post_id%`, and removes the legacy post route. Existing custom post type and taxonomy selections migrate to equivalent individual structures. Back up before upgrading and check existing URLs afterward: WordPress may change author archives and other URLs that inherit the permalink prefix. The v1 redirect for unresolved alternate slash or hyphen formats is no longer available.
 
 = How can I deactivate the plugin without changing regular post URLs? =
 
-When regular posts are enabled, the settings screen shows the equivalent WordPress Custom Structure for the current ID URL format. The displayed value follows the site's current trailing-slash policy.
-
-Copy that value to `Settings > Permalinks` before deactivating the plugin. Slug-Free Permalinks does not change WordPress permalink settings automatically.
-
-Custom post types and taxonomies have their own rewrite settings and need to be checked separately before deactivation.
+Regular posts using only native tags such as `%post_id%` do not need the plugin. Both `%post_type%` and `%custom_field%` require the plugin. Replace `%post_type%` with `post` or choose a native structure before deactivation. A literal prefix may affect other URLs. Check custom post type and taxonomy URLs separately.
 
 == Screenshots ==
 
-1. Settings screen for choosing the ID permalink format, target post types, target taxonomies, and optional legacy redirect behavior.
+1. Slug-Free Permalinks settings integrated into the WordPress Permalinks screen.
 
 == Changelog ==
+
+= 2.0.0-beta =
+
+* Redesign Slug-Free Permalinks as an extension of native WordPress permalink settings, aiming for greater flexibility and more predictable operation
+* Integrate settings into Settings > Permalinks and add the %post_type% and %custom_field% tags for regular posts
+* Breaking change: automatically migrate v1 regular post ID settings to an equivalent WordPress custom structure, replacing the previous native structure
+* Back up before upgrading and verify post, term and archive URLs afterward; URLs that inherit the WordPress permalink prefix may change
+* Plugin-specific tags require the plugin; switch to native tags before deactivation
+* Replace the shared format selector with individual structures for custom post types and taxonomies, including post and term IDs, slugs and existing custom fields
+* Preview regular post, CPT and taxonomy URLs in real time and edit structures using tag buttons
+* Choose existing custom field names from suggestions and see corresponding tags on fallback identifiers
+* Tested with WordPress 7.2
+* Limit optional legacy redirects to URLs WordPress can already resolve; remove alternate slash or hyphen format lookup for unresolved URLs
 
 = 1.8.0 =
 
