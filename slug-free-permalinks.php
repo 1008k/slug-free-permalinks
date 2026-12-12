@@ -99,6 +99,7 @@ final class PTID_Permalink_Plugin {
 		add_action( 'admin_init', array( $instance, 'normalize_stored_settings' ) );
 		add_action( 'load-options-permalink.php', array( $instance, 'save_permalink_settings' ) );
 		add_action( 'admin_enqueue_scripts', array( $instance, 'enqueue_permalink_assets' ) );
+		add_filter( 'plugin_row_meta', array( $instance, 'add_sponsor_link' ), 10, 2 );
 		add_filter(
 			'plugin_action_links_' . plugin_basename( __FILE__ ),
 			array( $instance, 'add_settings_link' )
@@ -1114,6 +1115,21 @@ final class PTID_Permalink_Plugin {
 			$links,
 			'<a href="' . esc_url( $url ) . '">' . esc_html__( 'Settings', 'slug-free-permalinks' ) . '</a>'
 		);
+
+		return $links;
+	}
+
+	/**
+	 * Adds an optional sponsorship link to this plugin's metadata row.
+	 *
+	 * @param array  $links Existing plugin metadata links.
+	 * @param string $file  Plugin file relative to the plugins directory.
+	 * @return array Filtered metadata links.
+	 */
+	public function add_sponsor_link( array $links, string $file ): array {
+		if ( plugin_basename( __FILE__ ) === $file ) {
+			$links[] = '<a href="' . esc_url( 'https://github.com/sponsors/1008k' ) . '">' . esc_html__( 'Sponsor', 'slug-free-permalinks' ) . '</a>';
+		}
 
 		return $links;
 	}

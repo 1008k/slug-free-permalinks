@@ -16,6 +16,8 @@ Slug-Free Permalinks 2.0 shifts from providing ID-based URLs to extending the na
 
 - Combine ID, slug and custom field tags in individual CPT and taxonomy structures.
 
+- Add an optional sponsorship link to the Plugins screen.
+
 ### Breaking changes and upgrade notes
 
 - Remove the separate v1 settings screen. Regular post URL structures are now managed through native WordPress settings.
