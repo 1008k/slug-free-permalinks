@@ -455,7 +455,7 @@ final class PTID_Permalink_Plugin {
 		if ( null === $route ) {
 			return $term_link;
 		}
-		$field      = $this->get_settings()['term_fields'][ $taxonomy ] ?? null;
+		$field  = $this->get_settings()['term_fields'][ $taxonomy ] ?? null;
 		$values = array(
 			'%term_id%'   => (string) $term->term_id,
 			'%term_slug%' => $term->slug,
@@ -1706,9 +1706,9 @@ final class PTID_Permalink_Plugin {
 			return null;
 		}
 
-		$parts  = preg_split( '/(%[^%]+%)/', $expanded, -1, PREG_SPLIT_DELIM_CAPTURE );
-		$prefix = $parts[0];
-		$suffix = end( $parts );
+		$parts   = preg_split( '/(%[^%]+%)/', $expanded, -1, PREG_SPLIT_DELIM_CAPTURE );
+		$prefix  = $parts[0];
+		$suffix  = end( $parts );
 		$literal = str_replace( $used, 'identifier', $expanded );
 		if ( '' === $prefix || ! preg_match( '#\\A[A-Za-z0-9._~/-]+\\z#D', $literal ) || preg_match( '#(?:^|/)(?:\\.{1,2})(?:/|$)|//#', $literal ) ) {
 			return null;
