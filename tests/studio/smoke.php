@@ -700,6 +700,14 @@ ptid_studio_assert_same( $original_genre_slug, $combined_request->query_vars['te
 ptid_studio_assert_same( '2', (string) ( $combined_request->query_vars['paged'] ?? '' ), 'Combined term route must preserve pagination capture.' );
 $_SERVER = $original_server;
 ptid_studio_assert_same( null, $compile_structure->invoke( $hooked_plugin, '/catalog/%post_id%/%post_id%', 'studio_book', false ), 'Repeated identifier tags must be rejected.' );
+ptid_studio_assert_same( null, $compile_structure->invoke( $hooked_plugin, '/catalog/%post_id%abc%postname%', 'studio_book', false ), 'Ambiguous combined segments must be rejected.' );
+ptid_studio_assert_same( null, $compile_structure->invoke( $hooked_plugin, '/catalog/%post_id%-%custom_field%', 'studio_book', false ), 'Custom fields must be separated from other identifiers by a slash.' );
+$structure_settings['post_structures']['studio_book'] = '/catalog/%postname%-%post_id%';
+update_option( $settings_option, $structure_settings );
+$hooked_plugin->refresh_rewrite_rules_after_registration();
+flush_rewrite_rules( false );
+ptid_studio_assert_same( home_url( user_trailingslashit( 'catalog/' . $original_book_slug . '-' . $custom_post_id ) ), get_permalink( $custom_post_id ), 'Slug-first structure must refresh the compiled route.' );
+ptid_studio_assert_same( $custom_post_id, url_to_postid( get_permalink( $custom_post_id ) ), 'Slug-first URL must resolve by ID.' );
 
 // Exercise term meta identifiers independently of the structure editor.
 $term_field = array(

@@ -28,7 +28,7 @@ final class PTID_Permalink_Plugin {
 	private const PLUGIN_VERSION                = '2.0.0-beta';
 	private const OPTION_NAME                   = 'ptid_permalink_settings';
 	private const REWRITE_MARKER                = 'ptid_route=1';
-	private const REWRITE_MARKER_VERSION        = '14';
+	private const REWRITE_MARKER_VERSION        = '15';
 	private const REWRITE_MARKER_VERSION_OPTION = 'ptid_rewrite_marker_version';
 	private const REWRITE_SIGNATURE_OPTION      = 'ptid_rewrite_signature';
 	/**
@@ -640,7 +640,7 @@ final class PTID_Permalink_Plugin {
 		}
 
 		$type = $native ? 'post' : (string) $matched['post_type'];
-		$id   = $this->resolve_matched_identifier( $matched, $wp->request );
+		$id   = $this->resolve_matched_identifier( $matched, $wp->request, $wp->query_vars );
 
 		// Do not permit request parameters to override the resolved object.
 		foreach ( array( 'name', 'pagename', 'page_id', 'attachment', 'attachment_id', 'taxonomy', 'term', 'ptid_taxonomy', 'ptid_term_id', 'error', 'year', 'monthnum', 'day', 'hour', 'minute', 'second', 'category_name', 'cat', 'tag', 'tag_id', 'author', 'author_name' ) as $var ) {
@@ -665,7 +665,7 @@ final class PTID_Permalink_Plugin {
 	 * @param string $request Path relative to site home.
 	 * @return int Resolved post ID.
 	 */
-	private function resolve_matched_identifier( array $matched, string $request ): int {
+	private function resolve_matched_identifier( array $matched, string $request, ?array $request_vars = null ): int {
 		$native = isset( $matched['ptid_native_identifier'] );
 		if ( $native && in_array( 'post', $this->get_enabled_post_types(), true ) ) {
 			return 0;
@@ -703,7 +703,7 @@ final class PTID_Permalink_Plugin {
 				$path = substr( $path, strlen( $home ) );
 			}
 			if ( ! $this->matches_custom_request_path( rawurldecode( trim( $path, '/' ) ), rawurldecode( trim( $request, '/' ) ), $matched )
-				&& ! $this->allows_secondary_identifier_redirect( $route, $matched, $request, $path ) ) {
+				&& ( null === $request_vars || ! $this->allows_secondary_identifier_redirect( $route, array_merge( $request_vars, $matched ), $request, $path ) ) ) {
 				$id = 0;
 			}
 		}
@@ -821,8 +821,12 @@ final class PTID_Permalink_Plugin {
 		if ( null === $route || count( $route['tags'] ) < 2 || ! in_array( $route['tag'], array( '%post_id%', '%term_id%' ), true ) || ! $this->should_redirect_legacy_requests() ) {
 			return false;
 		}
-		foreach ( array( 'feed', 'embed', 'tb', 'page', 'cpage', 'paged' ) as $endpoint ) {
-			if ( isset( $vars[ $endpoint ] ) ) {
+		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
+		if ( is_admin() || ! in_array( $method, array( 'get', 'head' ), true ) || headers_sent() ) {
+			return false;
+		}
+		foreach ( array( 'feed', 'embed', 'tb', 'page', 'cpage', 'paged', 'preview' ) as $endpoint ) {
+			if ( ! empty( $vars[ $endpoint ] ) ) {
 				return false;
 			}
 		}
@@ -942,7 +946,7 @@ final class PTID_Permalink_Plugin {
 		}
 		$route = $this->get_content_route( $taxonomy, true );
 		if ( '' === $path || ( ! $this->matches_custom_request_path( rawurldecode( $path ), rawurldecode( trim( $wp->request, '/' ) ), $matched )
-			&& ! $this->allows_secondary_identifier_redirect( $route, $matched, $wp->request, $path ) ) ) {
+			&& ! $this->allows_secondary_identifier_redirect( $route, array_merge( $wp->query_vars, $matched ), $wp->request, $path ) ) ) {
 			$this->mark_custom_not_found( $wp );
 			return;
 		}
@@ -1738,16 +1742,10 @@ final class PTID_Permalink_Plugin {
 			return null;
 		}
 
-		// Variable-length identifiers cannot be split reliably within the same segment.
-		// Require slashes between custom field and slug, but allow ID-slug combinations.
+		// Multiple identifiers in one segment are supported only as ID-slug or slug-ID.
 		foreach ( explode( '/', $expanded ) as $segment ) {
-			if ( str_contains( $segment, '%custom_field%' ) && ( str_contains( $segment, '%postname%' ) || str_contains( $segment, '%term_slug%' ) ) ) {
-				return null;
-			}
-		}
-		$last_part = count( $parts ) - 1;
-		for ( $i = 2; $i < $last_part; $i += 2 ) {
-			if ( '' === $parts[ $i ] || ( ! str_contains( $parts[ $i ], '/' ) && ! preg_match( '/[^0-9]/', $parts[ $i ] ) ) ) {
+			preg_match_all( '/%[^%]+%/', $segment, $segment_matches );
+			if ( count( $segment_matches[0] ) > 1 && ! in_array( $segment, array( $tags[0] . '-' . $tags[1], $tags[1] . '-' . $tags[0] ), true ) ) {
 				return null;
 			}
 		}
@@ -2540,7 +2538,8 @@ final class PTID_Permalink_Plugin {
 	 * @return array Cached settings.
 	 */
 	private function prime_settings_cache( array $settings ): array {
-		$this->settings_cache = wp_parse_args( $settings, self::default_settings() );
+		$this->settings_cache  = wp_parse_args( $settings, self::default_settings() );
+		$this->compiled_routes = array();
 
 		return $this->settings_cache;
 	}
