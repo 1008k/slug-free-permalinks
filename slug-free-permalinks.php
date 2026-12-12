@@ -1721,7 +1721,8 @@ final class PTID_Permalink_Plugin {
 				return null;
 			}
 		}
-		for ( $i = 2; $i < count( $parts ) - 1; $i += 2 ) {
+		$last_part = count( $parts ) - 1;
+		for ( $i = 2; $i < $last_part; $i += 2 ) {
 			if ( '' === $parts[ $i ] || ( ! str_contains( $parts[ $i ], '/' ) && ! preg_match( '/[^0-9]/', $parts[ $i ] ) ) ) {
 				return null;
 			}
