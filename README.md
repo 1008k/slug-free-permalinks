@@ -107,6 +107,7 @@ Copy a structure into the corresponding settings field and adapt it to your site
 | Product code (field `_sku`) | `/%post_type%/%custom_field%/` | `/product/ABC-123/` |
 | File extension | `/%post_type%/%post_id%.html` | `/books/123.html` |
 | Slug | `/%post_type%/%postname%/` | `/books/my-book/` |
+| ID and slug | `/%post_type%/%post_id%-%postname%/` | `/books/123-my-book/` |
 | Custom URL base | `/catalog/%post_id%/` | `/catalog/123/` |
 
 #### Taxonomies
@@ -116,9 +117,10 @@ Copy a structure into the corresponding settings field and adapt it to your site
 | Category ID | `/%taxonomy%/%term_id%/` | `/category/45/` |
 | Compact category ID | `/%taxonomy%-%term_id%/` | `/category-45/` |
 | Tag slug | `/%taxonomy%/%term_slug%/` | `/tag/wordpress/` |
+| ID and slug | `/%taxonomy%/%term_slug%/%term_id%/` | `/category/news/45/` |
 | Term code | `/%taxonomy%/%custom_field%/` | `/product-category/SHIRTS/` |
 
-For individual CPT and taxonomy structures, use a URL namespace before the identifier (a base tag or literal prefix), and include exactly one identifier tag. A missing leading `/` is added when saving. The maximum structure length is 200 bytes. Trailing slashes follow the native WordPress setting; the examples assume matching settings. The live examples use illustrative values and do not validate the structure. Slug tags use the leaf slug rather than its parent path; ambiguous slugs may return 404. Check existing pages and archives for collisions.
+For individual CPT and taxonomy structures, use a URL namespace before the identifier (a base tag or literal prefix), and include one or more distinct identifier tags, each at most once. ID takes precedence over a custom field, then slug. Separate custom field and slug tags with a slash; other identifiers require a nonnumeric separator. With legacy redirects enabled, a matched ID route can redirect outdated secondary identifiers to the canonical URL. A missing leading `/` is added when saving. The maximum structure length is 200 bytes. Trailing slashes follow the native WordPress setting; the examples assume matching settings. The live examples use illustrative values and do not validate the structure. Slug tags use the leaf slug rather than its parent path; ambiguous slugs may return 404. Check existing pages and archives for collisions.
 
 ### Avoid unintended changes to other URLs
 

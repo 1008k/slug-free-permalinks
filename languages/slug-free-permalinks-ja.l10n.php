@@ -17,7 +17,7 @@ return array(
         '%s (Value of the custom field configured below.)' => '%s（下記で設定したカスタムフィールドの値）',
         'Could not save permalink settings.' => 'パーマリンク設定を保存できませんでした。',
         'Settings' => '設定',
-        'Enter a valid permalink structure containing one identifier tag and a fixed prefix.' => '識別子タグを1つと固定の接頭辞を含む有効なパーマリンク構造を入力してください。',
+        'Enter a valid permalink structure with a fixed prefix and one or more distinct identifier tags.' => '固定の接頭辞と重複しない識別子タグを1つ以上含む有効なパーマリンク構造を入力してください。',
         'Enter a valid custom field name for each selected custom field identifier.' => 'カスタムフィールドを識別子として使う場合は、有効なフィールド名を入力してください。',
         'Two content types use conflicting permalink structures.' => '2つのコンテンツタイプのパーマリンク構造が競合しています。',
         'Regular posts use the WordPress permalink structure above. Leave a content structure empty to keep its default URL.' => '通常投稿には上部のWordPress標準のパーマリンク構造が適用されます。各コンテンツの構造を空欄にすると、既定のURLが使用されます。',

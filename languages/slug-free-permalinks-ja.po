@@ -31,8 +31,8 @@ msgstr "パーマリンク設定を保存できませんでした。"
 msgid "Settings"
 msgstr "設定"
 
-msgid "Enter a valid permalink structure containing one identifier tag and a fixed prefix."
-msgstr "識別子タグを1つと固定の接頭辞を含む有効なパーマリンク構造を入力してください。"
+msgid "Enter a valid permalink structure with a fixed prefix and one or more distinct identifier tags."
+msgstr "固定の接頭辞と重複しない識別子タグを1つ以上含む有効なパーマリンク構造を入力してください。"
 
 msgid "Enter a valid custom field name for each selected custom field identifier."
 msgstr "カスタムフィールドを識別子として使う場合は、有効なフィールド名を入力してください。"

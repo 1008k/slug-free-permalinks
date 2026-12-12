@@ -545,6 +545,8 @@ ptid_studio_assert_same(
 		'prefix' => 'books/archive/',
 		'suffix' => '.html',
 		'tag'    => '%post_id%',
+		'tags' => array( '%post_id%' ),
+		'structure' => 'books/archive/%post_id%.html',
 	),
 	$compile_structure->invoke( $hooked_plugin, '/%post_type%/%post_id%.html', 'studio_book', false ),
 	'Post type tag must use the registered rewrite slug.'
@@ -554,6 +556,8 @@ ptid_studio_assert_same(
 		'prefix' => 'genres/archive-',
 		'suffix' => '',
 		'tag'    => '%term_id%',
+		'tags' => array( '%term_id%' ),
+		'structure' => 'genres/archive-%term_id%',
 	),
 	$compile_structure->invoke( $hooked_plugin, '/%taxonomy%-%term_id%/', 'studio_genre', true ),
 	'Taxonomy tag must use the registered rewrite slug.'
@@ -565,6 +569,8 @@ ptid_studio_assert_same(
 		'prefix' => 'topics/',
 		'suffix' => '',
 		'tag'    => '%term_slug%',
+		'tags' => array( '%term_slug%' ),
+		'structure' => 'topics/%term_slug%',
 	),
 	$compile_structure->invoke( $hooked_plugin, '/%taxonomy%/%term_slug%/', 'post_tag', true ),
 	'Taxonomy tag must honor the native tag base setting.'
@@ -673,6 +679,27 @@ wp_update_post(
 	)
 );
 wp_update_term( $custom_term_id, 'studio_genre', array( 'slug' => $original_genre_slug ) );
+
+// Combined routes resolve using one primary ID capture, even when the slug comes first.
+$structure_settings['post_structures']['studio_book'] = '/catalog/%post_id%-%postname%';
+$structure_settings['term_structures']['studio_genre'] = '/subjects/%term_slug%/%term_id%';
+update_option( $settings_option, $structure_settings );
+$hooked_plugin->refresh_rewrite_rules_after_registration();
+flush_rewrite_rules( false );
+ptid_studio_assert_same( home_url( user_trailingslashit( 'catalog/' . $custom_post_id . '-' . $original_book_slug ) ), get_permalink( $custom_post_id ), 'Combined post structure must expand both identifiers.' );
+ptid_studio_assert_same( $custom_post_id, url_to_postid( get_permalink( $custom_post_id ) ), 'Combined post URL must resolve by ID.' );
+ptid_studio_assert_same( 0, url_to_postid( home_url( '/catalog/' . $custom_post_id . '-wrong-slug/' ) ), 'Noncanonical secondary identifier must be rejected when redirects are disabled.' );
+ptid_studio_assert_same( home_url( user_trailingslashit( 'subjects/' . $original_genre_slug . '/' . $custom_term_id ) ), get_term_link( $custom_term_id, 'studio_genre' ), 'Combined term structure must expand both identifiers.' );
+$original_server = $_SERVER;
+$_SERVER['REQUEST_URI'] = untrailingslashit( (string) wp_parse_url( get_term_link( $custom_term_id, 'studio_genre' ), PHP_URL_PATH ) ) . '/' . $GLOBALS['wp_rewrite']->pagination_base . '/2/';
+$_SERVER['PATH_INFO'] = '';
+$_SERVER['PHP_SELF'] = '/index.php';
+$combined_request = new WP();
+$combined_request->parse_request();
+ptid_studio_assert_same( $original_genre_slug, $combined_request->query_vars['term'] ?? '', 'Combined term route must resolve its term.' );
+ptid_studio_assert_same( '2', (string) ( $combined_request->query_vars['paged'] ?? '' ), 'Combined term route must preserve pagination capture.' );
+$_SERVER = $original_server;
+ptid_studio_assert_same( null, $compile_structure->invoke( $hooked_plugin, '/catalog/%post_id%/%post_id%', 'studio_book', false ), 'Repeated identifier tags must be rejected.' );
 
 // Exercise term meta identifiers independently of the structure editor.
 $term_field = array(

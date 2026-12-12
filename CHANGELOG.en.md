@@ -14,6 +14,8 @@ Slug-Free Permalinks 2.0 shifts from providing ID-based URLs to extending the na
 - Choose existing custom field names from suggestions and see corresponding tags on fallback identifiers.
 - Tested with WordPress 7.2.
 
+- Combine ID, slug and custom field tags in individual CPT and taxonomy structures.
+
 ### Breaking changes and upgrade notes
 
 - Remove the separate v1 settings screen. Regular post URL structures are now managed through native WordPress settings.

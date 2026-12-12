@@ -39,7 +39,7 @@ Configure regular posts with the standard WordPress custom structure. Set indivi
 * Native Settings > Permalinks integration
 * Live example URLs for regular posts, custom post types and taxonomies
 * Post type and custom field tags `%post_type%` and `%custom_field%` for regular posts
-* Individual structures using IDs, slugs or existing custom fields for public custom post types and taxonomies with UI support
+* Individual structures combining IDs, slugs and existing custom fields for public custom post types and taxonomies with UI support
 * Optional redirects for supported legacy URLs
 * Language paths exposed by Polylang for plugin-managed routes
 
