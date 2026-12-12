@@ -1199,7 +1199,7 @@ final class PTID_Permalink_Plugin {
 							?>
 						</p>
 						<?php $native_field = $settings['custom_fields']['post'] ?? array(); ?>
-						<?php $this->render_custom_field_inputs( 'ptid-native', self::OPTION_NAME . '[custom_fields][post]', $native_field, false ); ?>
+						<?php $this->render_custom_field_inputs( 'ptid-native', self::OPTION_NAME . '[custom_fields][post]', $native_field, false, 'post' ); ?>
 					</td>
 				</tr>
 				<?php foreach ( $content_groups as $group => $objects ) : ?>
@@ -1235,7 +1235,7 @@ final class PTID_Permalink_Plugin {
 								<p class="description ptid-url-preview" id="<?php echo esc_attr( $id . '-preview' ); ?>" hidden><?php esc_html_e( 'Example URL:', 'slug-free-permalinks' ); ?> <span></span></p>
 								<details <?php echo str_contains( $value, '%custom_field%' ) ? 'open' : ''; ?>>
 									<summary><?php esc_html_e( 'Custom field settings', 'slug-free-permalinks' ); ?></summary>
-									<?php $this->render_custom_field_inputs( $id, self::OPTION_NAME . '[' . $fields . '][' . $name . ']', $field, $is_taxonomy ); ?>
+									<?php $this->render_custom_field_inputs( $id, self::OPTION_NAME . '[' . $fields . '][' . $name . ']', $field, $is_taxonomy, $name ); ?>
 								</details>
 							<?php endforeach; ?>
 						</td>
@@ -1297,19 +1297,74 @@ final class PTID_Permalink_Plugin {
 	}
 
 	/**
+	 * Suggests existing meta keys from a bounded sample of the selected content type.
+	 *
+	 * Only called when rendering the administrator's permalink settings.
+	 * Values are never selected, and the list is not a validation whitelist.
+	 *
+	 * @param string $content_type Registered post type or taxonomy.
+	 * @param bool   $taxonomy     Whether to sample terms.
+	 * @return array Suggested field names.
+	 */
+	private function get_custom_field_suggestions( string $content_type, bool $taxonomy ): array {
+		global $wpdb;
+
+		// Limit the sampled objects before reading their metadata, not just the returned keys.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Bounded, fresh admin-only key suggestions; core has no equivalent scoped key-list API.
+		if ( $taxonomy ) {
+			$keys = $wpdb->get_col(
+				$wpdb->prepare(
+					"SELECT DISTINCT m.meta_key
+					FROM (SELECT term_id FROM {$wpdb->term_taxonomy} WHERE taxonomy = %s ORDER BY term_id DESC LIMIT 100) AS recent
+					INNER JOIN {$wpdb->termmeta} AS m ON m.term_id = recent.term_id
+					WHERE m.meta_key <> ''
+					ORDER BY m.meta_key LIMIT 100",
+					$content_type
+				)
+			);
+		} else {
+			$keys = $wpdb->get_col(
+				$wpdb->prepare(
+					"SELECT DISTINCT m.meta_key
+					FROM (SELECT ID FROM {$wpdb->posts} WHERE post_type = %s AND post_status NOT IN ('trash', 'auto-draft') ORDER BY ID DESC LIMIT 100) AS recent
+					INNER JOIN {$wpdb->postmeta} AS m ON m.post_id = recent.ID
+					WHERE m.meta_key <> ''
+					ORDER BY m.meta_key LIMIT 100",
+					$content_type
+				)
+			);
+		}
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		return array_values(
+			array_filter(
+				$keys,
+				static fn( string $key ): bool => strlen( $key ) <= 255 && sanitize_text_field( $key ) === $key
+			)
+		);
+	}
+
+	/**
 	 * Renders the shared custom field and fallback controls.
 	 *
 	 * @param string $id       Input ID prefix.
 	 * @param string $name     Input name prefix.
 	 * @param array  $field    Saved field settings.
-	 * @param bool   $taxonomy Whether the controls configure a taxonomy.
+	 * @param bool   $taxonomy     Whether the controls configure a taxonomy.
+	 * @param string $content_type Registered post type or taxonomy.
 	 */
-	private function render_custom_field_inputs( string $id, string $name, array $field, bool $taxonomy ): void {
+	private function render_custom_field_inputs( string $id, string $name, array $field, bool $taxonomy, string $content_type ): void {
+		$suggestions = $this->get_custom_field_suggestions( $content_type, $taxonomy );
 		?>
 		<div class="ptid-field-controls">
 			<p>
 				<label for="<?php echo esc_attr( $id . '-key' ); ?>"><?php esc_html_e( 'Custom field name', 'slug-free-permalinks' ); ?></label><br />
-				<input type="text" class="regular-text" id="<?php echo esc_attr( $id . '-key' ); ?>" name="<?php echo esc_attr( $name . '[key]' ); ?>" value="<?php echo esc_attr( $field['key'] ?? '' ); ?>" />
+				<input type="text" class="regular-text" id="<?php echo esc_attr( $id . '-key' ); ?>" name="<?php echo esc_attr( $name . '[key]' ); ?>" value="<?php echo esc_attr( $field['key'] ?? '' ); ?>" list="<?php echo esc_attr( $id . '-keys' ); ?>" />
+				<datalist id="<?php echo esc_attr( $id . '-keys' ); ?>">
+					<?php foreach ( $suggestions as $key ) : ?>
+						<option value="<?php echo esc_attr( $key ); ?>"></option>
+					<?php endforeach; ?>
+				</datalist>
 			</p>
 			<p>
 				<label for="<?php echo esc_attr( $id . '-fallback' ); ?>"><?php esc_html_e( 'Fallback identifier', 'slug-free-permalinks' ); ?></label><br />

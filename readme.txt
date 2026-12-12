@@ -90,7 +90,7 @@ Known limitations:
 3. Click `Install Now`, then activate the plugin.
 4. Go to `Settings > Permalinks` and find the Slug-Free Permalinks section.
 5. Configure regular posts with the standard custom structure, for example `/%post_type%/%post_id%/` or `/%post_type%/%custom_field%/`.
-6. For custom fields, enter the existing field name and select a fallback.
+6. For custom fields, choose a suggested field name or enter it manually, then select a fallback.
 7. Enter an individual structure for each custom post type or taxonomy and check the live example URL. Leave the others blank to use their default URLs.
 8. Optionally enable legacy redirects, then save changes.
 

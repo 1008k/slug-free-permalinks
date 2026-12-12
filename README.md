@@ -60,7 +60,7 @@ Before changing established URLs, review the impact on inbound links, search tra
 2. Open `Settings > Permalinks`.
 3. For regular posts, use the standard custom structure, such as `/%post_type%/%post_id%/` for IDs or `/%post_type%/%custom_field%/` for custom field values.
 4. Enter a structure for each custom post type or taxonomy you want to change and check the live example URL. Leave the others blank to keep their default URLs.
-5. If a structure uses `%custom_field%`, enter the existing field name and select a fallback (ID or slug, labeled with its corresponding tag). Save changes.
+5. If a structure uses `%custom_field%`, choose an existing field name from the suggestions or enter it manually, then select a fallback (ID or slug, labeled with its corresponding tag). Save changes.
 
 For manual installation, upload the `slug-free-permalinks` folder to `/wp-content/plugins/` and activate it.
 
@@ -125,7 +125,7 @@ Literal prefixes in the plugin's individual CPT and taxonomy structures do not s
 
 ### Custom field identifiers
 
-Use a field whose values may be public in URLs. The plugin reads existing values; it does not create or edit custom fields.
+The field name suggestions sample up to 100 recent objects of the selected content type and list up to 100 keys. You can enter a name manually if it is not listed. Use a field whose values may be public in URLs. The plugin reads existing values; it does not create or edit custom fields.
 
 Use a single, unique value per post or term within its post type or taxonomy, up to 200 ASCII characters using letters, digits, dots, underscores, tildes or hyphens. A lone dot or two dots are invalid. Missing, invalid or multiple values use the selected fallback; an unsuitable slug falls back to the object ID. Ambiguous identifiers may return 404. Changing a field value can change its URL; previous values are not tracked.
 
