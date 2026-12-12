@@ -566,9 +566,9 @@ final class PTID_Permalink_Plugin {
 	 * Registers ID-based rewrite rules for enabled content types.
 	 */
 	public function register_rewrite_rules(): void {
-		$post_types = $this->get_enabled_post_types();
-		$taxonomies = $this->get_enabled_taxonomies();
-		$enabled    = array() !== $post_types || array() !== $taxonomies;
+		$post_types    = $this->get_enabled_post_types();
+		$taxonomies    = $this->get_enabled_taxonomies();
+		$enabled       = array() !== $post_types || array() !== $taxonomies;
 		$configuration = $this->get_rewrite_configuration( $post_types, $taxonomies, $enabled );
 		$signature     = (string) wp_json_encode( $configuration );
 
@@ -1919,7 +1919,7 @@ final class PTID_Permalink_Plugin {
 	 * @return array Normalized settings.
 	 */
 	private function normalize_settings( array $settings, array $taxonomy_bases = array() ): array {
-		$defaults = self::default_settings();
+		$defaults   = self::default_settings();
 		$post_types = array_keys( $this->get_available_post_types() );
 		$taxonomies = array_keys( $this->get_available_taxonomies() );
 
@@ -2477,8 +2477,8 @@ final class PTID_Permalink_Plugin {
 		$post_routes = array();
 		foreach ( $post_types as $post_type ) {
 			$post_routes[ $post_type ] = array(
-			'route'    => $this->get_content_route( $post_type, false ),
-			'reserved' => $this->get_reserved_cpt_identifiers( $post_type ),
+				'route'    => $this->get_content_route( $post_type, false ),
+				'reserved' => $this->get_reserved_cpt_identifiers( $post_type ),
 			);
 		}
 
