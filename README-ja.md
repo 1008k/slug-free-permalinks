@@ -1,5 +1,7 @@
 # Slug-Free Permalinks
 
+![Slug-Free Permalinks](brand/eyecatch.webp)
+
 English: [README.md](README.md)
 
 公式ページ: [English](https://happas.jp/en/slug-free-permalinks/) | [Japanese](https://happas.jp/slug-free-permalinks/)
