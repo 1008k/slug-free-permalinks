@@ -1093,6 +1093,13 @@ final class PTID_Permalink_Plugin {
 					continue;
 				}
 				$value = $input[ $group ][ $name ] ?? '';
+				if ( is_string( $value ) ) {
+					$value = trim( $value );
+					if ( '' !== $value && ! str_starts_with( $value, '/' ) ) {
+						$value = '/' . $value;
+					}
+					$input[ $group ][ $name ] = $value;
+				}
 				if ( '' === $value ) {
 					unset( $input[ $group ][ $name ], $input[ $fields ][ $name ] );
 					continue;

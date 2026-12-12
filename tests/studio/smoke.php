@@ -452,9 +452,17 @@ update_option(
 	)
 );
 $settings_validator = new PTID_Permalink_Plugin();
-$submitted_settings = array( 'post_structures' => array( 'studio_book' => '/catalog/%post_id%' ) );
+$submitted_settings = array(
+	'post_structures' => array( 'studio_book' => 'catalog/%post_id%' ),
+	'term_structures' => array(
+		'category' => '%taxonomy%-%term_id%',
+		'post_tag' => '%taxonomy%-%term_id%',
+	),
+);
 $accepted_settings  = $settings_validator->sanitize_settings( $submitted_settings, '/news/%post_id%' );
-ptid_studio_assert_same( '/catalog/%post_id%', $accepted_settings['post_structures']['studio_book'] ?? '', 'A non-conflicting submitted native structure must allow the CPT structure.' );
+ptid_studio_assert_same( '/catalog/%post_id%', $accepted_settings['post_structures']['studio_book'] ?? '', 'A non-conflicting submitted native structure must allow the CPT structure and normalize its leading slash.' );
+ptid_studio_assert_same( '/%taxonomy%-%term_id%', $accepted_settings['term_structures']['category'] ?? '', 'Category structure must accept a missing leading slash.' );
+ptid_studio_assert_same( '/%taxonomy%-%term_id%', $accepted_settings['term_structures']['post_tag'] ?? '', 'Tag structure must accept a missing leading slash.' );
 
 $validate_submission = new ReflectionMethod( PTID_Permalink_Plugin::class, 'validate_settings' );
 ptid_studio_assert_same( null, $validate_submission->invoke( $settings_validator, $submitted_settings, '/catalog/%post_id%' ), 'Rejected combined settings must be distinguishable from an unchanged valid submission.' );

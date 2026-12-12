@@ -115,7 +115,7 @@ Copy a structure into the corresponding settings field and adapt it to your site
 | Tag slug | `/%taxonomy%/%term_slug%/` | `/tag/wordpress/` |
 | Term code | `/%taxonomy%/%custom_field%/` | `/product-category/SHIRTS/` |
 
-For individual CPT and taxonomy structures, start with `/`, use a URL namespace before the identifier (a base tag or literal prefix), and include exactly one identifier tag. The maximum structure length is 200 bytes. Trailing slashes follow the native WordPress setting; the examples assume matching settings. The live examples use illustrative values and do not validate the structure. Slug tags use the leaf slug rather than its parent path; ambiguous slugs may return 404. Check existing pages and archives for collisions.
+For individual CPT and taxonomy structures, use a URL namespace before the identifier (a base tag or literal prefix), and include exactly one identifier tag. A missing leading `/` is added when saving. The maximum structure length is 200 bytes. Trailing slashes follow the native WordPress setting; the examples assume matching settings. The live examples use illustrative values and do not validate the structure. Slug tags use the leaf slug rather than its parent path; ambiguous slugs may return 404. Check existing pages and archives for collisions.
 
 ### Avoid unintended changes to other URLs
 
