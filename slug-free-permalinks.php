@@ -947,7 +947,10 @@ final class PTID_Permalink_Plugin {
 			$native_structure = preg_replace( '#/+#', '/', '/' . str_replace( '#', '', $native_structure ) );
 		}
 		$taxonomy_bases = array();
-		foreach ( array( 'category' => 'category_base', 'post_tag' => 'tag_base' ) as $taxonomy => $option ) {
+		foreach ( array(
+			'category' => 'category_base',
+			'post_tag' => 'tag_base',
+		) as $taxonomy => $option ) {
 			if ( ! isset( $_POST[ $option ] ) || ! is_string( $_POST[ $option ] ) ) {
 				continue;
 			}
