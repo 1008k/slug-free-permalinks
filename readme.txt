@@ -12,7 +12,7 @@ Extend WordPress permalink settings with IDs, slugs and custom fields for posts,
 
 == Description ==
 
-Slug-Free Permalinks extends the native WordPress permalink settings. Combine IDs, slugs and existing custom field values to design URLs for regular posts, custom post types and taxonomies, all from Settings > Permalinks. No separate settings page is needed.
+Slug-Free Permalinks extends the native WordPress permalink settings. Choose supported IDs, slugs and existing custom field values to design URLs for regular posts, custom post types and taxonomies, all from Settings > Permalinks. No separate settings page is needed. Free and open source.
 
 **WordPress (standard settings)**
 
@@ -59,7 +59,7 @@ Examples:
 
 Prefer a tag such as `%post_type%` at the start of the native regular-post structure. A literal prefix before the first tag can also change author archives and other WordPress URLs that inherit the shared rewrite prefix. Individual custom post type and taxonomy structures do not set this shared prefix, but can still conflict with existing routes.
 
-Separate identifiers with slashes in individual CPT and taxonomy structures. ID and slug may also share a segment in either order, separated by a hyphen.
+Separate identifiers with slashes in individual CPT and taxonomy structures. Only ID and slug may share a segment, in either order, separated by a hyphen.
 
 See the [README](https://github.com/1008k/slug-free-permalinks) for available tags, structure templates and limitations.
 
@@ -73,7 +73,7 @@ Missing, invalid or multiple values use the selected fallback (ID or slug); an u
 
 Legacy redirects are optional. Content WordPress can already resolve can redirect to its current permalink without site-wide slug guessing.
 
-The plugin is intended for new sites, structured-content sites, or projects that are still defining a permalink policy.
+On an existing site, leave the native post structure unchanged and configure only the custom post types or taxonomies you need.
 
 If your site already has many established slug-based URLs, review existing inbound links, search traffic, social shares, and editorial workflow assumptions before enabling it.
 
@@ -81,7 +81,7 @@ If your site already has many established slug-based URLs, review existing inbou
 * [Plugin page (Japanese)](https://happas.jp/slug-free-permalinks/)
 * [Development repository](https://github.com/1008k/slug-free-permalinks)
 
-Slug-Free Permalinks is completely free to use. If you find it useful, you can [support the project on GitHub Sponsors](https://github.com/sponsors/1008k).
+If you find it useful, you can [support the project on GitHub Sponsors](https://github.com/sponsors/1008k).
 
 Known limitations:
 
@@ -109,16 +109,7 @@ No. Regular posts follow the native structure, and custom post types and taxonom
 
 = Does it redirect every old slug URL? =
 
-No. Slug-Free Permalinks avoids aggressive 404 slug guessing.
-Redirects use content WordPress can already resolve. Previous custom field values are not tracked.
-
-This keeps the plugin lightweight and predictable.
-
-= Why not attempt slug lookups for every 404? =
-
-Performing slug lookups on every 404 can introduce unnecessary database queries and unpredictable behavior.
-
-The plugin prioritizes performance and compatibility with WordPress routing.
+No. Optional redirects cover supported URLs WordPress can resolve. Matched ID routes may redirect outdated secondary identifiers on ordinary GET or HEAD requests in the same language path, excluding feeds, pagination and previews. Arbitrary 404 URLs and previous custom field values are not searched.
 
 = Does it support pages? =
 
@@ -174,9 +165,5 @@ Regular posts using only native tags such as `%post_id%` do not need the plugin.
 * Improve target selection and guidance on the settings screen
 * Refine Polylang language-path handling for more predictable ID URLs
 
-= 1.6.0 =
 
-* Add pre-deactivation guidance for preserving regular post ID URLs
-* Reduce rewrite checks and permalink processing overhead
-
-For the complete release history, see the [English changelog](https://happas.jp/en/slug-free-permalinks/).
+For the complete release history, see the [English changelog](https://github.com/1008k/slug-free-permalinks/blob/main/CHANGELOG.en.md).

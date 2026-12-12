@@ -12,7 +12,7 @@ Changelog: [English](CHANGELOG.en.md) | [Japanese](CHANGELOG.md)
 
 **More flexibility for WordPress permalinks.**
 
-Slug-Free Permalinks extends WordPress's built-in permalink settings for regular posts, custom post types (CPTs) and taxonomies. Combine IDs, slugs and existing custom field values to design URL structures from the familiar `Settings > Permalinks` screen. No separate settings page is needed.
+Slug-Free Permalinks extends WordPress's built-in permalink settings for regular posts, custom post types (CPTs) and taxonomies. Choose supported IDs, slugs and existing custom field values to design URL structures from the familiar `Settings > Permalinks` screen. No separate settings page is needed. Free and open source.
 
 ## Permalink identifiers at a glance
 
@@ -56,7 +56,7 @@ The comparison covers identifiers in human-readable permalink paths using the st
 - Content catalogs: combine an ID with a readable slug (`/books/123-my-book/`)
 - Multilingual sites: use IDs independently of language-specific slugs (`/en/category/45/` with Polylang)
 
-Separate URL identifiers from titles and language-specific slugs. This is particularly useful for new sites and structured content.
+Design URLs independently of titles and language-specific slugs. On an existing site, you can leave the native post structure unchanged and configure only the custom post types or taxonomies you need.
 
 Before changing established URLs, review the impact on inbound links, search traffic, social shares and editorial workflows.
 
@@ -123,7 +123,7 @@ Copy a structure into the corresponding settings field and adapt it to your site
 | ID and slug | `/%taxonomy%/%term_slug%/%term_id%/` | `/category/news/45/` |
 | Term code | `/%taxonomy%/%custom_field%/` | `/product-category/SHIRTS/` |
 
-For individual CPT and taxonomy structures, use a URL namespace before the identifier (a base tag or literal prefix), and include one or more distinct identifier tags, each at most once. ID takes precedence over a custom field, then slug. Separate identifiers with slashes, except ID and slug may share a segment in the exact form `%post_id%-%postname%`, `%postname%-%post_id%`, `%term_id%-%term_slug%` or `%term_slug%-%term_id%`. With legacy redirects enabled, a matched ID route can redirect outdated secondary identifiers to the canonical URL. A missing leading `/` is added when saving. The maximum structure length is 200 bytes. Trailing slashes follow the native WordPress setting; the examples assume matching settings. The live examples use illustrative values and do not validate the structure. Slug tags use the leaf slug rather than its parent path; ambiguous slugs may return 404. Check existing pages and archives for collisions.
+For individual CPT and taxonomy structures, use a URL namespace before the identifier (a base tag or literal prefix), and include one or more distinct identifier tags, each at most once. ID takes precedence over a custom field, then slug. Separate identifiers with slashes, except ID and slug may share a segment in the exact form `%post_id%-%postname%`, `%postname%-%post_id%`, `%term_id%-%term_slug%` or `%term_slug%-%term_id%`. With legacy redirects enabled, a matched ID route can redirect outdated secondary identifiers to the canonical URL on ordinary GET or HEAD requests in the same language path. Feeds, pagination and previews are excluded. `url_to_postid()` requires the canonical path. A missing leading `/` is added when saving. The maximum structure length is 200 bytes. Trailing slashes follow the native WordPress setting; the examples assume matching settings. The live examples use illustrative values and do not validate the structure. Slug tags use the leaf slug rather than its parent path; ambiguous slugs may return 404. Check existing pages and archives for collisions.
 
 ### Avoid unintended changes to other URLs
 
@@ -153,17 +153,7 @@ The plugin focuses on regular posts, custom post types, and taxonomies.
 
 **Does it redirect every old slug URL?**
 
-No. Slug-Free Permalinks intentionally avoids aggressive 404-based slug guessing.
-
-Redirects use content WordPress can already resolve. Unrelated 404 URLs are not searched. Previous custom field values are not tracked.
-
----
-
-**Why doesn't the plugin attempt slug lookups on every 404?**
-
-Performing slug lookups for every 404 request can introduce unnecessary database queries, especially on large sites or when bots crawl invalid URLs.
-
-Slug-Free Permalinks prioritizes performance and reliability over aggressive URL guessing.
+No. Optional redirects cover supported URLs that WordPress can resolve, including outdated secondary identifiers on matched ID routes under the conditions above. The plugin does not search arbitrary 404 URLs or track previous custom field values, avoiding unnecessary database queries.
 
 ---
 
