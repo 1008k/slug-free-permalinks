@@ -1233,7 +1233,7 @@ final class PTID_Permalink_Plugin {
 									<input type="text" class="regular-text code" id="<?php echo esc_attr( $id ); ?>" name="<?php echo esc_attr( self::OPTION_NAME . '[' . $structures . '][' . $name . ']' ); ?>" value="<?php echo esc_attr( $value ); ?>" placeholder="<?php esc_attr_e( 'Default', 'slug-free-permalinks' ); ?>" data-ptid-preview="<?php echo esc_attr( $base ); ?>" data-ptid-type="<?php echo esc_attr( $is_taxonomy ? 'term' : 'post' ); ?>" aria-describedby="<?php echo esc_attr( $id . '-preview' ); ?>" />
 								</p>
 								<p class="description ptid-url-preview" id="<?php echo esc_attr( $id . '-preview' ); ?>" hidden><?php esc_html_e( 'Example URL:', 'slug-free-permalinks' ); ?> <span></span></p>
-								<details <?php echo str_contains( $value, '%custom_field%' ) ? 'open' : ''; ?>>
+								<details class="ptid-field-settings" <?php echo str_contains( $value, '%custom_field%' ) ? 'open' : ''; ?>>
 									<summary><?php esc_html_e( 'Custom field settings', 'slug-free-permalinks' ); ?></summary>
 									<?php $this->render_custom_field_inputs( $id, self::OPTION_NAME . '[' . $fields . '][' . $name . ']', $field, $is_taxonomy, $name ); ?>
 								</details>

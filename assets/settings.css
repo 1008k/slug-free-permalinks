@@ -12,3 +12,35 @@
 .ptid-url-preview {
 	overflow-wrap: anywhere;
 }
+
+.ptid-field-settings {
+	margin-block: 6px 16px;
+}
+
+.ptid-field-settings > summary {
+	display: list-item;
+	width: fit-content;
+	max-width: 100%;
+	box-sizing: border-box;
+	padding: 4px 8px;
+	border: 1px solid #c3c4c7;
+	border-radius: 3px;
+	background: #f6f7f7;
+	color: #2c3338;
+	cursor: pointer;
+}
+
+.ptid-field-settings > summary:hover {
+	border-color: currentColor;
+	background: #fff;
+}
+
+.ptid-field-settings > summary:focus-visible {
+	outline: 2px solid var(--wp-admin-theme-color, #2271b1);
+	outline-offset: 2px;
+}
+
+.ptid-field-settings[open] > .ptid-field-controls {
+	margin-block-start: 6px;
+	padding-inline-start: 8px;
+}
