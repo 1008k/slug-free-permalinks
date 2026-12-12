@@ -5,6 +5,46 @@
   const categoryBase = document.querySelector('input[name="category_base"]');
   const tagBase = document.querySelector('input[name="tag_base"]');
 
+  const nativeField = nativeStructure?.closest('p');
+  const nativePreview = nativeField ? document.createElement('p') : null;
+  if (nativePreview) {
+    nativePreview.id = 'ptid-native-url-preview';
+    nativePreview.className = 'description ptid-url-preview';
+    nativePreview.append(ptidPreview.label + ' ', document.createElement('span'));
+    nativeField.after(nativePreview);
+    const description = nativeStructure.getAttribute('aria-describedby');
+    nativeStructure.setAttribute('aria-describedby', [description, nativePreview.id].filter(Boolean).join(' '));
+  }
+
+  function getNativeStructure() {
+    const selected = document.querySelector('input[name="selection"]:checked');
+    return (selected && selected.value !== 'custom' ? selected.value : nativeStructure?.value ?? '').trim();
+  }
+
+  function expand(value, tags) {
+    return value.replace(/%[^%]+%/g, tag => tags[tag] ?? tag);
+  }
+
+  function updateNative() {
+    if (!nativePreview) return;
+    const structure = getNativeStructure();
+    const tags = {
+      '%year%': '2026', '%monthnum%': '01', '%day%': '02',
+      '%hour%': '12', '%minute%': '30', '%second%': '00',
+      '%post_id%': '123', '%postname%': 'sample-post', '%category%': 'news',
+      '%author%': 'author', '%post_type%': 'post', '%custom_field%': 'ABC-123'
+    };
+    const path = expand(structure, tags).replace(/\/+/g, '/').replace(/^\/+/, '');
+    // Reuse the displayed core base, avoiding a duplicate index.php segment.
+    let base = document.getElementById('permalink-custom')?.textContent.trim().replace(/\/+$/, '') || ptidPreview.home.replace(/\/+$/, '');
+    if (path === 'index.php' || path.startsWith('index.php/')) {
+      base = base.replace(/\/index\.php$/, '');
+    }
+    nativePreview.querySelector('span').textContent = structure
+      ? base + '/' + path
+      : ptidPreview.home + '?p=123';
+  }
+
   function update(input) {
     const preview = document.getElementById(input.getAttribute('aria-describedby'));
     const value = input.value.trim();
@@ -21,17 +61,24 @@
       const tags = term
         ? { '%taxonomy%': base, '%term_id%': '123', '%term_slug%': 'news', '%custom_field%': 'ABC-123' }
         : { '%post_type%': input.dataset.ptidPreview, '%post_id%': '123', '%postname%': 'sample-post', '%custom_field%': 'ABC-123' };
-      const selected = document.querySelector('input[name="selection"]:checked');
-      const structure = selected && selected.value !== 'custom' ? selected.value : nativeStructure?.value ?? '';
-      const path = value.replace(/%[^%]+%/g, tag => tags[tag] ?? tag).replace(/^\/+|\/+$/g, '');
+      const structure = getNativeStructure();
+      const path = expand(value, tags).replace(/^\/+|\/+$/g, '');
       preview.querySelector('span').textContent = ptidPreview.home + path + (path && structure.endsWith('/') ? '/' : '');
     }
     preview.hidden = false;
   }
 
-  const updateAll = () => inputs.forEach(update);
+  const updateAll = () => {
+    updateNative();
+    inputs.forEach(update);
+  };
   inputs.forEach(input => input.addEventListener('input', () => update(input)));
   nativeStructure?.addEventListener('input', updateAll);
+  nativeStructure?.addEventListener('change', updateAll);
+  // Core tag buttons change the input programmatically without an input event.
+  nativeStructure?.closest('.permalink-structure')?.addEventListener('click', event => {
+    if (event.target.closest('.available-structure-tags button')) updateAll();
+  });
   categoryBase?.addEventListener('input', updateAll);
   tagBase?.addEventListener('input', updateAll);
   selection.forEach(input => input.addEventListener('change', updateAll));

@@ -1278,7 +1278,7 @@ final class PTID_Permalink_Plugin {
 		wp_enqueue_script(
 			'ptid-permalink-settings',
 			plugins_url( 'assets/settings.js', __FILE__ ),
-			array(),
+			array( 'common' ),
 			self::PLUGIN_VERSION,
 			array(
 				'strategy'  => 'defer',
@@ -1290,6 +1290,7 @@ final class PTID_Permalink_Plugin {
 			'ptidPreview',
 			array(
 				'home'    => trailingslashit( home_url() ),
+				'label'   => __( 'Example URL:', 'slug-free-permalinks' ),
 				'default' => __( 'Use the default WordPress URL.', 'slug-free-permalinks' ),
 			)
 		);
