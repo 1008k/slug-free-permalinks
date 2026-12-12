@@ -40,6 +40,7 @@ The comparison covers identifiers in human-readable permalink paths using the st
 - Select `%post_type%` or `%custom_field%` from the native available tags to use a post type name or custom field in regular post URLs
 - Set an individual URL structure for each supported public custom post type or taxonomy using IDs, slugs or existing custom fields
 - Preview regular post, CPT and taxonomy URL structures as you type
+- Insert or remove structure tags using buttons next to each input
 - Optionally redirect supported legacy URLs
 - Preserve language paths exposed by Polylang for plugin-managed routes
 

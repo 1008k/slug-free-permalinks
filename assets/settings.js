@@ -68,6 +68,41 @@
     preview.hidden = false;
   }
 
+  document.querySelectorAll('[data-ptid-target]').forEach(group => {
+    const input = document.getElementById(group.dataset.ptidTarget);
+    if (!input) return;
+    const buttons = group.querySelectorAll('[data-ptid-tag]');
+    const sync = () => buttons.forEach(button => {
+      const used = input.value.includes(button.dataset.ptidTag);
+      button.classList.toggle('active', used);
+      button.setAttribute('aria-pressed', String(used));
+    });
+    let focused = false;
+    input.addEventListener('focus', () => { focused = true; }, { once: true });
+    input.addEventListener('input', sync);
+    buttons.forEach(button => button.addEventListener('click', () => {
+      const tag = button.dataset.ptidTag;
+      const value = input.value;
+      if (value.includes(tag)) {
+        // Remove the tag and one adjacent slash, preserving other literal separators.
+        const start = value.indexOf(tag);
+        const end = start + tag.length;
+        let next = value.slice(0, start) + value.slice(end + (value[end] === '/' ? 1 : 0));
+        if (next === '/') next = '';
+        input.value = next;
+      } else {
+        const start = focused ? input.selectionStart ?? value.length : value.length;
+        const end = focused ? input.selectionEnd ?? start : start;
+        const before = value.slice(0, start);
+        const after = value.slice(end);
+        const insertion = (before.endsWith('/') ? '' : '/') + tag + (after.startsWith('/') ? '' : '/');
+        input.setRangeText(insertion, start, end, 'end');
+      }
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }));
+    sync();
+  });
+
   const updateAll = () => {
     updateNative();
     inputs.forEach(update);

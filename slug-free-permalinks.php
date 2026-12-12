@@ -1213,8 +1213,8 @@ final class PTID_Permalink_Plugin {
 							$is_taxonomy = 'taxonomies' === $group;
 							$structures  = $is_taxonomy ? 'term_structures' : 'post_structures';
 							$fields      = $is_taxonomy ? 'term_fields' : 'custom_fields';
+							$tags        = $is_taxonomy ? array( '%taxonomy%', '%term_id%', '%term_slug%', '%custom_field%' ) : array( '%post_type%', '%post_id%', '%postname%', '%custom_field%' );
 							?>
-							<p class="description"><code><?php echo esc_html( $is_taxonomy ? '%taxonomy% %term_id% %term_slug% %custom_field%' : '%post_type% %post_id% %postname% %custom_field%' ); ?></code></p>
 							<?php foreach ( $objects as $name => $object ) : ?>
 								<?php
 								$field = $settings[ $fields ][ $name ] ?? array();
@@ -1233,6 +1233,12 @@ final class PTID_Permalink_Plugin {
 									<input type="text" class="regular-text code" id="<?php echo esc_attr( $id ); ?>" name="<?php echo esc_attr( self::OPTION_NAME . '[' . $structures . '][' . $name . ']' ); ?>" value="<?php echo esc_attr( $value ); ?>" placeholder="<?php esc_attr_e( 'Default', 'slug-free-permalinks' ); ?>" data-ptid-preview="<?php echo esc_attr( $base ); ?>" data-ptid-type="<?php echo esc_attr( $is_taxonomy ? 'term' : 'post' ); ?>" aria-describedby="<?php echo esc_attr( $id . '-preview' ); ?>" />
 								</p>
 								<p class="description ptid-url-preview" id="<?php echo esc_attr( $id . '-preview' ); ?>" hidden><?php esc_html_e( 'Example URL:', 'slug-free-permalinks' ); ?> <span></span></p>
+								<fieldset class="ptid-structure-tags hide-if-no-js" data-ptid-target="<?php echo esc_attr( $id ); ?>">
+									<legend><?php esc_html_e( 'Available tags:' ); ?></legend>
+									<?php foreach ( $tags as $tag ) : ?>
+										<button type="button" class="button button-secondary" data-ptid-tag="<?php echo esc_attr( $tag ); ?>" aria-controls="<?php echo esc_attr( $id ); ?>" aria-pressed="<?php echo str_contains( $value, $tag ) ? 'true' : 'false'; ?>"><?php echo esc_html( $tag ); ?></button>
+									<?php endforeach; ?>
+								</fieldset>
 								<details class="ptid-field-settings" <?php echo str_contains( $value, '%custom_field%' ) ? 'open' : ''; ?>>
 									<summary><?php esc_html_e( 'Custom field settings', 'slug-free-permalinks' ); ?></summary>
 									<?php $this->render_custom_field_inputs( $id, self::OPTION_NAME . '[' . $fields . '][' . $name . ']', $field, $is_taxonomy, $name ); ?>
