@@ -10,9 +10,9 @@ WordPress.org: [Plugin directory](https://wordpress.org/plugins/slug-free-permal
 
 Changelog: [English](CHANGELOG.en.md) | [Japanese](CHANGELOG.md)
 
-**More control over WordPress permalinks, within the native settings screen.**
+**More flexibility for WordPress permalinks.**
 
-Slug-Free Permalinks extends WordPress's built-in permalink settings for regular posts, custom post types (CPTs) and taxonomies. Choose IDs, slugs or existing custom field values as identifiers, and configure URL structures from the familiar `Settings > Permalinks` screen.
+Slug-Free Permalinks extends WordPress's built-in permalink settings for regular posts, custom post types (CPTs) and taxonomies. Combine IDs, slugs and existing custom field values to design URL structures from the familiar `Settings > Permalinks` screen. No separate settings page is needed.
 
 ## Permalink identifiers at a glance
 
@@ -43,6 +43,8 @@ The comparison covers identifiers in human-readable permalink paths using the st
 - Set an individual URL structure for each supported public custom post type or taxonomy using IDs, slugs or existing custom fields
 - Preview regular post, CPT and taxonomy URL structures as you type
 - Insert or remove structure tags using buttons next to each input
+- Reuse existing field values without creating or editing custom fields
+- No custom database tables or arbitrary 404 slug guessing
 - Optionally redirect supported legacy URLs
 - Preserve language paths exposed by Polylang for plugin-managed routes
 
@@ -51,7 +53,8 @@ The comparison covers identifiers in human-readable permalink paths using the st
 - Blogs: use post IDs to reduce editorial slug management (`/post/123/`)
 - Product catalogs: reuse existing product codes (`/product/ABC-123/`)
 - Taxonomy archives: identify categories or tags by ID (`/category/45/`)
-- Structured content: define consistent URL structures for each post type or taxonomy
+- Content catalogs: combine an ID with a readable slug (`/books/123-my-book/`)
+- Multilingual sites: use IDs independently of language-specific slugs (`/en/category/45/` with Polylang)
 
 Separate URL identifiers from titles and language-specific slugs. This is particularly useful for new sites and structured content.
 
