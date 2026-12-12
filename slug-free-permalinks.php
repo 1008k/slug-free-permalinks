@@ -661,8 +661,9 @@ final class PTID_Permalink_Plugin {
 	/**
 	 * Resolves a matched identifier and verifies its canonical path.
 	 *
-	 * @param array  $matched Matched rewrite variables.
-	 * @param string $request Path relative to site home.
+	 * @param array      $matched Matched rewrite variables.
+	 * @param string     $request Path relative to site home.
+	 * @param array|null $request_vars Current request query variables, or null for strict URL lookup.
 	 * @return int Resolved post ID.
 	 */
 	private function resolve_matched_identifier( array $matched, string $request, ?array $request_vars = null ): int {
@@ -1753,13 +1754,15 @@ final class PTID_Permalink_Plugin {
 		$priority = array( $tags[0], '%custom_field%', $tags[1] );
 		$primary  = array_values( array_intersect( $priority, $used ) );
 
-		return $this->compiled_routes[ $key ] = array(
+		$this->compiled_routes[ $key ] = array(
 			'prefix'    => $prefix,
 			'suffix'    => $suffix,
 			'tag'       => $primary[0],
 			'tags'      => $used,
 			'structure' => $expanded,
 		);
+
+		return $this->compiled_routes[ $key ];
 	}
 
 	/**
