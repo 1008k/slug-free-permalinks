@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Slug-Free Permalinks
  * Plugin URI: https://happas.jp/en/slug-free-permalinks/
- * Description: Use ID-based permalinks for selected post types and taxonomies without managing slugs.
+ * Description: Extend WordPress permalink settings with IDs, slugs and custom fields for posts, custom post types and taxonomies.
  * Version: 2.0.0-beta
  * Requires at least: 6.4
  * Requires PHP: 8.2
@@ -946,7 +946,19 @@ final class PTID_Permalink_Plugin {
 		if ( null !== $native_structure && '' !== $native_structure ) {
 			$native_structure = preg_replace( '#/+#', '/', '/' . str_replace( '#', '', $native_structure ) );
 		}
-		$settings = $this->validate_settings( $input, $native_structure );
+		$taxonomy_bases = array();
+		foreach ( array( 'category' => 'category_base', 'post_tag' => 'tag_base' ) as $taxonomy => $option ) {
+			if ( ! isset( $_POST[ $option ] ) || ! is_string( $_POST[ $option ] ) ) {
+				continue;
+			}
+			$base = wp_unslash( $_POST[ $option ] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Core option sanitizer below.
+			if ( ! empty( $base ) ) {
+				$prefix = is_multisite() && ! is_subdomain_install() && is_main_site() ? '/blog' : '';
+				$base   = $prefix . preg_replace( '#/+#', '/', '/' . str_replace( '#', '', $base ) );
+			}
+			$taxonomy_bases[ $taxonomy ] = sanitize_option( $option, $base );
+		}
+		$settings = $this->validate_settings( $input, $native_structure, $taxonomy_bases );
 		if ( null === $settings || ! $this->store_settings( $settings ) ) {
 			if ( ! get_settings_errors( self::OPTION_NAME ) ) {
 				add_settings_error( self::OPTION_NAME, 'ptid_save_failed', __( 'Could not save permalink settings.', 'slug-free-permalinks' ) );
@@ -1058,9 +1070,10 @@ final class PTID_Permalink_Plugin {
 	 *
 	 * @param mixed       $input            Submitted setting value.
 	 * @param string|null $native_structure Submitted native structure.
+	 * @param array       $taxonomy_bases   Submitted native taxonomy bases.
 	 * @return array|null Valid settings, or null on rejection.
 	 */
-	private function validate_settings( $input, ?string $native_structure ): ?array {
+	private function validate_settings( $input, ?string $native_structure, array $taxonomy_bases = array() ): ?array {
 		$previous = $this->get_settings();
 		if ( ! is_array( $input ) ) {
 			return null;
@@ -1104,7 +1117,7 @@ final class PTID_Permalink_Plugin {
 					unset( $input[ $group ][ $name ], $input[ $fields ][ $name ] );
 					continue;
 				}
-				$route = is_string( $value ) ? $this->compile_content_structure( $value, $name, $taxonomy ) : null;
+				$route = is_string( $value ) ? $this->compile_content_structure( $value, $name, $taxonomy, $taxonomy_bases ) : null;
 				if ( null === $route ) {
 					add_settings_error( self::OPTION_NAME, 'ptid_invalid_structure', __( 'Enter a valid permalink structure containing one identifier tag and a fixed prefix.', 'slug-free-permalinks' ) );
 					return null;
@@ -1120,7 +1133,7 @@ final class PTID_Permalink_Plugin {
 				$input[ $types ][] = $name;
 			}
 		}
-		$settings               = $this->normalize_settings( $input );
+		$settings               = $this->normalize_settings( $input, $taxonomy_bases );
 		$settings['post_types'] = array_values( array_diff( $settings['post_types'], array( 'post' ) ) );
 		// Keep the old route if the automatic migration could not be persisted.
 		if ( in_array( 'post', $previous['post_types'], true ) ) {
@@ -1144,7 +1157,7 @@ final class PTID_Permalink_Plugin {
 			'term_structures' => true,
 		) as $group => $taxonomy ) {
 			foreach ( $settings[ $group ] ?? array() as $name => $value ) {
-				$route = $this->compile_content_structure( $value, $name, $taxonomy );
+				$route = $this->compile_content_structure( $value, $name, $taxonomy, $taxonomy_bases );
 				foreach ( $routes as $other ) {
 					// Conservatively reject routes with overlapping literal prefixes and suffixes.
 					$prefix_overlap = str_starts_with( $route['prefix'], $other['prefix'] ) || str_starts_with( $other['prefix'], $route['prefix'] );
@@ -1158,7 +1171,7 @@ final class PTID_Permalink_Plugin {
 			}
 		}
 
-		$conflicts = $this->get_route_slug_conflicts( $settings['post_types'], $settings['taxonomies'] );
+		$conflicts = $this->get_route_slug_conflicts( $settings['post_types'], $settings['taxonomies'], $taxonomy_bases );
 
 		if ( array() !== $conflicts ) {
 			$this->add_route_slug_conflict_errors( $conflicts );
@@ -1600,13 +1613,14 @@ final class PTID_Permalink_Plugin {
 	/**
 	 * Returns the rewrite slug used for a taxonomy's public URL.
 	 *
-	 * @param string $taxonomy Taxonomy name.
+	 * @param string $taxonomy       Taxonomy name.
+	 * @param array  $taxonomy_bases Pending native taxonomy bases.
 	 * @return string Route slug.
 	 */
-	private function get_taxonomy_route_slug( string $taxonomy ): string {
+	private function get_taxonomy_route_slug( string $taxonomy, array $taxonomy_bases = array() ): string {
 		// Core updates these options independently of taxonomy registration.
 		if ( 'category' === $taxonomy || 'post_tag' === $taxonomy ) {
-			$base = trim( (string) get_option( 'category' === $taxonomy ? 'category_base' : 'tag_base' ), '/' );
+			$base = trim( (string) ( $taxonomy_bases[ $taxonomy ] ?? get_option( 'category' === $taxonomy ? 'category_base' : 'tag_base' ) ), '/' );
 			return '' !== $base ? $base : ( 'category' === $taxonomy ? 'category' : 'tag' );
 		}
 
@@ -1635,11 +1649,12 @@ final class PTID_Permalink_Plugin {
 	 * @param string $structure Requested structure.
 	 * @param string $name      Registered content type name.
 	 * @param bool   $taxonomy  Whether the type is a taxonomy.
+	 * @param array  $taxonomy_bases Pending native taxonomy bases.
 	 * @return array|null Compiled structure, or null for unsupported input.
 	 */
-	private function compile_content_structure( string $structure, string $name, bool $taxonomy ): ?array {
+	private function compile_content_structure( string $structure, string $name, bool $taxonomy, array $taxonomy_bases = array() ): ?array {
 		$base_tag = $taxonomy ? '%taxonomy%' : '%post_type%';
-		$base     = $taxonomy ? $this->get_taxonomy_route_slug( $name ) : $this->get_post_type_route_slug( $name );
+		$base     = $taxonomy ? $this->get_taxonomy_route_slug( $name, $taxonomy_bases ) : $this->get_post_type_route_slug( $name );
 		$tags     = $taxonomy ? array( '%term_id%', '%term_slug%', '%custom_field%' ) : array( '%post_id%', '%postname%', '%custom_field%' );
 
 		if ( strlen( $structure ) > 200 || ! str_starts_with( $structure, '/' ) || str_contains( $structure, '//' ) ) {
@@ -1706,9 +1721,10 @@ final class PTID_Permalink_Plugin {
 	 *
 	 * @param array $post_types Enabled post type names.
 	 * @param array $taxonomies Enabled taxonomy names.
+	 * @param array $taxonomy_bases Pending native taxonomy bases.
 	 * @return array Conflicts keyed by rewrite slug.
 	 */
-	private function get_route_slug_conflicts( array $post_types, array $taxonomies ): array {
+	private function get_route_slug_conflicts( array $post_types, array $taxonomies, array $taxonomy_bases = array() ): array {
 		$routes = array();
 
 		foreach ( $post_types as $post_type ) {
@@ -1716,7 +1732,7 @@ final class PTID_Permalink_Plugin {
 		}
 
 		foreach ( $taxonomies as $taxonomy ) {
-			$routes[ $this->get_taxonomy_route_slug( $taxonomy ) ][] = $taxonomy;
+			$routes[ $this->get_taxonomy_route_slug( $taxonomy, $taxonomy_bases ) ][] = $taxonomy;
 		}
 
 		return array_filter(
@@ -1809,9 +1825,10 @@ final class PTID_Permalink_Plugin {
 	 * Normalizes a settings array against available content types.
 	 *
 	 * @param array $settings Settings to normalize.
+	 * @param array $taxonomy_bases Pending native taxonomy bases.
 	 * @return array Normalized settings.
 	 */
-	private function normalize_settings( array $settings ): array {
+	private function normalize_settings( array $settings, array $taxonomy_bases = array() ): array {
 		$defaults = self::default_settings();
 
 		$normalized = array(
@@ -1861,14 +1878,14 @@ final class PTID_Permalink_Plugin {
 					continue;
 				}
 				if ( null === $value ) {
-					$base  = $taxonomy ? $this->get_taxonomy_route_slug( $name ) : $this->get_post_type_route_slug( $name );
+					$base  = $taxonomy ? $this->get_taxonomy_route_slug( $name, $taxonomy_bases ) : $this->get_post_type_route_slug( $name );
 					$tag   = isset( $fields[ $name ] ) ? '%custom_field%' : ( $taxonomy ? '%term_id%' : '%post_id%' );
 					$value = '/' . $base . ( 'hyphen' === $normalized['structure'] ? '-' : '/' ) . $tag;
 				}
 				if ( ! is_string( $value ) ) {
 					continue;
 				}
-				$route = $this->compile_content_structure( $value, $name, $taxonomy );
+				$route = $this->compile_content_structure( $value, $name, $taxonomy, $taxonomy_bases );
 				if ( null !== $route && ( '%custom_field%' !== $route['tag'] || isset( $fields[ $name ] ) ) ) {
 					$normalized[ $group ][ $name ] = $value;
 				}

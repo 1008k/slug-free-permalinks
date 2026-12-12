@@ -16,8 +16,8 @@ msgstr ""
 msgid "Slug-Free Permalinks"
 msgstr "Slug-Free Permalinks"
 
-msgid "Use ID-based permalinks for selected post types and taxonomies without managing slugs."
-msgstr "選択した投稿タイプとタクソノミーで、スラッグを管理せずにIDベースのパーマリンクを利用できます。"
+msgid "Extend WordPress permalink settings with IDs, slugs and custom fields for posts, custom post types and taxonomies."
+msgstr "WordPress標準のパーマリンク設定を拡張し、通常投稿・カスタム投稿タイプ・タクソノミーのURLにID、スラッグ、カスタムフィールドを利用できます。"
 
 msgid "%s (Post type name, for example post.)"
 msgstr "%s（投稿タイプ名。例: post）"

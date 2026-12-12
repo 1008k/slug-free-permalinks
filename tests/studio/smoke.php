@@ -465,6 +465,8 @@ ptid_studio_assert_same( '/%taxonomy%-%term_id%', $accepted_settings['term_struc
 ptid_studio_assert_same( '/%taxonomy%-%term_id%', $accepted_settings['term_structures']['post_tag'] ?? '', 'Tag structure must accept a missing leading slash.' );
 
 $validate_submission = new ReflectionMethod( PTID_Permalink_Plugin::class, 'validate_settings' );
+ptid_studio_assert_same( null, $validate_submission->invoke( $settings_validator, $submitted_settings, '/news/%post_id%', array( 'category' => 'shared', 'post_tag' => 'shared' ) ), 'Pending category and tag bases must be checked for collisions before saving.' );
+ptid_studio_assert_same( true, is_array( $validate_submission->invoke( $settings_validator, $submitted_settings, '/news/%post_id%', array( 'category' => 'topics', 'post_tag' => 'labels' ) ) ), 'Distinct pending taxonomy bases must be accepted.' );
 ptid_studio_assert_same( null, $validate_submission->invoke( $settings_validator, $submitted_settings, '/catalog/%post_id%' ), 'Rejected combined settings must be distinguishable from an unchanged valid submission.' );
 ptid_studio_assert_same( null, $validate_submission->invoke( $settings_validator, array(), '/entry/%custom_field%/' ), 'Native custom field structure must require a field name.' );
 ptid_studio_assert_same( true, is_array( $validate_submission->invoke( $settings_validator, array(), '/news/%post_id%' ) ), 'Unchanged valid submission must not be rejected.' );

@@ -155,7 +155,9 @@ Regular posts using only native tags such as `%post_id%` do not need the plugin.
 * Back up before upgrading and verify post, term and archive URLs afterward; URLs that inherit the WordPress permalink prefix may change
 * Plugin-specific tags require the plugin; switch to native tags before deactivation
 * Replace the shared format selector with individual structures for custom post types and taxonomies, including post and term IDs, slugs and existing custom fields
-* Show live example URLs for individual structures and label fallback identifiers with their corresponding tags
+* Preview regular post, CPT and taxonomy URLs in real time and edit structures using tag buttons
+* Choose existing custom field names from suggestions and see corresponding tags on fallback identifiers
+* Tested with WordPress 7.2
 * Limit optional legacy redirects to URLs WordPress can already resolve; remove alternate slash or hyphen format lookup for unresolved URLs
 
 = 1.8.0 =

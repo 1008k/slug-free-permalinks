@@ -10,7 +10,9 @@ Slug-Free Permalinks 2.0 shifts from providing ID-based URLs to extending the na
 - Add `%post_type%` and `%custom_field%` to the available tags for regular posts, allowing post type names and existing custom field values in URLs.
 - Use `%post_type%` at the start of a structure to avoid adding a literal prefix to other URLs, such as author archives.
 - Replace the shared format selector with individual structures using post and term IDs, slugs and existing custom fields. Legacy selections migrate to equivalent individual structures.
-- Show live example URLs for individual structures and label fallback identifiers with their corresponding tags.
+- Preview regular post, CPT and taxonomy URLs in real time and edit structures using tag buttons.
+- Choose existing custom field names from suggestions and see corresponding tags on fallback identifiers.
+- Tested with WordPress 7.2.
 
 ### Breaking changes and upgrade notes
 

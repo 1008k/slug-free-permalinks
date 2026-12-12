@@ -12,7 +12,7 @@ return array(
     'language' => 'ja',
     'messages' => array(
         'Slug-Free Permalinks' => 'Slug-Free Permalinks',
-        'Use ID-based permalinks for selected post types and taxonomies without managing slugs.' => '選択した投稿タイプとタクソノミーで、スラッグを管理せずにIDベースのパーマリンクを利用できます。',
+        'Extend WordPress permalink settings with IDs, slugs and custom fields for posts, custom post types and taxonomies.' => 'WordPress標準のパーマリンク設定を拡張し、通常投稿・カスタム投稿タイプ・タクソノミーのURLにID、スラッグ、カスタムフィールドを利用できます。',
         '%s (Post type name, for example post.)' => '%s（投稿タイプ名。例: post）',
         '%s (Value of the custom field configured below.)' => '%s（下記で設定したカスタムフィールドの値）',
         'Could not save permalink settings.' => 'パーマリンク設定を保存できませんでした。',

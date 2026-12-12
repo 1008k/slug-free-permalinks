@@ -84,10 +84,17 @@
       const tag = button.dataset.ptidTag;
       const value = input.value;
       if (value.includes(tag)) {
-        // Remove the tag and one adjacent slash, preserving other literal separators.
         const start = value.indexOf(tag);
         const end = start + tag.length;
-        let next = value.slice(0, start) + value.slice(end + (value[end] === '/' ? 1 : 0));
+        let before = value.slice(0, start);
+        let after = value.slice(end);
+        // Remove one adjacent separator, including a hyphen when it joins tags.
+        if (/^[/-]/.test(after)) {
+          after = after.slice(1);
+        } else if (/[/-]$/.test(before) && before.length > 1) {
+          before = before.slice(0, -1);
+        }
+        let next = before + after;
         if (next === '/') next = '';
         input.value = next;
       } else {
@@ -97,6 +104,10 @@
         const after = value.slice(end);
         const insertion = (before.endsWith('/') ? '' : '/') + tag + (after.startsWith('/') ? '' : '/');
         input.setRangeText(insertion, start, end, 'end');
+      }
+      if (tag === '%custom_field%' && input.value.includes(tag)) {
+        const details = group.nextElementSibling;
+        if (details?.matches('details.ptid-field-settings')) details.open = true;
       }
       input.dispatchEvent(new Event('input', { bubbles: true }));
     }));
