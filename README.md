@@ -178,7 +178,7 @@ Regular posts using only standard WordPress tags, such as `%post_id%`, do not re
 ## Requirements
 
 - WordPress 6.4 or later
-- Tested through WordPress 7.1
+- Tested through WordPress 7.2
 - PHP 8.2 or later
 
 These are the supported minimum versions. Older WordPress and PHP releases are outside the support scope.

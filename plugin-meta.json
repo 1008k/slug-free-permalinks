@@ -4,7 +4,7 @@
   "slug": "slug-free-permalinks",
   "version": "2.0.0-beta",
   "requiresAtLeast": "6.4",
-  "testedUpTo": "7.1",
+  "testedUpTo": "7.2",
   "requiresPhp": "8.2",
   "pluginUri": "https://happas.jp/en/slug-free-permalinks/",
   "pluginPageEnglish": "https://happas.jp/en/slug-free-permalinks/",
