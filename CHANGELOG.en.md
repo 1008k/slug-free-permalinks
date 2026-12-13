@@ -15,7 +15,6 @@ Slug-Free Permalinks 2.0 shifts from providing ID-based URLs to extending the na
 - Update compatibility metadata for WordPress 7.2 (tested).
 - Combine ID, slug and custom field tags in individual CPT and taxonomy structures.
 - Preserve permalink structures and custom field settings for temporarily unavailable content types.
-- Add an optional sponsorship link to the Plugins screen and keep website, review and sponsorship links in the permalink settings introduction.
 
 ### Breaking changes and upgrade notes
 

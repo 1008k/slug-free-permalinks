@@ -150,7 +150,6 @@ Regular posts using only native tags such as `%post_id%` do not need the plugin.
 * Preview regular post, CPT and taxonomy URLs in real time and edit structures using tag buttons
 * Choose existing custom field names from suggestions and see corresponding tags on fallback identifiers
 * Preserve saved structures and custom field settings when a content type is temporarily unavailable
-* Add website, review and sponsorship links to the settings introduction and a sponsorship link to the Plugins screen
 * Tested with WordPress 7.2
 * Limit optional legacy redirects to supported URLs WordPress can resolve and outdated secondary identifiers on matched ID routes; remove alternate slash or hyphen format lookup for unresolved URLs
 
