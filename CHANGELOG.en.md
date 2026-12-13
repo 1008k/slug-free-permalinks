@@ -22,7 +22,7 @@ Slug-Free Permalinks 2.0 shifts from providing ID-based URLs to extending the na
 - If v1 ID-based URLs were enabled for regular posts, the first administrative request after upgrading automatically migrates them to an equivalent custom structure, replacing the existing WordPress permalink structure.
 - Depending on the previous structure, URLs that inherit the WordPress permalink prefix, including author archives, custom post types and taxonomies, may change.
 - Structures using plugin-specific tags require the plugin. Switch to a structure using only native tags before deactivation and check the impact on existing URLs.
-- Limit legacy redirects to URLs WordPress can already resolve; remove alternate slash or hyphen format lookup for unresolved URLs.
+- Limit optional legacy redirects to supported URLs WordPress can resolve and outdated secondary identifiers on matched ID routes; remove alternate slash or hyphen format lookup for unresolved URLs.
 
 Back up your site before upgrading and verify post, term and archive URLs afterward.
 
