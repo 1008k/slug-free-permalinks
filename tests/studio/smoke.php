@@ -438,10 +438,20 @@ ptid_studio_assert_same(
 // Unavailable content types retain their settings even when other settings are saved.
 $inactive_settings = array(
 	'redirect_legacy' => false,
-	'custom_fields'   => array( 'studio_book' => array( 'key' => '_studio_identifier', 'fallback' => 'slug' ) ),
+	'custom_fields'   => array(
+		'studio_book' => array(
+			'key'      => '_studio_identifier',
+			'fallback' => 'slug',
+		),
+	),
 	'post_structures' => array( 'studio_book' => '/%post_type%/%custom_field%' ),
 	'term_structures' => array( 'studio_genre' => '/%taxonomy%/%custom_field%' ),
-	'term_fields'     => array( 'studio_genre' => array( 'key' => '_studio_term_identifier', 'fallback' => 'id' ) ),
+	'term_fields'     => array(
+		'studio_genre' => array(
+			'key'      => '_studio_term_identifier',
+			'fallback' => 'id',
+		),
+	),
 );
 update_option( $settings_option, $inactive_settings );
 unregister_taxonomy( 'studio_genre' );
@@ -452,7 +462,7 @@ ptid_studio_assert_same( $inactive_settings, get_option( $settings_option ), 'Un
 $inactive_runtime = $get_settings->invoke( $inactive_plugin );
 ptid_studio_assert_same( array(), $inactive_runtime['post_types'], 'Unavailable post types must not be active.' );
 ptid_studio_assert_same( array(), $inactive_runtime['taxonomies'], 'Unavailable taxonomies must not be active.' );
-$store_settings = new ReflectionMethod( PTID_Permalink_Plugin::class, 'store_settings' );
+$store_settings                      = new ReflectionMethod( PTID_Permalink_Plugin::class, 'store_settings' );
 $inactive_runtime['redirect_legacy'] = true;
 ptid_studio_assert_same( true, $store_settings->invoke( $inactive_plugin, $inactive_runtime ), 'Saving other settings must succeed.' );
 $inactive_settings['redirect_legacy'] = true;

@@ -1066,7 +1066,7 @@ final class PTID_Permalink_Plugin {
 			if ( 0 !== strcmp( $structure, (string) get_option( 'permalink_structure' ) ) ) {
 				return;
 			}
-			$normalized['post_types'] = array_values( array_diff( $normalized['post_types'], array( 'post' ) ) );
+			$normalized['post_types']               = array_values( array_diff( $normalized['post_types'], array( 'post' ) ) );
 			$this->native_migration_pending_refresh = true;
 			delete_option( self::REWRITE_SIGNATURE_OPTION );
 		}
@@ -1087,7 +1087,7 @@ final class PTID_Permalink_Plugin {
 		unset( $stored['post_types'], $stored['taxonomies'], $stored['structure'] );
 		$stored['post_structures'] = $settings['post_structures'] ?? array();
 		$stored['term_structures'] = $settings['term_structures'] ?? array();
-		$stored = $this->preserve_unavailable_settings( $stored, $previous );
+		$stored                    = $this->preserve_unavailable_settings( $stored, $previous );
 		if ( in_array( 'post', $settings['post_types'], true ) ) {
 			$stored['post_types'][] = 'post';
 			$stored['structure']    = $settings['structure'];
@@ -1144,9 +1144,9 @@ final class PTID_Permalink_Plugin {
 				array_flip( $inactive_names )
 			);
 			foreach ( $legacy as $name ) {
-				$base      = $taxonomy ? '%taxonomy%' : '%post_type%';
-				$tag       = isset( $inactive_fields[ $name ] ) ? '%custom_field%' : ( $taxonomy ? '%term_id%' : '%post_id%' );
-				$separator = 'hyphen' === $this->sanitize_structure( $previous['structure'] ?? 'slash' ) ? '-' : '/';
+				$base              = $taxonomy ? '%taxonomy%' : '%post_type%';
+				$tag               = isset( $inactive_fields[ $name ] ) ? '%custom_field%' : ( $taxonomy ? '%term_id%' : '%post_id%' );
+				$separator         = 'hyphen' === $this->sanitize_structure( $previous['structure'] ?? 'slash' ) ? '-' : '/';
 				$inactive[ $name ] = '/' . $base . $separator . $tag;
 			}
 			foreach ( $inactive as $name => $value ) {
