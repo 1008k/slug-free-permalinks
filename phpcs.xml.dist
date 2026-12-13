@@ -13,7 +13,7 @@
     <exclude-pattern>dist/*</exclude-pattern>
     <exclude-pattern>languages/*.l10n.php</exclude-pattern>
 
-    <config name="minimum_supported_wp_version" value="5.8"/>
+    <config name="minimum_supported_wp_version" value="6.4"/>
 
     <rule ref="WordPress"/>
 

@@ -11,7 +11,13 @@ on:
       - 'plugin-meta.json'
       - 'README.md'
       - 'README-ja.md'
-      - 'scripts/**'
+      - 'readme.txt'
+      - 'slug-free-permalinks.php'
+      - 'languages/**'
+      - 'assets/**'
+      - 'uninstall.php'
+      - 'LICENSE'
+      - 'scripts/*.mjs'
       - 'tests/scripts/**'
       - '.github/workflows/release-tooling.yml'
       - '.github/workflows/release.yml'
@@ -31,16 +37,18 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
           node-version: 24
 
-      - name: Test release tooling
-        run: node --test tests/scripts/*.test.mjs
-
       - name: Verify synchronized metadata is committed
         run: |
           node scripts/sync-meta.mjs
           git diff --exit-code -- slug-free-permalinks.php readme.txt README.md README-ja.md languages/
+
+      - name: Test release tooling
+        run: node --test tests/scripts/*.test.mjs

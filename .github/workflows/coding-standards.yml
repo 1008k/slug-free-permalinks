@@ -12,6 +12,7 @@ on:
       - 'composer.json'
       - 'composer.lock'
       - 'phpcs.xml*'
+      - 'plugin-meta.json'
       - '.github/workflows/coding-standards.yml'
   workflow_dispatch:
     inputs:
@@ -94,6 +95,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
           persist-credentials: true
 
       - name: Read PHP requirement
@@ -124,6 +126,7 @@ jobs:
       - name: Commit formatting fixes and dispatch checks
         env:
           TARGET_BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          BASE_REF: ${{ github.event.pull_request.base.sha || 'origin/main' }}
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
@@ -144,7 +147,10 @@ jobs:
           git push origin "HEAD:refs/heads/$TARGET_BRANCH"
           # GITHUB_TOKEN pushes do not trigger ordinary workflow runs.
           gh workflow run coding-standards.yml --ref "$TARGET_BRANCH"
-          gh workflow run release-tooling.yml --ref "$TARGET_BRANCH"
+          # Match the Release Tooling paths on the full branch diff, not only the formatting commit.
+          if [[ -n "$(git diff --name-only "$BASE_REF...HEAD" -- plugin-meta.json README.md README-ja.md readme.txt slug-free-permalinks.php languages/ assets/ uninstall.php LICENSE 'scripts/*.mjs' tests/scripts/ .github/workflows/release-tooling.yml .github/workflows/release.yml)" ]]; then
+            gh workflow run release-tooling.yml --ref "$TARGET_BRANCH"
+          fi
 
       - name: Verify formatting
         run: composer check
@@ -155,11 +161,13 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      actions: write
 
     steps:
       - name: Check out selected branch
         uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: true
 
       - name: Read PHP requirement
@@ -181,6 +189,8 @@ jobs:
       - name: Commit updated lockfile
         env:
           TARGET_BRANCH: ${{ github.ref_name }}
+          BASE_REF: origin/main
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -193,3 +203,7 @@ jobs:
           git add -- composer.lock
           git commit -m "Update Composer development dependencies"
           git push origin "HEAD:refs/heads/$TARGET_BRANCH"
+          gh workflow run coding-standards.yml --ref "$TARGET_BRANCH"
+          if [[ -n "$(git diff --name-only "$BASE_REF...HEAD" -- plugin-meta.json README.md README-ja.md readme.txt slug-free-permalinks.php languages/ assets/ uninstall.php LICENSE 'scripts/*.mjs' tests/scripts/ .github/workflows/release-tooling.yml .github/workflows/release.yml)" ]]; then
+            gh workflow run release-tooling.yml --ref "$TARGET_BRANCH"
+          fi
