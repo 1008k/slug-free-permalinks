@@ -15,7 +15,8 @@ Thanks for contributing to Slug-Free Permalinks.
 ## Repository Layout
 
 - Source files live at the repository root.
-- Product behavior and constraints are documented in `docs/project-spec.md`.
+- Product behavior and constraints are documented in [docs/project-spec.md](docs/project-spec.md).
+- Major design decisions and their rationale are recorded in [docs/project-history.md](docs/project-history.md). Routine changes remain in pull requests and changelogs.
 - The distributable plugin is built into `dist/slug-free-permalinks`.
 - `dist/` is local build output and is not tracked in Git.
 - WordPress.org distribution metadata is maintained in `readme.txt`.
@@ -40,9 +41,10 @@ Thanks for contributing to Slug-Free Permalinks.
 ## Coding Standards
 
 - Install the development tools with `composer install`.
+- To update development dependencies without a local Composer installation, manually run **PHP Checks** on a development branch with **Update composer.lock on the selected development branch** enabled. It regenerates and validates the lockfile, then commits only `composer.lock` to that branch if changed. Updates to `main` and tags are excluded. Run PHP Checks again without the option to validate the updated code and dependencies.
 - Check PHP files with `composer check`.
 - Apply automatically fixable formatting changes with `composer fix`, then review the diff and run `composer check` again.
-- GitHub Actions runs PHP checks only for pull requests that change PHP, Composer, PHPCS configuration, or the PHP-check workflow.
+- GitHub Actions runs PHP checks for non-draft pull requests that change PHP, Composer, PHPCS configuration, or the PHP-check workflow. If checks fail on a same-repository development branch, the workflow attempts `composer fix` on a GitHub-hosted runner, commits tracked PHP formatting changes without force-pushing, and dispatches PHP Checks and Release Tooling for the updated branch. Fork pull requests remain check-only. Remaining violations require manual correction. Manual runs are available on draft branches; select **Apply PHP formatting fixes on the selected development branch** to request fixes explicitly. Do not combine the formatting and dependency-update options. Jobs with repository write permissions use GitHub-hosted runners.
 
 ## Release Tooling Tests
 
@@ -52,7 +54,7 @@ Thanks for contributing to Slug-Free Permalinks.
 
 ## Studio Smoke Test
 
-- The Studio smoke test builds the shipping artifact, installs it into an isolated Studio site, and checks ID-based post and taxonomy links, rewrite-rule registration, and settings normalization behavior.
+- The Studio smoke test builds the shipping artifact, installs it into an isolated Studio site, and checks ID-based links, custom field identifiers and fallbacks, rewrite rules, page precedence, pagination, archive feeds, settings normalization, and one-time v1 migration. It exercises WordPress request parsing but does not replace HTTP-level or Polylang integration testing.
 - Create a dedicated Studio site before running it. Studio 1.15 supports PHP 8.2 or newer; the test does not replace verification against the declared PHP minimum.
 - Run `powershell -ExecutionPolicy Bypass -File scripts/run-studio-smoke.ps1 -SitePath <Studio site path>`.
 - If the WordPress Studio CLI is not the `studio` command on your PATH, also pass `-StudioCommand <path to studio.bat>`.
@@ -83,7 +85,7 @@ Thanks for contributing to Slug-Free Permalinks.
 
 ## Manual test-site deployment
 
-The **Deploy Test Site** workflow manually deploys the latest `main` distributable to the WordPress test site (https://xs956904.xsrv.jp/wp-admin/). Merging and releasing do not trigger it.
+The **Deploy Test Site** workflow manually deploys the selected branch's distributable to the WordPress test site (https://xs956904.xsrv.jp/wp-admin/). Merging and releasing do not trigger it. Only deploy trusted branches: the workflow uses test-site SSH credentials and the deployed PHP executes on the test server.
 
 Configure repository-level settings under **Settings → Secrets and variables → Actions**:
 
@@ -95,9 +97,9 @@ Configure repository-level settings under **Settings → Secrets and variables �
 
 Enable SSH and register the public key in the XServer panel. Keep the private key only in the GitHub repository secret. Obtain the remote host-key fingerprint through a trusted channel (the server panel or another independently verified connection), then store the corresponding `[hostname]:10022 key-type base64-key` known-hosts line; do not blindly trust an unverified `ssh-keyscan` result. Confirm the absolute deployment path over SSH before running. Put the SSH username, hostname, and destination together in `TEST_SSH_TARGET` (for example, `user@example.com:/home/user/example.com/public_html/wp-content/plugins/slug-free-permalinks`).
 
-To deploy, open **Actions → Deploy Test Site → Run workflow**, choose `main`, and run it. The workflow builds `dist/slug-free-permalinks` and transfers it using SSH on port 10022 and rsync. It does not alter the database, change plugin activation state, or delete remote files. No version/tag increment is needed.
+To deploy, open **Actions → Deploy Test Site → Run workflow**, choose `main` or a trusted development branch, and run it. Only branches are supported, not tags. The selected commit is built on a GitHub-hosted runner. The workflow builds `dist/slug-free-permalinks` and transfers it using SSH on port 10022 and rsync. It does not alter the database, change plugin activation state, or delete remote files. No version/tag increment is needed.
 
-The plugin header version still comes from `plugin-meta.json`, so multiple test deployments of `main` can share the same displayed WordPress version. If the plugin is active, reload WordPress after deployment and check the target pages manually.
+The plugin header version still comes from `plugin-meta.json`, so multiple test deployments can share the same displayed WordPress version. If the plugin is active, reload WordPress after deployment and check the target pages manually.
 
 ## WordPress.org Assets
 

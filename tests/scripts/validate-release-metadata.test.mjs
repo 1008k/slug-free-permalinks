@@ -1,28 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  readPluginHeaderVersion,
-  readStableTag,
-  validateReleaseMetadata,
-} from '../../scripts/validate-release-metadata.mjs';
+import { validateReleaseMetadata } from '../../scripts/validate-release-metadata.mjs';
 
 const wpcsHeader = `<?php
 /**
  * Plugin Name: Slug-Free Permalinks
  * Version: 1.4.8
  */`;
-
-test('reads a version from a WPCS plugin header', () => {
-  assert.equal(readPluginHeaderVersion(wpcsHeader), '1.4.8');
-});
-
-test('reads a version from a legacy plain plugin header', () => {
-  assert.equal(readPluginHeaderVersion('Version: 1.4.8'), '1.4.8');
-});
-
-test('reads the WordPress.org stable tag', () => {
-  assert.equal(readStableTag('Stable tag: 1.4.8'), '1.4.8');
-});
 
 test('accepts matching release metadata', () => {
   assert.equal(

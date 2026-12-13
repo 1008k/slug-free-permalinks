@@ -18,7 +18,7 @@ const filesToCopy = [
   'uninstall.php',
 ];
 
-const directoriesToCopy = ['assets', 'languages'];
+const directoriesToCopy = ['languages', 'assets'];
 
 export function getPluginVersion() {
   return loadMetadata().version;
