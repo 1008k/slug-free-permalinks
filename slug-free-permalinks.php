@@ -1278,7 +1278,7 @@ final class PTID_Permalink_Plugin {
 			'post_types' => $post_types,
 			'taxonomies' => $taxonomies,
 		);
-		$website_url = str_starts_with( get_user_locale(), 'ja' )
+		$website_url            = str_starts_with( get_user_locale(), 'ja' )
 			? 'https://happas.jp/slug-free-permalinks/'
 			: 'https://happas.jp/en/slug-free-permalinks/';
 		?>
