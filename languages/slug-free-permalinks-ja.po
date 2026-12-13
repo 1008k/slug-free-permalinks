@@ -90,3 +90,15 @@ msgstr "URLの例:"
 
 msgid "Use the default WordPress URL."
 msgstr "WordPress標準のURLを使用"
+
+msgid "Visit the official website for documentation and configuration examples. Reviews and support for continued development are welcome."
+msgstr "使い方や設定例は公式サイトをご覧ください。レビューや開発へのご支援も歓迎しています。"
+
+msgid "Website"
+msgstr "公式サイト"
+
+msgid "Review"
+msgstr "レビュー"
+
+msgid "Sponsor"
+msgstr "Sponsor"

@@ -37,5 +37,9 @@ return array(
         'Slug (%s)' => 'スラッグ（%s）',
         'Example URL:' => 'URLの例:',
         'Use the default WordPress URL.' => 'WordPress標準のURLを使用',
+        'Visit the official website for documentation and configuration examples. Reviews and support for continued development are welcome.' => '使い方や設定例は公式サイトをご覧ください。レビューや開発へのご支援も歓迎しています。',
+        'Website' => '公式サイト',
+        'Review' => 'レビュー',
+        'Sponsor' => 'Sponsor',
     ),
 );

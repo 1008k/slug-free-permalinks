@@ -1278,8 +1278,19 @@ final class PTID_Permalink_Plugin {
 			'post_types' => $post_types,
 			'taxonomies' => $taxonomies,
 		);
+		$website_url = str_starts_with( get_user_locale(), 'ja' )
+			? 'https://happas.jp/slug-free-permalinks/'
+			: 'https://happas.jp/en/slug-free-permalinks/';
 		?>
-		<p><?php echo esc_html__( 'Regular posts use the WordPress permalink structure above. Leave a content structure empty to keep its default URL.', 'slug-free-permalinks' ); ?></p>
+		<div class="ptid-settings-intro">
+			<p><?php echo esc_html__( 'Regular posts use the WordPress permalink structure above. Leave a content structure empty to keep its default URL.', 'slug-free-permalinks' ); ?></p>
+			<p><?php esc_html_e( 'Visit the official website for documentation and configuration examples. Reviews and support for continued development are welcome.', 'slug-free-permalinks' ); ?></p>
+			<ul class="ptid-resource-links">
+				<li><a href="<?php echo esc_url( $website_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Website', 'slug-free-permalinks' ); ?></a></li>
+				<li><a href="https://wordpress.org/support/plugin/slug-free-permalinks/reviews/#new-post" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Review', 'slug-free-permalinks' ); ?></a></li>
+				<li><a href="https://github.com/sponsors/1008k" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Sponsor', 'slug-free-permalinks' ); ?></a></li>
+			</ul>
+		</div>
 		<table class="form-table" role="presentation">
 			<tbody>
 				<tr>

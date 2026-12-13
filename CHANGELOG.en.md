@@ -16,7 +16,7 @@ Slug-Free Permalinks 2.0 shifts from providing ID-based URLs to extending the na
 
 - Combine ID, slug and custom field tags in individual CPT and taxonomy structures.
 
-- Add an optional sponsorship link to the Plugins screen.
+- Add an optional sponsorship link to the Plugins screen and keep website, review and sponsorship links in the permalink settings introduction.
 
 ### Breaking changes and upgrade notes
 
