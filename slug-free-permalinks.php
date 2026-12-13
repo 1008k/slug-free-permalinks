@@ -60,6 +60,13 @@ final class PTID_Permalink_Plugin {
 	private bool $rewrite_rules_registered = false;
 
 	/**
+	 * Whether native migration changed the permalink structure in this request.
+	 *
+	 * @var bool
+	 */
+	private bool $native_migration_pending_refresh = false;
+
+	/**
 	 * Cached post type route slugs for the current request.
 	 *
 	 * @var array
@@ -600,7 +607,7 @@ final class PTID_Permalink_Plugin {
 	 * Flushes rewrite rules once when registration changed the persisted set.
 	 */
 	public function flush_pending_rewrite_rules(): void {
-		if ( ! $this->rewrite_rules_flush_pending ) {
+		if ( ! $this->rewrite_rules_flush_pending || $this->native_migration_pending_refresh ) {
 			return;
 		}
 
@@ -1060,14 +1067,11 @@ final class PTID_Permalink_Plugin {
 				return;
 			}
 			$normalized['post_types'] = array_values( array_diff( $normalized['post_types'], array( 'post' ) ) );
+			$this->native_migration_pending_refresh = true;
+			delete_option( self::REWRITE_SIGNATURE_OPTION );
 		}
 
 		$this->store_settings( $normalized );
-
-		if ( $migrating ) {
-			// Rebuild on the next request, when other content types use the new WordPress front.
-			delete_option( self::REWRITE_SIGNATURE_OPTION );
-		}
 	}
 
 	/**
@@ -1077,17 +1081,18 @@ final class PTID_Permalink_Plugin {
 	 * @return bool Whether settings were saved or already matched.
 	 */
 	private function store_settings( array $settings ): bool {
-		$stored = $settings;
-		// Keep the legacy post selection only while native migration is pending.
-		unset( $stored['post_types'], $stored['taxonomies'] );
-		if ( in_array( 'post', $settings['post_types'], true ) ) {
-			$stored['post_types'] = array( 'post' );
-		} else {
-			unset( $stored['structure'] );
-		}
+		$previous = get_option( self::OPTION_NAME, array() );
+		$previous = is_array( $previous ) ? $previous : array();
+		$stored   = $settings;
+		unset( $stored['post_types'], $stored['taxonomies'], $stored['structure'] );
 		$stored['post_structures'] = $settings['post_structures'] ?? array();
 		$stored['term_structures'] = $settings['term_structures'] ?? array();
-		if ( get_option( self::OPTION_NAME ) === $stored ) {
+		$stored = $this->preserve_unavailable_settings( $stored, $previous );
+		if ( in_array( 'post', $settings['post_types'], true ) ) {
+			$stored['post_types'][] = 'post';
+			$stored['structure']    = $settings['structure'];
+		}
+		if ( $previous === $stored ) {
 			$this->prime_settings_cache( $settings );
 			return true;
 		}
@@ -1098,9 +1103,68 @@ final class PTID_Permalink_Plugin {
 		}
 
 		$this->prime_settings_cache( $settings );
-		$this->register_rewrite_rules();
-		$this->flush_pending_rewrite_rules();
+		if ( $this->native_migration_pending_refresh ) {
+			// Other plugins registered their permastructs before the native front changed.
+			$this->register_rewrite_rules();
+			delete_option( self::REWRITE_SIGNATURE_OPTION );
+			$this->rewrite_rules_flush_pending = false;
+		} else {
+			$this->register_rewrite_rules();
+			$this->flush_pending_rewrite_rules();
+		}
 		return true;
+	}
+
+	/**
+	 * Retains saved settings for content types that are temporarily unavailable.
+	 *
+	 * @param array $stored   Validated settings to persist.
+	 * @param array $previous Previously saved settings.
+	 * @return array Settings including inactive targets.
+	 */
+	private function preserve_unavailable_settings( array $stored, array $previous ): array {
+		foreach ( array(
+			'post_structures' => false,
+			'term_structures' => true,
+		) as $group => $taxonomy ) {
+			$types          = $taxonomy ? 'taxonomies' : 'post_types';
+			$fields         = $taxonomy ? 'term_fields' : 'custom_fields';
+			$objects        = $taxonomy ? $this->get_available_taxonomies() : $this->get_available_post_types();
+			$excluded       = $taxonomy ? array( 'post_format' ) : array( 'post', 'page', 'attachment' );
+			$available      = array_fill_keys( array_merge( array_keys( $objects ), $excluded ), true );
+			$old_structures = isset( $previous[ $group ] ) && is_array( $previous[ $group ] ) ? $previous[ $group ] : array();
+			$inactive       = array_diff_key( $old_structures, $available );
+			$legacy         = array();
+			if ( ! isset( $previous[ $group ] ) || ! is_array( $previous[ $group ] ) ) {
+				$legacy = array_diff( $this->sanitize_enabled_items( $previous[ $types ] ?? array() ), array_keys( $available ) );
+			}
+			$inactive_names  = array_merge( array_keys( $inactive ), $legacy );
+			$inactive_fields = array_intersect_key(
+				$this->normalize_custom_fields( $previous[ $fields ] ?? array(), $inactive_names ),
+				array_flip( $inactive_names )
+			);
+			foreach ( $legacy as $name ) {
+				$base      = $taxonomy ? '%taxonomy%' : '%post_type%';
+				$tag       = isset( $inactive_fields[ $name ] ) ? '%custom_field%' : ( $taxonomy ? '%term_id%' : '%post_id%' );
+				$separator = 'hyphen' === $this->sanitize_structure( $previous['structure'] ?? 'slash' ) ? '-' : '/';
+				$inactive[ $name ] = '/' . $base . $separator . $tag;
+			}
+			foreach ( $inactive as $name => $value ) {
+				if ( is_string( $name ) && sanitize_key( $name ) === $name && is_string( $value ) && null !== $this->compile_content_structure( $value, $name, $taxonomy ) ) {
+					if ( str_contains( $value, '%custom_field%' ) && ! isset( $inactive_fields[ $name ] ) ) {
+						continue;
+					}
+					$stored[ $group ][ $name ] = $value;
+					if ( isset( $inactive_fields[ $name ] ) ) {
+						$stored[ $fields ][ $name ] = $inactive_fields[ $name ];
+					}
+				}
+			}
+			if ( isset( $stored[ $fields ] ) ) {
+				ksort( $stored[ $fields ] );
+			}
+		}
+		return $stored;
 	}
 
 	/**
@@ -1155,6 +1219,11 @@ final class PTID_Permalink_Plugin {
 	 */
 	private function validate_settings( $input, ?string $native_structure, array $taxonomy_bases = array() ): ?array {
 		$previous = $this->get_settings();
+		// Keep the old route if the automatic migration could not be persisted.
+		if ( in_array( 'post', $previous['post_types'], true ) ) {
+			add_settings_error( self::OPTION_NAME, 'ptid_migration_pending', __( 'The previous permalink settings could not be migrated. Reload this page and try again before saving.', 'slug-free-permalinks' ) );
+			return null;
+		}
 		if ( ! is_array( $input ) ) {
 			return null;
 		}
@@ -1215,10 +1284,6 @@ final class PTID_Permalink_Plugin {
 		}
 		$settings               = $this->normalize_settings( $input, $taxonomy_bases );
 		$settings['post_types'] = array_values( array_diff( $settings['post_types'], array( 'post' ) ) );
-		// Keep the old route if the automatic migration could not be persisted.
-		if ( in_array( 'post', $previous['post_types'], true ) ) {
-			return null;
-		}
 
 		$native_key       = $input['custom_fields']['post']['key'] ?? '';
 		$native_structure = $native_structure ?? (string) get_option( 'permalink_structure' );
@@ -2493,12 +2558,12 @@ final class PTID_Permalink_Plugin {
 	}
 
 	/**
-	 * Builds a signature for the rewrite rules generated by current settings.
+	 * Builds the rewrite configuration from current settings.
 	 *
 	 * @param array $post_types Enabled post type names.
 	 * @param array $taxonomies Enabled taxonomy names.
 	 * @param bool  $enabled    Whether routing is enabled.
-	 * @return string Rewrite signature.
+	 * @return array Rewrite configuration.
 	 */
 	private function get_rewrite_configuration( array $post_types, array $taxonomies, bool $enabled ): array {
 		global $wp_rewrite;

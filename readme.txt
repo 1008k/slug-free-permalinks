@@ -50,8 +50,7 @@ Use `%post_type%` or `%taxonomy%` to incorporate the content type into the URL s
 Examples:
 
 * `/%post_type%/%post_id%/` → `/post/123/`
-* `/%post_type%/%custom_field%/` → `/post/ABC-123/`
-* `/%post_type%/%custom_field%/` → `/product/ABC-123/` (for example, field `_sku`)
+* `/%post_type%/%custom_field%/` → `/post/ABC-123/` or `/product/ABC-123/` (for example, a product field `_sku`)
 * `/%post_type%/%post_id%-%postname%/` → `/books/123-my-book/` (custom post type)
 * `/%taxonomy%-%term_id%/` → `/category-45/`
 * `/%taxonomy%/%term_slug%/` → `/tag/wordpress/`
@@ -154,6 +153,7 @@ Regular posts using only native tags such as `%post_id%` do not need the plugin.
 * Replace the shared format selector with individual structures for custom post types and taxonomies, including post and term IDs, slugs and existing custom fields
 * Preview regular post, CPT and taxonomy URLs in real time and edit structures using tag buttons
 * Choose existing custom field names from suggestions and see corresponding tags on fallback identifiers
+* Preserve saved structures and custom field settings when a content type is temporarily unavailable
 * Add website, review and sponsorship links to the settings introduction and a sponsorship link to the Plugins screen
 * Tested with WordPress 7.2
 * Limit optional legacy redirects to supported URLs WordPress can resolve and outdated secondary identifiers on matched ID routes; remove alternate slash or hyphen format lookup for unresolved URLs

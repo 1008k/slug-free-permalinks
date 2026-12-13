@@ -413,23 +413,76 @@ $invalid_settings = array(
 );
 update_option( $settings_option, $invalid_settings );
 
+$read_only_plugin = new PTID_Permalink_Plugin();
 $read_only_plugin->normalize_stored_settings();
 
 ptid_studio_assert_same(
 	array(
 		'redirect_legacy' => false,
 		'custom_fields'   => array(),
-		'post_structures' => array(),
-		'term_structures' => array( 'category' => '/category/%term_id%' ),
+		'post_structures' => array( 'not_registered' => '/%post_type%/%post_id%' ),
+		'term_structures' => array(
+			'category'       => '/category/%term_id%',
+			'not_registered' => '/%taxonomy%/%term_id%',
+		),
 	),
 	get_option( $settings_option ),
-	'Admin-side normalization must discard unavailable content types and migrate regular posts.'
+	'Admin-side normalization must preserve unavailable legacy targets and migrate regular posts.'
 );
 ptid_studio_assert_same(
 	array( 'category' ),
 	$get_settings->invoke( $read_only_plugin )['taxonomies'],
 	'Admin-side normalization must refresh the request-local settings cache.'
 );
+
+// Unavailable content types retain their settings even when other settings are saved.
+$inactive_settings = array(
+	'redirect_legacy' => false,
+	'custom_fields'   => array( 'studio_book' => array( 'key' => '_studio_identifier', 'fallback' => 'slug' ) ),
+	'post_structures' => array( 'studio_book' => '/%post_type%/%custom_field%' ),
+	'term_structures' => array( 'studio_genre' => '/%taxonomy%/%custom_field%' ),
+	'term_fields'     => array( 'studio_genre' => array( 'key' => '_studio_term_identifier', 'fallback' => 'id' ) ),
+);
+update_option( $settings_option, $inactive_settings );
+unregister_taxonomy( 'studio_genre' );
+unregister_post_type( 'studio_book' );
+$inactive_plugin = new PTID_Permalink_Plugin();
+$inactive_plugin->normalize_stored_settings();
+ptid_studio_assert_same( $inactive_settings, get_option( $settings_option ), 'Unavailable content settings must survive normalization.' );
+$inactive_runtime = $get_settings->invoke( $inactive_plugin );
+ptid_studio_assert_same( array(), $inactive_runtime['post_types'], 'Unavailable post types must not be active.' );
+ptid_studio_assert_same( array(), $inactive_runtime['taxonomies'], 'Unavailable taxonomies must not be active.' );
+$store_settings = new ReflectionMethod( PTID_Permalink_Plugin::class, 'store_settings' );
+$inactive_runtime['redirect_legacy'] = true;
+ptid_studio_assert_same( true, $store_settings->invoke( $inactive_plugin, $inactive_runtime ), 'Saving other settings must succeed.' );
+$inactive_settings['redirect_legacy'] = true;
+ptid_studio_assert_same( $inactive_settings, get_option( $settings_option ), 'Saving other settings must retain unavailable targets and fields.' );
+register_post_type(
+	'studio_book',
+	array(
+		'public'       => true,
+		'show_ui'      => true,
+		'supports'     => array( 'title' ),
+		'has_archive'  => true,
+		'rewrite'      => array( 'slug' => 'books/archive' ),
+		'show_in_rest' => true,
+	)
+);
+register_taxonomy(
+	'studio_genre',
+	array( 'studio_book' ),
+	array(
+		'public'       => true,
+		'show_ui'      => true,
+		'rewrite'      => array( 'slug' => 'genres/archive' ),
+		'show_in_rest' => true,
+	)
+);
+$restored = $get_settings->invoke( new PTID_Permalink_Plugin() );
+ptid_studio_assert_same( array( 'studio_book' ), $restored['post_types'], 'Re-registered post type must recover its saved structure.' );
+ptid_studio_assert_same( array( 'studio_genre' ), $restored['taxonomies'], 'Re-registered taxonomy must recover its saved structure.' );
+ptid_studio_assert_same( $inactive_settings['custom_fields'], $restored['custom_fields'], 'Post field settings must recover.' );
+ptid_studio_assert_same( $inactive_settings['term_fields'], $restored['term_fields'], 'Term field settings must recover.' );
 
 // Explicit invalid structures must not fall back to legacy ID routes.
 update_option(
@@ -514,7 +567,11 @@ foreach ( array(
 	$hooked_plugin->refresh_rewrite_rules_after_registration();
 	$old_url = get_permalink( $created_post_id );
 
-	$hooked_plugin->normalize_stored_settings();
+	$migration_plugin = new PTID_Permalink_Plugin();
+	$migration_plugin->normalize_stored_settings();
+	ptid_studio_assert_same( false, get_option( 'ptid_rewrite_signature' ), 'Migration must defer rewrite persistence until a fresh request.' );
+	$hooked_plugin->refresh_rewrite_rules_after_registration();
+	$hooked_plugin->flush_pending_rewrite_rules();
 	$migrated_settings = get_option( $settings_option );
 	ptid_studio_assert_same( $expected_structure, get_option( 'permalink_structure' ), 'Migration must save the equivalent native structure.' );
 	ptid_studio_assert_same( '/', $GLOBALS['wp_rewrite']->front, 'The post type tag must not add a global permalink prefix.' );

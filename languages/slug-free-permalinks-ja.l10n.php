@@ -41,5 +41,6 @@ return array(
         'Website' => '公式サイト',
         'Review' => 'レビュー',
         'Sponsor' => 'Sponsor',
+        'The previous permalink settings could not be migrated. Reload this page and try again before saving.' => '以前のパーマリンク設定を移行できませんでした。ページを再読み込みしてから、もう一度保存してください。',
     ),
 );
