@@ -16,19 +16,15 @@ Slug-Free Permalinks extends the native WordPress permalink settings. Choose sup
 
 **WordPress (standard settings)**
 
-| Content type | ID | Slug | Custom field |
-| --- | :---: | :---: | :---: |
-| Regular posts | ✓ | ✓ | — |
-| Custom post types | — | ✓ | — |
-| Taxonomies | — | ✓ | — |
+* Regular posts: ID, slug
+* Custom post types: slug
+* Taxonomies: slug
 
 **With Slug-Free Permalinks**
 
-| Content type | ID | Slug | Custom field |
-| --- | :---: | :---: | :---: |
-| Regular posts | ✓ | ✓ | ✓ |
-| Custom post types | ✓ | ✓ | ✓ |
-| Taxonomies | ✓ | ✓ | ✓ |
+* Regular posts: ID, slug, custom field
+* Custom post types: ID, slug, custom field
+* Taxonomies: ID, slug, custom field
 
 This comparison covers permalink paths, not query-string URLs or custom PHP rewrite rules. Pages are outside the plugin's scope.
 
