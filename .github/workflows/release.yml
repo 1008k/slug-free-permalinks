@@ -12,7 +12,7 @@ on:
         type: string
 
 concurrency:
-  group: release-${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref }}
+  group: wordpress-org-publish
   cancel-in-progress: false
 
 jobs:

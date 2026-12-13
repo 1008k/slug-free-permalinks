@@ -1,0 +1,46 @@
+name: Update WordPress.org Listing
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: wordpress-org-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify published version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(jq -er .version plugin-meta.json)
+          node scripts/validate-release-metadata.mjs "$version"
+          svn_url=https://plugins.svn.wordpress.org/slug-free-permalinks
+          published=$(curl --fail --silent --show-error --max-time 30 "$svn_url/trunk/readme.txt" | awk 'tolower($0) ~ /^stable tag:/ { sub(/^[^:]*:[[:space:]]*/, ""); sub(/[[:space:]]+$/, ""); print }')
+          if [[ "$published" != "$version" ]]; then
+            echo "Published stable tag does not match repository version; use Release instead." >&2
+            exit 1
+          fi
+          curl --fail --silent --show-error --max-time 30 "$svn_url/tags/$version/readme.txt" -o /dev/null
+
+      - name: Publish readme and assets
+        uses: 10up/action-wordpress-plugin-asset-update@2480306f6f693672726d08b5917ea114cb2825f7 # stable
+        env:
+          SLUG: slug-free-permalinks
+          ASSETS_DIR: .wordpress-org
+          README_NAME: readme.txt
+          IGNORE_OTHER_FILES: 'true'
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
