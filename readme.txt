@@ -139,7 +139,8 @@ Regular posts using only native tags such as `%post_id%` do not need the plugin.
 
 == Screenshots ==
 
-1. Slug-Free Permalinks settings integrated into the WordPress Permalinks screen.
+1. Extended tags and live example URLs in the native WordPress Permalinks screen.
+2. Custom field and taxonomy permalink settings.
 
 == Changelog ==
 
