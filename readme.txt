@@ -4,7 +4,7 @@ Tags: permalinks, slugs, custom post types, taxonomy, custom fields
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 2.0.0-beta
+Stable tag: 2.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -144,7 +144,7 @@ Regular posts using only native tags such as `%post_id%` do not need the plugin.
 
 == Changelog ==
 
-= 2.0.0-beta =
+= 2.0.0 =
 
 * Redesign Slug-Free Permalinks as an extension of native WordPress permalink settings, aiming for greater flexibility and more predictable operation
 * Integrate settings into Settings > Permalinks and add the %post_type% and %custom_field% tags for regular posts
@@ -154,8 +154,9 @@ Regular posts using only native tags such as `%post_id%` do not need the plugin.
 * Replace the shared format selector with individual structures for custom post types and taxonomies, including post and term IDs, slugs and existing custom fields
 * Preview regular post, CPT and taxonomy URLs in real time and edit structures using tag buttons
 * Choose existing custom field names from suggestions and see corresponding tags on fallback identifiers
+* Add website, review and sponsorship links to the settings introduction and a sponsorship link to the Plugins screen
 * Tested with WordPress 7.2
-* Limit optional legacy redirects to URLs WordPress can already resolve; remove alternate slash or hyphen format lookup for unresolved URLs
+* Limit optional legacy redirects to supported URLs WordPress can resolve and outdated secondary identifiers on matched ID routes; remove alternate slash or hyphen format lookup for unresolved URLs
 
 = 1.8.0 =
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [2.0.0]
 
 Slug-Free Permalinks 2.0 shifts from providing ID-based URLs to extending the native WordPress permalink settings. By using WordPress mechanisms wherever possible and limiting custom routing to what is needed, the new design aims to offer more flexible and extensible URL configuration with safer, more predictable operation.
 
@@ -12,10 +12,8 @@ Slug-Free Permalinks 2.0 shifts from providing ID-based URLs to extending the na
 - Replace the shared format selector with individual structures using post and term IDs, slugs and existing custom fields. Legacy selections migrate to equivalent individual structures.
 - Preview regular post, CPT and taxonomy URLs in real time and edit structures using tag buttons.
 - Choose existing custom field names from suggestions and see corresponding tags on fallback identifiers.
-- Tested with WordPress 7.2.
-
+- Update compatibility metadata for WordPress 7.2 (tested).
 - Combine ID, slug and custom field tags in individual CPT and taxonomy structures.
-
 - Add an optional sponsorship link to the Plugins screen and keep website, review and sponsorship links in the permalink settings introduction.
 
 ### Breaking changes and upgrade notes

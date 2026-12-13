@@ -2,7 +2,7 @@
   "pluginName": "Slug-Free Permalinks",
   "projectName": "Slug-Free Permalinks",
   "slug": "slug-free-permalinks",
-  "version": "2.0.0-beta",
+  "version": "2.0.0",
   "requiresAtLeast": "6.4",
   "testedUpTo": "7.2",
   "requiresPhp": "8.2",
