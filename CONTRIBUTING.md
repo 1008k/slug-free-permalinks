@@ -86,12 +86,12 @@ To deploy, open **Actions → Deploy Test Site → Run workflow**, choose `main`
 
 The plugin header version still comes from `plugin-meta.json`, so multiple test deployments can share the same displayed WordPress version. If the plugin is active, reload WordPress after deployment and check the target pages manually.
 
-## WordPress.org Assets
+## WordPress.org Listing
 
 - Optional WordPress.org assets live in `.wordpress-org/`.
 - Common filenames are `icon-128x128.png`, `icon-256x256.png`, `banner-772x250.png`, `banner-1544x500.png`, and `screenshot-1.png`.
 - The release workflow syncs `.wordpress-org/` to the WordPress.org `assets/` directory when those files exist.
-- To publish asset-only changes without a plugin release, run **Update WordPress.org Assets** manually on `main`. It only updates the WordPress.org SVN `assets/` directory; it never publishes `readme.txt`, `trunk/`, or tags. Removed assets are not deleted automatically; handle deletions separately.
+- To publish listing-only changes without a plugin release, run **Update WordPress.org Listing** manually on `main`. Confirm the readme and assets describe the published version. The workflow checks the local version, plugin header and Stable tag against the public SVN trunk Stable tag and confirms the versioned readme exists. It updates only `readme.txt` in `trunk/` and the stable tag, plus `.wordpress-org/` assets, using the 10up asset update action. Other plugin files are ignored. Assets absent from the repository are deleted from SVN; review asset removals before running. Use **Release** for functional changes.
 - Live Preview uses `.wordpress-org/blueprints/blueprint.json`. It installs the published WordPress.org plugin and opens its settings screen in Playground. After syncing, test it from the plugin's WordPress.org Advanced View, then set the preview visibility to `public` only after it works. Do not publish a Live Preview link in the readme or website until the public preview has been verified.
 
 ## Notes
