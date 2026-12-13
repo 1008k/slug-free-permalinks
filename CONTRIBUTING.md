@@ -4,14 +4,6 @@ Follow the [common contribution guidelines](https://github.com/1008k/.github/blo
 
 Thanks for contributing to Slug-Free Permalinks.
 
-## Project Records
-
-- Use GitHub Issues for problem reports, investigation, open questions, and work that benefits from discussion before implementation.
-- Small, self-contained changes do not require an Issue; a focused Pull Request is enough.
-- Use Pull Requests as the primary record of what changed, why it changed, and how it was reviewed.
-- Keep current product behavior and constraints in the relevant repository documentation instead of duplicating them in Issues or Pull Requests.
-- Update long-lived documentation only when a change affects information that future contributors or users need to understand.
-
 ## Repository Layout
 
 - Source files live at the repository root.
@@ -41,16 +33,16 @@ Thanks for contributing to Slug-Free Permalinks.
 ## Coding Standards
 
 - Install the development tools with `composer install`.
-- To update development dependencies without a local Composer installation, manually run **PHP Checks** on a development branch with **Update composer.lock on the selected development branch** enabled. It regenerates and validates the lockfile, then commits only `composer.lock` to that branch if changed. Updates to `main` and tags are excluded. Run PHP Checks again without the option to validate the updated code and dependencies.
+- To update development dependencies without a local Composer installation, manually run **PHP Checks** on a development branch with **Update composer.lock on the selected development branch** enabled. It regenerates and validates the lockfile, then commits only `composer.lock` to that branch if changed. Updates to `main` and tags are excluded. After a lockfile change is committed, the workflow dispatches PHP Checks and, if the branch changes release inputs, Release Tooling.
 - Check PHP files with `composer check`.
 - Apply automatically fixable formatting changes with `composer fix`, then review the diff and run `composer check` again.
-- GitHub Actions runs PHP checks for non-draft pull requests that change PHP, Composer, PHPCS configuration, or the PHP-check workflow. If checks fail on a same-repository development branch, the workflow attempts `composer fix` on a GitHub-hosted runner, commits tracked PHP formatting changes without force-pushing, and dispatches PHP Checks and Release Tooling for the updated branch. Fork pull requests remain check-only. Remaining violations require manual correction. Manual runs are available on draft branches; select **Apply PHP formatting fixes on the selected development branch** to request fixes explicitly. Do not combine the formatting and dependency-update options. Jobs with repository write permissions use GitHub-hosted runners.
+- GitHub Actions runs PHP checks for non-draft pull requests that change PHP, Composer, PHPCS configuration, plugin metadata, or the PHP-check workflow. If checks fail on a same-repository development branch, the workflow attempts `composer fix` on a GitHub-hosted runner, commits tracked PHP formatting changes without force-pushing, and dispatches PHP Checks for the updated branch, plus Release Tooling when the branch changes its inputs. Fork pull requests remain check-only. Remaining violations require manual correction. Manual runs are available on draft branches; select **Apply PHP formatting fixes on the selected development branch** to request fixes explicitly. Do not combine the formatting and dependency-update options. Jobs with repository write permissions use GitHub-hosted runners.
 
 ## Release Tooling Tests
 
 - Run the release tooling tests with `node --test tests/scripts/*.test.mjs`.
-- GitHub Actions runs these tests only when release metadata, release scripts, their tests, or release workflows change.
-- Metadata synchronization is also checked so generated release metadata remains committed and consistent.
+- GitHub Actions runs these tests when release metadata, distributable files, Node.js release scripts, their tests, or release workflows change. Draft pull requests are skipped.
+- Metadata synchronization is checked before the build test so that the build cannot hide uncommitted metadata drift.
 
 ## Studio Smoke Test
 
@@ -58,14 +50,6 @@ Thanks for contributing to Slug-Free Permalinks.
 - Create a dedicated Studio site before running it. Studio 1.15 supports PHP 8.2 or newer; the test does not replace verification against the declared PHP minimum.
 - Run `powershell -ExecutionPolicy Bypass -File scripts/run-studio-smoke.ps1 -SitePath <Studio site path>`.
 - If the WordPress Studio CLI is not the `studio` command on your PATH, also pass `-StudioCommand <path to studio.bat>`.
-
-## Pull Requests
-
-- Keep each pull request focused on one coherent change.
-- Explain the reason for the change and reference a related Issue when one exists.
-- Update repository documentation in the same pull request when user-visible behavior, constraints, setup, or release procedures change.
-- Do not add generated files, local-only files, or unrelated cleanup unless the pull request explicitly requires them.
-- Before merging, confirm that the relevant checks pass and that the diff contains no unrelated changes.
 
 ## Release Workflow
 
@@ -106,7 +90,7 @@ The plugin header version still comes from `plugin-meta.json`, so multiple test 
 - Optional WordPress.org assets live in `.wordpress-org/`.
 - Common filenames are `icon-128x128.png`, `icon-256x256.png`, `banner-772x250.png`, `banner-1544x500.png`, and `screenshot-1.png`.
 - The release workflow syncs `.wordpress-org/` to the WordPress.org `assets/` directory when those files exist.
-- Changes under `.wordpress-org/` on `main` also trigger **Update WordPress.org Assets**, which checks out only the WordPress.org SVN `assets/` directory and commits new or changed assets without a plugin release. It never publishes `readme.txt`, `trunk/`, or tags. Removed assets are not deleted automatically; handle deletions separately. The workflow can be run manually.
+- To publish asset-only changes without a plugin release, run **Update WordPress.org Assets** manually on `main`. It only updates the WordPress.org SVN `assets/` directory; it never publishes `readme.txt`, `trunk/`, or tags. Removed assets are not deleted automatically; handle deletions separately.
 - Live Preview uses `.wordpress-org/blueprints/blueprint.json`. It installs the published WordPress.org plugin and opens its settings screen in Playground. After syncing, test it from the plugin's WordPress.org Advanced View, then set the preview visibility to `public` only after it works. Do not publish a Live Preview link in the readme or website until the public preview has been verified.
 
 ## Notes

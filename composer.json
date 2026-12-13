@@ -1,6 +1,6 @@
 {
     "name": "1008k/slug-free-permalinks",
-    "description": "WordPress plugin that provides ID-based post and taxonomy permalinks without permastruct slugs.",
+    "description": "Extend WordPress permalink settings with IDs, slugs and custom fields for posts, custom post types and taxonomies.",
     "type": "wordpress-plugin",
     "license": "GPL-2.0-or-later",
     "require-dev": {
