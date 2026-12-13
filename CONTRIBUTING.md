@@ -57,6 +57,7 @@ Thanks for contributing to Slug-Free Permalinks.
 - Decide whether the user-visible change is a patch, minor, or major release and choose a semantic version.
 - Add the user-facing change to both `CHANGELOG.md` and `CHANGELOG.en.md`. Keep entries concise; implementation rationale belongs in the Pull Request when it does not affect the long-term product specification.
 - Update the `version` field in `plugin-meta.json` and run `node scripts/sync-meta.mjs` to synchronize the plugin header, readmes, and translation metadata.
+- Use lists instead of Markdown tables in `readme.txt` because the WordPress.org directory does not reliably display tables. Tables in GitHub READMEs and the official website are unaffected.
 - Keep the latest three release sections in `readme.txt`; move older history to `CHANGELOG.md` and `CHANGELOG.en.md` and keep the complete-history link current.
 - Run `node scripts/validate-release-metadata.mjs <version>` and `node --test tests/scripts/*.test.mjs`.
 - Run `composer check` and rebuild the distributable with `node scripts/build-dist.mjs` when the release changes affect PHP, metadata, or package contents.
