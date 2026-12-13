@@ -105,3 +105,6 @@ msgstr "Sponsor"
 
 msgid "The previous permalink settings could not be migrated. Reload this page and try again before saving."
 msgstr "以前のパーマリンク設定を移行できませんでした。ページを再読み込みしてから、もう一度保存してください。"
+
+msgid "Available tags:"
+msgstr "利用可能なタグ:"

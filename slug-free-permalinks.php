@@ -331,7 +331,7 @@ final class PTID_Permalink_Plugin {
 				'post_name__in'    => array( $slug ),
 				'posts_per_page'   => 2,
 				'fields'           => 'ids',
-				'suppress_filters' => true,
+				'suppress_filters' => true, // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.SuppressFilters_suppress_filters -- Check identifier uniqueness across language and query filters; canonical path and read permissions are verified separately.
 			)
 		);
 		if ( 1 !== count( $ids ) || ( 'private' === get_post_status( $ids[0] ) && ! current_user_can( 'read_post', $ids[0] ) ) ) {
@@ -389,7 +389,7 @@ final class PTID_Permalink_Plugin {
 				'meta_value'       => $identifier, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Scoped to a configured identifier route.
 				'posts_per_page'   => $limit,
 				'fields'           => 'ids',
-				'suppress_filters' => true,
+				'suppress_filters' => true, // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.SuppressFilters_suppress_filters -- Check identifier uniqueness across language and query filters; canonical path and read permissions are verified separately.
 			)
 		);
 		if ( count( $ids ) >= $limit ) {
@@ -411,7 +411,7 @@ final class PTID_Permalink_Plugin {
 					'post_name__in'    => array( $identifier ),
 					'posts_per_page'   => $limit,
 					'fields'           => 'ids',
-					'suppress_filters' => true,
+					'suppress_filters' => true, // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.SuppressFilters_suppress_filters -- Check identifier uniqueness across language and query filters; canonical path and read permissions are verified separately.
 				)
 			);
 			if ( count( $slug_ids ) >= $limit ) {
@@ -1403,7 +1403,7 @@ final class PTID_Permalink_Plugin {
 								</p>
 								<p class="description ptid-url-preview" id="<?php echo esc_attr( $id . '-preview' ); ?>" hidden><?php esc_html_e( 'Example URL:', 'slug-free-permalinks' ); ?> <span></span></p>
 								<fieldset class="ptid-structure-tags hide-if-no-js" data-ptid-target="<?php echo esc_attr( $id ); ?>">
-									<legend><?php esc_html_e( 'Available tags:' ); ?></legend>
+									<legend><?php esc_html_e( 'Available tags:', 'slug-free-permalinks' ); ?></legend>
 									<?php foreach ( $tags as $tag ) : ?>
 										<button type="button" class="button button-secondary" data-ptid-tag="<?php echo esc_attr( $tag ); ?>" aria-controls="<?php echo esc_attr( $id ); ?>" aria-pressed="<?php echo str_contains( $value, $tag ) ? 'true' : 'false'; ?>"><?php echo esc_html( $tag ); ?></button>
 									<?php endforeach; ?>
