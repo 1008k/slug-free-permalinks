@@ -121,7 +121,6 @@ final class PTID_Permalink_Plugin {
 			add_option(
 				self::OPTION_NAME,
 				array(
-					'redirect_legacy' => false,
 					'custom_fields'   => array(),
 					'post_structures' => array(),
 					'term_structures' => array(),
@@ -827,7 +826,7 @@ final class PTID_Permalink_Plugin {
 	 * @return bool Whether the existing legacy redirect can handle the request.
 	 */
 	private function allows_secondary_identifier_redirect( ?array $route, array $vars, string $request, string $canonical ): bool {
-		if ( null === $route || count( $route['tags'] ) < 2 || ! in_array( $route['tag'], array( '%post_id%', '%term_id%' ), true ) || ! $this->should_redirect_legacy_requests() ) {
+		if ( null === $route || count( $route['tags'] ) < 2 || ! in_array( $route['tag'], array( '%post_id%', '%term_id%' ), true ) ) {
 			return false;
 		}
 		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
@@ -1416,20 +1415,6 @@ final class PTID_Permalink_Plugin {
 						</td>
 					</tr>
 				<?php endforeach; ?>
-				<tr>
-					<th scope="row"><?php echo esc_html__( 'Redirect legacy permalinks', 'slug-free-permalinks' ); ?></th>
-					<td>
-						<label>
-							<input
-								name="<?php echo esc_attr( self::OPTION_NAME ); ?>[redirect_legacy]"
-								type="checkbox"
-								value="1"
-							<?php checked( ! empty( $settings['redirect_legacy'] ) ); ?>
-							/>
-						<?php echo esc_html__( 'Redirect legacy permalinks', 'slug-free-permalinks' ); ?>
-						</label>
-					</td>
-				</tr>
 			</tbody>
 		</table>
 
@@ -1571,7 +1556,6 @@ final class PTID_Permalink_Plugin {
 		if (
 		is_admin()
 		|| ! in_array( $method, array( 'get', 'head' ), true )
-		|| ! $this->should_redirect_legacy_requests()
 		|| is_feed()
 		|| is_preview()
 		|| is_embed()
@@ -1587,10 +1571,11 @@ final class PTID_Permalink_Plugin {
 		$target_url = '';
 
 		if ( is_404() ) {
-			return;
-		}
-
-		if ( is_singular() ) {
+			if ( get_query_var( 'ptid_custom_not_found' ) ) {
+				return;
+			}
+			$target_url = $this->get_legacy_post_slug_target( $this->get_current_request_url() );
+		} elseif ( is_singular() ) {
 			$post = get_queried_object();
 
 			if ( ! ( $post instanceof WP_Post ) ) {
@@ -1646,6 +1631,102 @@ final class PTID_Permalink_Plugin {
 	}
 
 	/**
+	 * Resolves an exact former postname URL on the object's language home.
+	 *
+	 * @param string $current_url Current request URL.
+	 * @return string Canonical post URL, or an empty string.
+	 */
+	private function get_legacy_post_slug_target( string $current_url ): string {
+		$structure = (string) get_option( 'permalink_structure', '' );
+		if ( ! str_contains( $structure, '%post_type%' ) && ! str_contains( $structure, '%custom_field%' ) && ! in_array( 'post', $this->get_enabled_post_types(), true ) ) {
+			return '';
+		}
+
+		$parts = wp_parse_url( $current_url );
+		if ( ! is_array( $parts ) || empty( $parts['host'] ) || empty( $parts['path'] ) ) {
+			return '';
+		}
+		parse_str( (string) ( $parts['query'] ?? '' ), $args );
+		foreach ( array( 'p', 'page_id', 'post_type', 'name', 'pagename', 'attachment', 'attachment_id', 'cat', 'category_name', 'tag', 'tag_id', 'taxonomy', 'term', 's', 'author', 'author_name', 'm', 'year', 'monthnum', 'day', 'feed', 'embed', 'tb', 'page', 'cpage', 'paged', 'preview', 'rest_route' ) as $key ) {
+			if ( array_key_exists( $key, $args ) ) {
+				return '';
+			}
+		}
+
+		$slug = rawurldecode( basename( trim( (string) $parts['path'], '/' ) ) );
+		if ( '' === $slug || str_contains( $slug, '/' ) || str_contains( $slug, '\\' ) || '.' === $slug || '..' === $slug ) {
+			return '';
+		}
+
+		// Reject unrelated paths before querying posts.
+		$homes = array( (string) get_option( 'home' ) );
+		if ( function_exists( 'pll_languages_list' ) && function_exists( 'pll_home_url' ) ) {
+			foreach ( pll_languages_list( array( 'fields' => 'slug' ) ) as $language ) {
+				$homes[] = pll_home_url( $language );
+			}
+		}
+		$matches_home = false;
+		foreach ( $homes as $home ) {
+			if ( $this->matches_legacy_slug_path( $current_url, (string) $home, $slug ) ) {
+				$matches_home = true;
+				break;
+			}
+		}
+		if ( ! $matches_home ) {
+			return '';
+		}
+
+		$id   = $this->lookup_post_slug( $slug, 'post' );
+		$post = $id ? get_post( $id ) : null;
+		if ( ! ( $post instanceof WP_Post ) || 'publish' !== $post->post_status || rawurldecode( $post->post_name ) !== $slug ) {
+			return '';
+		}
+
+		$language_home = $this->get_polylang_home_url_for_post( $id );
+		if ( function_exists( 'pll_get_post_language' ) && function_exists( 'pll_current_language' ) ) {
+			$language = pll_current_language( 'slug' );
+			if ( $language && $language !== pll_get_post_language( $id, 'slug' ) ) {
+				return '';
+			}
+		}
+		if ( ! $this->matches_legacy_slug_path( $current_url, '' !== $language_home ? $language_home : (string) get_option( 'home' ), $slug ) ) {
+			return '';
+		}
+
+		$target = get_permalink( $post );
+		return is_string( $target ) ? $target : '';
+	}
+
+	/**
+	 * Checks the old path and its language home without guessing prefixes.
+	 *
+	 * @param string $url Request URL.
+	 * @param string $home Site or language home URL.
+	 * @param string $slug Decoded post slug.
+	 * @return bool Whether the old URL belongs to this home.
+	 */
+	private function matches_legacy_slug_path( string $url, string $home, string $slug ): bool {
+		$incoming = wp_parse_url( $url );
+		$base     = wp_parse_url( $home );
+		if ( ! is_array( $incoming ) || ! is_array( $base ) || empty( $base['host'] ) || 0 !== strcasecmp( (string) ( $incoming['host'] ?? '' ), $base['host'] ) || ( $incoming['port'] ?? null ) !== ( $base['port'] ?? null ) ) {
+			return false;
+		}
+		$expected = trim( (string) ( $base['path'] ?? '' ), '/' );
+		$expected = ( '' === $expected ? '' : rawurldecode( $expected ) . '/' ) . $slug;
+		if ( rawurldecode( trim( (string) ( $incoming['path'] ?? '' ), '/' ) ) !== $expected ) {
+			return false;
+		}
+		parse_str( (string) ( $base['query'] ?? '' ), $base_args );
+		parse_str( (string) ( $incoming['query'] ?? '' ), $incoming_args );
+		foreach ( $base_args as $key => $value ) {
+			if ( ( $incoming_args[ $key ] ?? null ) !== $value ) {
+				return false;
+			}
+		}
+		return ! isset( $incoming_args['lang'] ) || ( isset( $base_args['lang'] ) && $incoming_args['lang'] === $base_args['lang'] );
+	}
+
+	/**
 	 * Returns the default plugin settings.
 	 *
 	 * @return array Default settings.
@@ -1655,7 +1736,6 @@ final class PTID_Permalink_Plugin {
 			'structure'       => 'slash',
 			'post_types'      => array(),
 			'taxonomies'      => array(),
-			'redirect_legacy' => false,
 			'custom_fields'   => array(),
 		);
 	}
@@ -2026,7 +2106,6 @@ final class PTID_Permalink_Plugin {
 				$settings['taxonomies'] ?? $defaults['taxonomies'],
 				$taxonomies
 			),
-			'redirect_legacy' => ! empty( $settings['redirect_legacy'] ),
 		);
 		// Explicit structures determine enabled targets. Legacy lists are read only for migration.
 		if ( isset( $settings['post_structures'] ) && is_array( $settings['post_structures'] ) ) {
@@ -2201,17 +2280,6 @@ final class PTID_Permalink_Plugin {
 	 */
 	private function get_polylang_home_url_for_term( int $term_id ): string {
 		return $this->get_polylang_home_url( 'pll_get_term_language', $term_id );
-	}
-
-	/**
-	 * Determines whether legacy permalink redirects are enabled.
-	 *
-	 * @return bool Whether legacy redirects are enabled.
-	 */
-	private function should_redirect_legacy_requests(): bool {
-		$settings = $this->get_settings();
-
-		return ! empty( $settings['redirect_legacy'] );
 	}
 
 	/**
