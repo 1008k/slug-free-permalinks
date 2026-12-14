@@ -153,7 +153,7 @@ The plugin focuses on regular posts, custom post types, and taxonomies.
 
 **Does it redirect every old slug URL?**
 
-No. For regular posts using the plugin's custom permalink tags, unresolved single-segment slug URLs directly under the site or current language home are passed to WordPress's standard current-slug and old-slug redirect mechanisms. Current slugs must match exactly. The plugin complements canonical redirects for matched ID routes with outdated secondary identifiers. It does not infer or manage previous permalink structures or identifier histories. Use a dedicated redirect plugin for old URLs that WordPress cannot redirect.
+No. For regular posts using the plugin's custom permalink tags, unresolved single-segment slug URLs directly under the site or current language home are passed to WordPress's standard current-slug and old-slug redirect mechanisms. Current slugs must match exactly; the plugin supplements canonical redirects if core does not redirect. The plugin complements canonical redirects for matched ID routes with outdated secondary identifiers. It does not infer or manage previous permalink structures or identifier histories. Use a dedicated redirect plugin for old URLs that WordPress cannot redirect.
 
 ---
 

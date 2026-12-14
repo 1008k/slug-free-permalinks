@@ -901,7 +901,8 @@ wp_update_post(
 ptid_studio_assert_same( true, in_array( $old_slug, get_post_meta( $created_post_id, '_wp_old_slug', false ), true ), 'Core must retain the old slug.' );
 $original_server = $_SERVER;
 $original_query  = $GLOBALS['wp_query'];
-foreach ( array( $old_slug, $new_slug, $new_slug . '-missing', 'unrelated/' . $new_slug ) as $slug_path ) {
+$current_slug_target = new ReflectionMethod( PTID_Permalink_Plugin::class, 'get_current_slug_redirect_target' );
+foreach ( array( $old_slug, $new_slug, $new_slug . '-missing', substr( $new_slug, 0, -1 ), 'unrelated/' . $new_slug ) as $slug_path ) {
 	$url                       = home_url( '/' . $slug_path . '/' );
 	$_SERVER['REQUEST_METHOD'] = 'GET';
 	$_SERVER['REQUEST_URI']    = (string) wp_parse_url( $url, PHP_URL_PATH );
@@ -917,9 +918,11 @@ foreach ( array( $old_slug, $new_slug, $new_slug . '-missing', 'unrelated/' . $n
 		ptid_studio_assert_same( $old_slug, get_query_var( 'name' ), 'Old slug must be supplied to core.' );
 		ptid_studio_assert_same( $created_post_id, (int) apply_filters( 'old_slug_redirect_post_id', _find_post_by_old_slug( 'post' ) ), 'Core old-slug lookup must resolve the post.' );
 	} elseif ( $new_slug === $slug_path ) {
-		ptid_studio_assert_same( get_permalink( $created_post_id ), redirect_canonical( $url, false ), 'Core current-slug lookup must resolve the canonical URL.' );
+		ptid_studio_assert_same( get_permalink( $created_post_id ), $current_slug_target->invoke( $hooked_plugin ), 'Exact current-slug fallback must resolve the canonical URL.' );
+		ptid_studio_assert_same( get_permalink( $created_post_id ), apply_filters( 'redirect_canonical', get_permalink( $created_post_id ), $url ), 'Canonical filter must accept the exact slug destination.' );
 	} else {
 		ptid_studio_assert_same( false, redirect_guess_404_permalink(), 'Unrelated and nonmatching slugs must not be guessed.' );
+		ptid_studio_assert_same( false, $current_slug_target->invoke( $hooked_plugin ), 'Fallback must reject unrelated and partial slugs.' );
 	}
 }
 $GLOBALS['wp_query'] = $original_query;

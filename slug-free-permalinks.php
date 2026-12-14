@@ -118,7 +118,7 @@ final class PTID_Permalink_Plugin {
 		add_filter( 'strict_redirect_guess_404_permalink', array( $instance, 'filter_strict_slug_redirect' ) );
 		add_filter( 'redirect_canonical', array( $instance, 'filter_slug_canonical_redirect' ), 10, 2 );
 		add_filter( 'old_slug_redirect_post_id', array( $instance, 'filter_old_slug_redirect_post_id' ) );
-		add_action( 'template_redirect', array( $instance, 'redirect_secondary_identifier' ), 11 );
+		add_action( 'template_redirect', array( $instance, 'redirect_canonical_fallback' ), 11 );
 		add_filter( 'available_permalink_structure_tags', array( $instance, 'add_available_permalink_tag' ) );
 		add_action( 'admin_init', array( $instance, 'register_settings' ) );
 		add_action( 'admin_init', array( $instance, 'normalize_stored_settings' ) );
@@ -1680,10 +1680,43 @@ final class PTID_Permalink_Plugin {
 	}
 
 	/**
-	 * Complements canonical redirects for matched ID routes with outdated secondary identifiers.
+	 * Returns an exact current-slug destination when core did not redirect.
+	 *
+	 * @return string|false Canonical post URL or false.
 	 */
-	public function redirect_secondary_identifier(): void {
-		if ( ! $this->secondary_identifier_redirect || is_404() || ! $this->is_canonical_redirect_request() ) {
+	private function get_current_slug_redirect_target() {
+		if ( '' === $this->slug_redirect_home || ! is_404() || false === apply_filters( 'do_redirect_guess_404_permalink', true ) ) {
+			return false;
+		}
+
+		// Respect explicit overrides of the core guess before attempting an exact lookup.
+		$pre = apply_filters( 'pre_redirect_guess_404_permalink', null );
+		if ( null !== $pre ) {
+			return is_string( $pre ) && '' !== $pre ? $pre : false;
+		}
+
+		$slug = (string) get_query_var( 'name' );
+		$id   = $this->lookup_post_slug( $slug, 'post' );
+		return $id && $this->is_slug_redirect_post( $id ) && get_post_field( 'post_name', $id, 'raw' ) === $slug ? get_permalink( $id ) : false;
+	}
+
+	/**
+	 * Complements core canonical redirects for exact current slugs and matched ID routes.
+	 */
+	public function redirect_canonical_fallback(): void {
+		if ( ! $this->is_canonical_redirect_request() ) {
+			return;
+		}
+
+		if ( is_404() ) {
+			$target = $this->get_current_slug_redirect_target();
+			if ( is_string( $target ) && '' !== $target ) {
+				$this->send_canonical_redirect( $target );
+			}
+			return;
+		}
+
+		if ( ! $this->secondary_identifier_redirect ) {
 			return;
 		}
 
@@ -1699,8 +1732,19 @@ final class PTID_Permalink_Plugin {
 			return;
 		}
 
+		if ( is_string( $target ) && '' !== $target ) {
+			$this->send_canonical_redirect( $target );
+		}
+	}
+
+	/**
+	 * Sends a canonical fallback redirect while respecting core's redirect filter.
+	 *
+	 * @param string $target Canonical destination URL.
+	 */
+	private function send_canonical_redirect( string $target ): void {
 		$current = $this->get_current_request_url();
-		if ( '' === $current || ! is_string( $target ) || '' === $target ) {
+		if ( '' === $current ) {
 			return;
 		}
 		$target = $this->append_current_query_args( $target, $current );
