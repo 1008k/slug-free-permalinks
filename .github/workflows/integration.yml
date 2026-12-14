@@ -3,6 +3,10 @@ name: WordPress Integration
 on:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      release_version:
+        required: true
+        type: string
   pull_request:
     types: [labeled]
 
@@ -36,6 +40,17 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+      - name: Verify synchronized metadata is committed
+        run: |
+          node scripts/sync-meta.mjs
+          git diff --exit-code -- slug-free-permalinks.php readme.txt README.md README-ja.md languages/
+      - name: Validate release metadata
+        if: inputs.release_version != ''
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
+        run: node scripts/validate-release-metadata.mjs "$RELEASE_VERSION"
+      - name: Test release tooling
+        run: node --test tests/scripts/*.test.mjs
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
@@ -48,3 +63,11 @@ jobs:
         env:
           WP_TEST_DB_HOST: 127.0.0.1:${{ job.services.mysql.ports[3306] }}
         run: node --test tests/integration/wordpress.test.mjs
+      - name: Upload tested release ZIP
+        if: inputs.release_version != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: tested-plugin
+          path: dist/slug-free-permalinks-${{ inputs.release_version }}.zip
+          if-no-files-found: error
+          retention-days: 1

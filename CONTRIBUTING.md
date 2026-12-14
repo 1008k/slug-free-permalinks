@@ -33,15 +33,15 @@ Thanks for contributing to Slug-Free Permalinks.
 ## Coding Standards
 
 - Install the development tools with `composer install`.
-- To update development dependencies without a local Composer installation, manually run **PHP Checks** on a development branch with **Update composer.lock on the selected development branch** enabled. It regenerates and validates the lockfile, then commits only `composer.lock` to that branch if changed. Updates to `main` and tags are excluded. After a lockfile change is committed, the workflow dispatches PHP Checks and, if the branch changes release inputs, Release Tooling.
+- To update development dependencies without a local Composer installation, manually run **PHP Checks** on a development branch with **Update composer.lock on the selected development branch** enabled. It regenerates and validates the lockfile, then commits only `composer.lock` to that branch if changed. Updates to `main` and tags are excluded. After a lockfile change is committed, the workflow dispatches PHP Checks.
 - Check PHP files with `composer check`.
 - Apply automatically fixable formatting changes with `composer fix`, then review the diff and run `composer check` again.
-- GitHub Actions runs PHP checks for non-draft pull requests that change PHP, Composer, PHPCS configuration, plugin metadata, or the PHP-check workflow. If checks fail on a same-repository development branch, the workflow attempts `composer fix` on a GitHub-hosted runner, commits tracked PHP formatting changes without force-pushing, and dispatches PHP Checks for the updated branch, plus Release Tooling when the branch changes its inputs. Fork pull requests remain check-only. Remaining violations require manual correction. Manual runs are available on draft branches; select **Apply PHP formatting fixes on the selected development branch** to request fixes explicitly. Do not combine the formatting and dependency-update options. Jobs with repository write permissions use GitHub-hosted runners.
+- GitHub Actions runs read-only PHP checks for non-draft pull requests that change PHP, Composer, PHPCS configuration, plugin metadata, or the PHP-check workflow. Formatting fixes are manual: select **Apply PHP formatting fixes on the selected development branch** to commit tracked PHP changes and rerun PHP Checks. Manual runs are available on draft branches. Do not combine the formatting and dependency-update options. Jobs with repository write permissions use GitHub-hosted runners.
 
 ## Release Tooling Tests
 
 - Run the release tooling tests with `node --test tests/scripts/*.test.mjs`.
-- GitHub Actions runs these tests when release metadata, distributable files, Node.js release scripts, their tests, or release workflows change. Draft pull requests are skipped.
+- WordPress Integration runs these tests before the integration suite; there is no separate automatic release-tooling workflow.
 - Metadata synchronization is checked before the build test so that the build cannot hide uncommitted metadata drift.
 
 ## WordPress Integration Tests
@@ -63,7 +63,7 @@ Thanks for contributing to Slug-Free Permalinks.
 - Review `dist/slug-free-permalinks`, run `git diff --check`, and confirm that no unrelated or local-only files are included.
 - Commit and merge the release changes to `main`.
 - Push the matching semantic version tag, such as `1.5.1`, to trigger the unified `Release` workflow.
-- The `Release` workflow requires the WordPress integration tests to pass, validates release metadata, builds the distributable, runs Plugin Check, publishes or updates the GitHub Release, and deploys the same artifact to WordPress.org in that order.
+- The `Release` workflow validates release metadata and runs release tooling and WordPress integration tests before handing the tested ZIP to the separate publishing job. The publishing job validates the version, extracts the tested ZIP, runs Plugin Check, publishes or updates the GitHub Release, and deploys the extracted package to WordPress.org without rebuilding.
 - After the tag push, confirm the `Release` workflow, GitHub Release, and WordPress.org deployment result.
 - If a release must be retried for an existing version, run the `Release` workflow manually with that semantic version; the workflow validates the requested version before publishing or deploying.
 
