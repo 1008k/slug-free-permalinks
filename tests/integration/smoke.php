@@ -113,7 +113,7 @@ ptid_smoke_assert_same(
 		array(
 			'post_structures' => array( 'smoke_book' => '/books/archive/%post_id%' ),
 			'term_structures' => array(
-				'category'     => '/category/%term_id%',
+				'category'    => '/category/%term_id%',
 				'smoke_genre' => '/genres/archive/%term_id%',
 			),
 		)
@@ -802,7 +802,7 @@ $v2_settings        = array(
 			'key'      => '_smoke_identifier',
 			'fallback' => 'id',
 		),
-		'post'        => array(
+		'post'       => array(
 			'key'      => '_smoke_identifier',
 			'fallback' => 'id',
 		),
