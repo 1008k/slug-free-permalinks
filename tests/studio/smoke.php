@@ -919,7 +919,9 @@ foreach ( array( $old_slug, $new_slug, $new_slug . '-missing', substr( $new_slug
 	} elseif ( $new_slug === $slug_path ) {
 		ptid_studio_assert_same( get_permalink( $created_post_id ), redirect_guess_404_permalink(), 'Core exact slug lookup must resolve the canonical URL.' );
 		ptid_studio_assert_same( get_permalink( $created_post_id ), redirect_canonical( $url, false ), 'Core canonical redirect must resolve the current slug.' );
-		$disable_guess = static function () { return false; };
+		$disable_guess = static function () {
+			return false;
+		};
 		add_filter( 'do_redirect_guess_404_permalink', $disable_guess );
 		ptid_studio_assert_same( false, redirect_guess_404_permalink(), 'An explicit core guess veto must be respected.' );
 		ptid_studio_assert_same( null, redirect_canonical( $url, false ), 'A disabled core guess must not redirect the current slug.' );
