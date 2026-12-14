@@ -3,14 +3,36 @@ name: WordPress Integration
 on:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      release_version:
+        required: true
+        type: string
+  pull_request:
+    types: [labeled]
 
 permissions:
   contents: read
 
 jobs:
   integration:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'integration-test'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: integration
+          MYSQL_DATABASE: wordpress
+          MYSQL_USER: wordpress
+          MYSQL_PASSWORD: integration
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="mysqladmin ping --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
     steps:
       - uses: actions/checkout@v7
         with:
@@ -18,9 +40,34 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+      - name: Verify synchronized metadata is committed
+        run: |
+          node scripts/sync-meta.mjs
+          git diff --exit-code -- slug-free-permalinks.php readme.txt README.md README-ja.md languages/
+      - name: Validate release metadata
+        if: inputs.release_version != ''
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
+        run: node scripts/validate-release-metadata.mjs "$RELEASE_VERSION"
+      - name: Test release tooling
+        run: node --test tests/scripts/*.test.mjs
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mysqli, zip
+          tools: wp-cli
+          coverage: none
       - name: Build distributable
         run: node scripts/build-dist.mjs --zip
-      - name: Install Playground CLI
-        run: npm install --prefix tests/integration --no-save --no-package-lock @wp-playground/cli@3.1.67
       - name: Run WordPress integration tests
+        env:
+          WP_TEST_DB_HOST: 127.0.0.1:${{ job.services.mysql.ports[3306] }}
         run: node --test tests/integration/wordpress.test.mjs
+      - name: Upload tested release ZIP
+        if: inputs.release_version != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: tested-plugin
+          path: dist/slug-free-permalinks-${{ inputs.release_version }}.zip
+          if-no-files-found: error
+          retention-days: 1

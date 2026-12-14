@@ -4,6 +4,7 @@
  *
  * @package Slug_Free_Permalinks
  */
+
 foreach ( array(
 	array(
 		'import_id'    => 10001,
@@ -27,16 +28,19 @@ foreach ( array(
 		'post_status' => 'private',
 	),
 ) as $fixture ) {
-	$id = wp_insert_post( $fixture, true );
-	if ( $fixture['import_id'] !== $id ) {
+	$fixture_id = wp_insert_post( $fixture, true );
+	if ( $fixture['import_id'] !== $fixture_id ) {
 		throw new RuntimeException( 'Could not create HTTP fixture.' );
 	}
 }
-wp_update_post(
+$updated_id = wp_update_post(
 	array(
 		'ID'        => 10001,
 		'post_name' => 'sfp-current',
 	),
 	true
 );
+if ( 10001 !== $updated_id ) {
+	throw new RuntimeException( 'Could not rename the HTTP fixture.' );
+}
 flush_rewrite_rules( false );

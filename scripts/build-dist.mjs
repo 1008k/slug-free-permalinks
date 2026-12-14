@@ -54,9 +54,11 @@ export function buildReleaseZip() {
 
   fs.rmSync(zipFilePath, { force: true });
 
+  // Windows ships bsdtar with ZIP support; GNU tar on Linux writes tar archives.
+  const windows = process.platform === 'win32';
   const result = spawnSync(
-    'tar',
-    ['-a', '-cf', zipFileName, pluginSlug],
+    windows ? 'tar' : 'zip',
+    windows ? ['-a', '-cf', zipFileName, pluginSlug] : ['-q', '-r', zipFileName, pluginSlug],
     {
       cwd: distRootDir,
       stdio: 'inherit',
@@ -68,7 +70,13 @@ export function buildReleaseZip() {
   }
 
   if (result.status !== 0) {
-    throw new Error(`tar failed with exit code ${result.status}`);
+    throw new Error(`ZIP creation failed with exit code ${result.status}`);
+  }
+
+  const signature = fs.readFileSync(zipFilePath).subarray(0, 4);
+  if (!signature.equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]))) {
+    fs.rmSync(zipFilePath, { force: true });
+    throw new Error('Release archive is not a ZIP file.');
   }
 
   return zipFilePath;

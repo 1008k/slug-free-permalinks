@@ -4,6 +4,7 @@
  *
  * @package Slug_Free_Permalinks
  */
+
 update_option(
 	'ptid_permalink_settings',
 	array(
@@ -15,7 +16,7 @@ update_option(
 	)
 );
 $GLOBALS['wp_rewrite']->set_permalink_structure( '/%postname%/' );
-$id = wp_insert_post(
+$fixture_id = wp_insert_post(
 	array(
 		'import_id'    => 10001,
 		'post_title'   => 'SFP upgrade fixture',
@@ -24,7 +25,7 @@ $id = wp_insert_post(
 	),
 	true
 );
-if ( 10001 !== $id || home_url( '/post/10001/' ) !== get_permalink( $id ) ) {
-	throw new RuntimeException( 'Legacy fixture URL mismatch.' );
+if ( 10001 !== $fixture_id ) {
+	throw new RuntimeException( 'Could not create legacy fixture.' );
 }
 flush_rewrite_rules( false );

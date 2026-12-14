@@ -126,7 +126,7 @@ For example, when Polylang exposes `/en/` as a language path, the plugin registe
 
 = How do I upgrade from v1? =
 
-If v1 managed regular post URLs, the first administrative request after upgrading automatically sets the equivalent structure using `%post_type%` and `%post_id%`, and removes the legacy post route. Existing custom post type and taxonomy selections migrate to equivalent individual structures. Back up before upgrading and check existing URLs afterward: WordPress may change author archives and other URLs that inherit the permalink prefix. The v1 redirect for unresolved alternate slash or hyphen formats is no longer available.
+If v1 managed regular post URLs, the first administrative request after upgrading automatically sets the equivalent structure using `%post_type%` and `%post_id%`, and removes the legacy post route. Sites without v1 regular post routing keep their native structure. Existing custom post type and taxonomy selections migrate to equivalent individual structures. The next request refreshes rewrite rules after native structure migration. Back up before upgrading and check existing URLs afterward: WordPress may change author archives and other URLs that inherit the permalink prefix. The v1 redirect for unresolved alternate slash or hyphen formats is no longer available.
 
 = How can I deactivate the plugin without changing regular post URLs? =
 
