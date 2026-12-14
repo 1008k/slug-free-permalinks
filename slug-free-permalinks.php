@@ -115,6 +115,7 @@ final class PTID_Permalink_Plugin {
 		add_filter( 'post_rewrite_rules', array( $instance, 'add_custom_post_pagination_rules' ) );
 		add_filter( 'url_to_postid', array( $instance, 'filter_url_to_postid' ) );
 		add_action( 'wp', array( $instance, 'prepare_slug_redirect' ) );
+		add_action( 'wp', array( $instance, 'debug_slug_redirect' ), 99 );
 		add_filter( 'strict_redirect_guess_404_permalink', array( $instance, 'filter_strict_slug_redirect' ) );
 		add_filter( 'redirect_canonical', array( $instance, 'filter_slug_canonical_redirect' ), 10, 2 );
 		add_filter( 'old_slug_redirect_post_id', array( $instance, 'filter_old_slug_redirect_post_id' ) );
@@ -1623,6 +1624,40 @@ final class PTID_Permalink_Plugin {
 		$this->slug_redirect_home = $home;
 		set_query_var( 'name', $slug );
 		set_query_var( 'post_type', 'post' );
+	}
+
+	/**
+	 * Temporary administrator-only diagnostics for the test site.
+	 */
+	public function debug_slug_redirect(): void {
+		if ( ! isset( $_GET['sfp_debug'] ) || ! current_user_can( 'manage_options' ) || 'xs956904.xsrv.jp' !== wp_parse_url( (string) get_option( 'home' ), PHP_URL_HOST ) ) {
+			return;
+		}
+
+		$slug = (string) get_query_var( 'name' );
+		$id = $this->lookup_post_slug( $slug, 'post' );
+		$target = $id ? get_permalink( $id ) : false;
+		$current = $this->get_current_request_url();
+		$pre = apply_filters( 'pre_redirect_guess_404_permalink', null );
+		$data = array(
+			'404' => is_404(),
+			'eligible' => $this->is_canonical_redirect_request(),
+			'prepared' => '' !== $this->slug_redirect_home,
+			'name' => '' !== $slug,
+			'custom_404' => (bool) get_query_var( 'ptid_custom_not_found' ),
+			'lookup' => $id > 0,
+			'public_same_home' => $id > 0 && $this->is_slug_redirect_post( $id ),
+			'exact' => $id > 0 && get_post_field( 'post_name', $id, 'raw' ) === $slug,
+			'guess_enabled' => false !== apply_filters( 'do_redirect_guess_404_permalink', true ),
+			'guess_override' => null === $pre ? 'none' : ( false === $pre ? 'false' : gettype( $pre ) ),
+			'core_hook' => false !== has_action( 'template_redirect', 'redirect_canonical' ),
+			'core_guess' => (bool) redirect_guess_404_permalink(),
+			'fallback_target' => (bool) $this->get_current_slug_redirect_target(),
+			'own_filter' => $target && (bool) $this->filter_slug_canonical_redirect( $target, $current ),
+			'all_filters' => $target && (bool) apply_filters( 'redirect_canonical', $target, $current ),
+		);
+		nocache_headers();
+		wp_send_json( $data );
 	}
 
 	/**
