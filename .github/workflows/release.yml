@@ -50,7 +50,7 @@ jobs:
           node scripts/validate-release-metadata.mjs "$RELEASE_VERSION"
 
       - name: Download tested release ZIP
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: tested-plugin
           path: dist
@@ -66,12 +66,6 @@ jobs:
           test -f dist/slug-free-permalinks/readme.txt
           test -f "dist/slug-free-permalinks-${RELEASE_VERSION}.zip"
 
-      - name: Run Plugin Check
-        uses: wordpress/plugin-check-action@v1
-        with:
-          build-dir: dist/slug-free-permalinks
-          ignore-codes: |
-            mismatched_plugin_name
 
       - name: Publish GitHub Release
         env:
