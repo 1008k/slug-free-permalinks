@@ -10,4 +10,4 @@ do_action( 'admin_init' );
 if ( array( $expected_structure, home_url( $expected_route ) ) !== array( get_option( 'permalink_structure' ), get_permalink( 10001 ) ) ) {
 	throw new RuntimeException( 'Legacy URL was not preserved by migration.' );
 }
-flush_rewrite_rules( false );
+// The next request persists rewrite rules using the new native structure.

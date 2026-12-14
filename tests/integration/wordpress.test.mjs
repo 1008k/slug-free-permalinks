@@ -106,8 +106,13 @@ test('Upgrade from the published v1 release (' + format + ')', { timeout: 240_00
     await request(route, 200, undefined, 'SFP upgrade fixture');
     wp('plugin', 'install', archive, '--force');
     php("$expected_structure = " + JSON.stringify('/%post_type%' + separator + '%post_id%/') + "; $expected_route = " + JSON.stringify(route) + "; require " + JSON.stringify(path.join(fixtures, 'upgrade.php')) + ";");
+    try {
+      await request(route, 200, undefined, 'SFP upgrade fixture');
+    } catch (error) {
+      php("$path = trim(" + JSON.stringify(route) + ", '/'); foreach ((array) get_option('rewrite_rules') as $regex => $query) { if (preg_match('#^' . str_replace('#', '\\\\#', $regex) . '#', $path)) { echo $regex . ' => ' . $query . PHP_EOL; } }");
+      throw error;
+    }
     php("if (10001 !== url_to_postid(home_url(" + JSON.stringify(route) + "))) { throw new RuntimeException('Migrated native URL must resolve to the same post.'); }");
-    await request(route, 200, undefined, 'SFP upgrade fixture');
   });
 });
 }

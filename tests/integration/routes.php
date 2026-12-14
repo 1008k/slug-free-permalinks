@@ -5,6 +5,10 @@
  * @package Slug_Free_Permalinks
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 1 );
+}
+
 require __DIR__ . '/assertions.php';
 
 $settings_option = 'ptid_permalink_settings';
