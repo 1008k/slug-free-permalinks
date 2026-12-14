@@ -806,6 +806,10 @@ ptid_studio_assert_same( home_url( '/entry/000' . $created_post_id . '.html' ), 
 ptid_studio_assert_same( $custom_post_id, url_to_postid( get_permalink( $custom_post_id ) ), 'CPT custom URL must resolve to its post ID.' );
 ptid_studio_assert_same( $created_post_id, url_to_postid( get_permalink( $created_post_id ) ), 'Native custom URL must resolve to its post ID.' );
 
+// Canonical redirect integration must honor existing short-circuits.
+ptid_studio_assert_same( false, $hooked_plugin->filter_legacy_post_slug_redirect( false ), 'Existing core redirect veto must be preserved.' );
+ptid_studio_assert_same( 'https://example.org/other/', $hooked_plugin->filter_legacy_post_slug_redirect( 'https://example.org/other/' ), 'Existing redirect destination must be preserved.' );
+
 // Exact old postname paths redirect independently of the removed setting.
 $legacy_target = new ReflectionMethod( PTID_Permalink_Plugin::class, 'get_legacy_post_slug_target' );
 $legacy_slug   = get_post_field( 'post_name', $created_post_id, 'raw' );

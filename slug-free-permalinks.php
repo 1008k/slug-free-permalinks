@@ -100,7 +100,8 @@ final class PTID_Permalink_Plugin {
 		add_filter( 'pre_handle_404', array( $instance, 'handle_custom_404' ), 10, 2 );
 		add_filter( 'post_rewrite_rules', array( $instance, 'add_custom_post_pagination_rules' ) );
 		add_filter( 'url_to_postid', array( $instance, 'filter_url_to_postid' ) );
-		add_action( 'template_redirect', array( $instance, 'redirect_legacy_permalink' ), 9 );
+		add_filter( 'pre_redirect_guess_404_permalink', array( $instance, 'filter_legacy_post_slug_redirect' ) );
+		add_action( 'template_redirect', array( $instance, 'redirect_legacy_permalink' ), 11 );
 		add_filter( 'available_permalink_structure_tags', array( $instance, 'add_available_permalink_tag' ) );
 		add_action( 'admin_init', array( $instance, 'register_settings' ) );
 		add_action( 'admin_init', array( $instance, 'normalize_stored_settings' ) );
@@ -1549,13 +1550,15 @@ final class PTID_Permalink_Plugin {
 	}
 
 	/**
-	 * Redirects a resolved legacy permalink to its canonical permalink.
+	 * Complements canonical redirects for resolved custom routes not redirected by core.
 	 */
 	public function redirect_legacy_permalink(): void {
 		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
 		if (
 		is_admin()
 		|| ! in_array( $method, array( 'get', 'head' ), true )
+		|| is_404()
+		|| is_search()
 		|| is_feed()
 		|| is_preview()
 		|| is_embed()
@@ -1570,12 +1573,7 @@ final class PTID_Permalink_Plugin {
 
 		$target_url = '';
 
-		if ( is_404() ) {
-			if ( get_query_var( 'ptid_custom_not_found' ) ) {
-				return;
-			}
-			$target_url = $this->get_legacy_post_slug_target( $this->get_current_request_url() );
-		} elseif ( is_singular() ) {
+		if ( is_singular() ) {
 			$post = get_queried_object();
 
 			if ( ! ( $post instanceof WP_Post ) ) {
@@ -1588,7 +1586,7 @@ final class PTID_Permalink_Plugin {
 				return;
 			}
 
-			if ( ! in_array( $post->post_status, array( 'publish', 'private' ), true ) ) {
+			if ( ! is_post_publicly_viewable( $post ) && ! ( 'private' === $post->post_status && current_user_can( 'read_post', $post->ID ) ) ) {
 				return;
 			}
 
@@ -1631,6 +1629,27 @@ final class PTID_Permalink_Plugin {
 	}
 
 	/**
+	 * Supplies an exact old postname destination to WordPress canonical redirects.
+	 *
+	 * @param string|false|null $pre Existing short-circuit value.
+	 * @return string|false|null Canonical destination or the existing value.
+	 */
+	public function filter_legacy_post_slug_redirect( $pre ) {
+		if ( null !== $pre || ! is_404() || get_query_var( 'ptid_custom_not_found' ) || is_feed() || is_preview() || is_embed() || is_trackback() || is_paged() || get_query_var( 'page' ) > 1 || get_query_var( 'cpage' ) > 0 || headers_sent() ) {
+			return $pre;
+		}
+		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
+		if ( ! in_array( $method, array( 'get', 'head' ), true ) ) {
+			return $pre;
+		}
+
+		$target = $this->get_legacy_post_slug_target( $this->get_current_request_url() );
+
+		// Let core handle its own guesses and existing old-slug behavior on a miss.
+		return '' !== $target ? $target : $pre;
+	}
+
+	/**
 	 * Resolves an exact former postname URL on the object's language home.
 	 *
 	 * @param string $current_url Current request URL.
@@ -1670,7 +1689,7 @@ final class PTID_Permalink_Plugin {
 
 		$id   = $this->lookup_post_slug( $slug, 'post' );
 		$post = $id ? get_post( $id ) : null;
-		if ( ! ( $post instanceof WP_Post ) || 'publish' !== $post->post_status || rawurldecode( $post->post_name ) !== $slug ) {
+		if ( ! ( $post instanceof WP_Post ) || 'publish' !== $post->post_status || ! is_post_publicly_viewable( $post ) || rawurldecode( $post->post_name ) !== $slug ) {
 			return '';
 		}
 
