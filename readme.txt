@@ -38,7 +38,7 @@ Configure regular posts with the standard WordPress custom structure. Set indivi
 * Individual structures combining IDs, slugs and existing custom fields for public custom post types and taxonomies with UI support
 * Reuse existing custom field values without creating or editing fields
 * No custom database tables or arbitrary 404 slug guessing
-* Optional redirects for supported legacy URLs
+* Automatic redirects for supported legacy URLs
 * Language paths exposed by Polylang for plugin-managed routes
 
 Use `%post_type%` or `%taxonomy%` to incorporate the content type into the URL structure independently of that identifier.
@@ -66,7 +66,7 @@ Missing, invalid or multiple values use the selected fallback (ID or slug); an u
 
 == A focused, predictable change ==
 
-Legacy redirects are optional. Content WordPress can already resolve can redirect to its current permalink without site-wide slug guessing.
+Supported legacy URLs redirect automatically to their canonical permalinks without site-wide slug guessing.
 
 On an existing site, leave the native post structure unchanged and configure only the custom post types or taxonomies you need.
 
@@ -92,7 +92,7 @@ Known limitations:
 5. Configure regular posts with the standard custom structure, for example `/%post_type%/%post_id%/` or `/%post_type%/%custom_field%/`.
 6. For custom fields, choose a suggested field name or enter it manually, then select a fallback.
 7. Enter an individual structure for each custom post type or taxonomy and check the live example URL. Leave the others blank to use their default URLs.
-8. Optionally enable legacy redirects, then save changes.
+8. Save changes.
 
 If you prefer manual installation, upload the plugin folder to `/wp-content/plugins/` and activate it from the `Plugins` screen.
 
@@ -104,7 +104,7 @@ No. Regular posts follow the native structure, and custom post types and taxonom
 
 = Does it redirect every old slug URL? =
 
-No. Optional redirects cover supported URLs WordPress can resolve. Matched ID routes may redirect outdated secondary identifiers on ordinary GET or HEAD requests in the same language path, excluding feeds, pagination and previews. Arbitrary 404 URLs and previous custom field values are not searched.
+No. Supported URLs redirect automatically. Matched ID routes may redirect outdated secondary identifiers on ordinary GET or HEAD requests in the same language path, excluding feeds, pagination and previews. For regular posts using the plugin's custom tags, exact former postname URLs directly under the site or language home can redirect when the canonical destination resolves uniquely. Arbitrary paths and previous custom field values are not searched.
 
 = Does it support pages? =
 

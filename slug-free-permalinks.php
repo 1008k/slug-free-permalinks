@@ -1647,10 +1647,10 @@ final class PTID_Permalink_Plugin {
 			return '';
 		}
 		parse_str( (string) ( $parts['query'] ?? '' ), $args );
-		foreach ( array( 'p', 'page_id', 'post_type', 'name', 'pagename', 'attachment', 'attachment_id', 'cat', 'category_name', 'tag', 'tag_id', 'taxonomy', 'term', 's', 'author', 'author_name', 'm', 'year', 'monthnum', 'day', 'feed', 'embed', 'tb', 'page', 'cpage', 'paged', 'preview', 'rest_route' ) as $key ) {
-			if ( array_key_exists( $key, $args ) ) {
-				return '';
-			}
+		global $wp;
+		$routing_vars = array_diff( array_merge( $wp->public_query_vars, $wp->private_query_vars, array( 'rest_route' ) ), array( 'lang' ) );
+		if ( array_intersect( array_keys( $args ), $routing_vars ) ) {
+			return '';
 		}
 
 		$slug = rawurldecode( basename( trim( (string) $parts['path'], '/' ) ) );
@@ -1658,21 +1658,13 @@ final class PTID_Permalink_Plugin {
 			return '';
 		}
 
-		// Reject unrelated paths before querying posts.
-		$homes = array( (string) get_option( 'home' ) );
-		if ( function_exists( 'pll_languages_list' ) && function_exists( 'pll_home_url' ) ) {
-			foreach ( pll_languages_list( array( 'fields' => 'slug' ) ) as $language ) {
-				$homes[] = pll_home_url( $language );
-			}
+		// Use the current language home; never infer a language from the slug.
+		$home     = (string) get_option( 'home' );
+		$language = function_exists( 'pll_current_language' ) ? pll_current_language( 'slug' ) : false;
+		if ( $language && function_exists( 'pll_home_url' ) ) {
+			$home = (string) pll_home_url( $language );
 		}
-		$matches_home = false;
-		foreach ( $homes as $home ) {
-			if ( $this->matches_legacy_slug_path( $current_url, (string) $home, $slug ) ) {
-				$matches_home = true;
-				break;
-			}
-		}
-		if ( ! $matches_home ) {
+		if ( ! $this->matches_legacy_slug_path( $current_url, $home, $slug ) ) {
 			return '';
 		}
 
@@ -1683,18 +1675,15 @@ final class PTID_Permalink_Plugin {
 		}
 
 		$language_home = $this->get_polylang_home_url_for_post( $id );
-		if ( function_exists( 'pll_get_post_language' ) && function_exists( 'pll_current_language' ) ) {
-			$language = pll_current_language( 'slug' );
-			if ( $language && $language !== pll_get_post_language( $id, 'slug' ) ) {
-				return '';
-			}
+		if ( $language && function_exists( 'pll_get_post_language' ) && $language !== pll_get_post_language( $id, 'slug' ) ) {
+			return '';
 		}
 		if ( ! $this->matches_legacy_slug_path( $current_url, '' !== $language_home ? $language_home : (string) get_option( 'home' ), $slug ) ) {
 			return '';
 		}
 
 		$target = get_permalink( $post );
-		return is_string( $target ) ? $target : '';
+		return is_string( $target ) && $id === url_to_postid( $target ) ? $target : '';
 	}
 
 	/**
@@ -2289,13 +2278,13 @@ final class PTID_Permalink_Plugin {
 	 */
 	private function get_current_request_url(): string {
 		$request_uri = isset( $_SERVER['REQUEST_URI'] )
-			? sanitize_text_field( wp_unslash( (string) $_SERVER['REQUEST_URI'] ) )
+			? esc_url_raw( wp_unslash( (string) $_SERVER['REQUEST_URI'] ) )
 			: '';
 		$host        = isset( $_SERVER['HTTP_HOST'] )
 			? sanitize_text_field( wp_unslash( (string) $_SERVER['HTTP_HOST'] ) )
 			: '';
 
-		if ( '' === $request_uri || '' === $host ) {
+		if ( ! str_starts_with( $request_uri, '/' ) || str_starts_with( $request_uri, '//' ) || '' === $host ) {
 			return '';
 		}
 

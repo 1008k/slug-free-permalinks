@@ -45,7 +45,7 @@ The comparison covers identifiers in human-readable permalink paths using the st
 - Insert or remove structure tags using buttons next to each input
 - Reuse existing field values without creating or editing custom fields
 - No custom database tables or arbitrary 404 slug guessing
-- Optionally redirect supported legacy URLs
+- Redirect supported legacy URLs to their canonical permalinks
 - Preserve language paths exposed by Polylang for plugin-managed routes
 
 ## Use cases
@@ -123,7 +123,7 @@ Copy a structure into the corresponding settings field and adapt it to your site
 | ID and slug | `/%taxonomy%/%term_slug%/%term_id%/` | `/category/news/45/` |
 | Term code | `/%taxonomy%/%custom_field%/` | `/product-category/SHIRTS/` |
 
-For individual CPT and taxonomy structures, use a URL namespace before the identifier (a base tag or literal prefix), and include one or more distinct identifier tags, each at most once. ID takes precedence over a custom field, then slug. Separate identifiers with slashes, except ID and slug may share a segment in the exact form `%post_id%-%postname%`, `%postname%-%post_id%`, `%term_id%-%term_slug%` or `%term_slug%-%term_id%`. With legacy redirects enabled, a matched ID route can redirect outdated secondary identifiers to the canonical URL on ordinary GET or HEAD requests in the same language path. Feeds, pagination and previews are excluded. `url_to_postid()` requires the canonical path. A missing leading `/` is added when saving. The maximum structure length is 200 bytes. Trailing slashes follow the native WordPress setting; the examples assume matching settings. The live examples use illustrative values and do not validate the structure. Slug tags use the leaf slug rather than its parent path; ambiguous slugs may return 404. Check existing pages and archives for collisions.
+For individual CPT and taxonomy structures, use a URL namespace before the identifier (a base tag or literal prefix), and include one or more distinct identifier tags, each at most once. ID takes precedence over a custom field, then slug. Separate identifiers with slashes, except ID and slug may share a segment in the exact form `%post_id%-%postname%`, `%postname%-%post_id%`, `%term_id%-%term_slug%` or `%term_slug%-%term_id%`. A matched ID route can redirect outdated secondary identifiers to the canonical URL on ordinary GET or HEAD requests in the same language path. Feeds, pagination and previews are excluded. `url_to_postid()` requires the canonical path. A missing leading `/` is added when saving. The maximum structure length is 200 bytes. Trailing slashes follow the native WordPress setting; the examples assume matching settings. The live examples use illustrative values and do not validate the structure. Slug tags use the leaf slug rather than its parent path; ambiguous slugs may return 404. Check existing pages and archives for collisions.
 
 ### Avoid unintended changes to other URLs
 
@@ -153,7 +153,7 @@ The plugin focuses on regular posts, custom post types, and taxonomies.
 
 **Does it redirect every old slug URL?**
 
-No. Optional redirects cover supported URLs that WordPress can resolve, including outdated secondary identifiers on matched ID routes under the conditions above. The plugin does not search arbitrary 404 URLs or track previous custom field values, avoiding unnecessary database queries.
+No. Supported URLs redirect automatically, including outdated secondary identifiers on matched ID routes. For regular posts using the plugin's custom permalink tags, an otherwise unresolved former postname URL directly under the site or language home can redirect if the slug and canonical destination resolve uniquely. Arbitrary paths and previous custom field values are not searched.
 
 ---
 

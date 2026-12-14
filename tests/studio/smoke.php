@@ -816,6 +816,19 @@ ptid_studio_assert_same( '', $legacy_target->invoke( $hooked_plugin, home_url( '
 ptid_studio_assert_same( '', $legacy_target->invoke( $hooked_plugin, home_url( '/' . $legacy_slug . '/?p=1' ) ), 'Conflicting routing arguments must not be rescued.' );
 ptid_studio_assert_same( '', $legacy_target->invoke( $hooked_plugin, home_url( '/' . $legacy_slug . '-missing/' ) ), 'Nonmatching slugs must not be guessed.' );
 
+// A legacy slug must not redirect to an ambiguous current custom identifier.
+update_post_meta( $created_post_id, '_studio_identifier', 'duplicate-legacy-target' );
+$duplicate_post_id = wp_insert_post(
+	array(
+		'post_title'  => 'Duplicate legacy redirect target',
+		'post_status' => 'publish',
+	)
+);
+update_post_meta( $duplicate_post_id, '_studio_identifier', 'duplicate-legacy-target' );
+ptid_studio_assert_same( '', $legacy_target->invoke( $hooked_plugin, home_url( '/' . $legacy_slug . '/' ) ), 'Ambiguous canonical target must not redirect.' );
+wp_delete_post( $duplicate_post_id, true );
+update_post_meta( $created_post_id, '_studio_identifier', '000' . $created_post_id );
+
 // The post type tag also works with the custom field identifier.
 $GLOBALS['wp_rewrite']->set_permalink_structure( '/%post_type%/%custom_field%/' );
 $hooked_plugin->refresh_rewrite_rules_after_registration();

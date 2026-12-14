@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- Automatically redirect supported legacy URLs and remove the redirect setting.
+- Recover exact former postname URLs for regular posts using the plugin's custom tags.
+
 ## [2.0.0]
 
 Slug-Free Permalinks 2.0 shifts from providing ID-based URLs to extending the native WordPress permalink settings. By using WordPress mechanisms wherever possible and limiting custom routing to what is needed, the new design aims to offer more flexible and extensible URL configuration with safer, more predictable operation.
