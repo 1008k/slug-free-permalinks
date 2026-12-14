@@ -886,6 +886,42 @@ update_post_meta( $duplicate_id, '_studio_identifier', $identifier );
 ptid_studio_assert_same( 0, url_to_postid( get_permalink( $custom_post_id ) ), 'Ambiguous URL must not resolve through core.' );
 wp_delete_post( $duplicate_id, true );
 
+// Exercise core current and historical slug lookup without taking over redirects.
+$GLOBALS['wp_rewrite']->set_permalink_structure( '/%post_type%-%post_id%/' );
+$hooked_plugin->refresh_rewrite_rules_after_registration();
+flush_rewrite_rules( false );
+$old_slug = get_post_field( 'post_name', $created_post_id, 'raw' );
+$new_slug = $old_slug . '-redirect-test';
+wp_update_post( array( 'ID' => $created_post_id, 'post_name' => $new_slug ) );
+ptid_studio_assert_same( true, in_array( $old_slug, get_post_meta( $created_post_id, '_wp_old_slug', false ), true ), 'Core must retain the old slug.' );
+$original_server = $_SERVER;
+$original_query  = $GLOBALS['wp_query'];
+foreach ( array( $old_slug, $new_slug, $new_slug . '-missing', 'unrelated/' . $new_slug ) as $slug_path ) {
+	$url                       = home_url( '/' . $slug_path . '/' );
+	$_SERVER['REQUEST_METHOD'] = 'GET';
+	$_SERVER['REQUEST_URI']    = (string) wp_parse_url( $url, PHP_URL_PATH );
+	$_SERVER['HTTP_HOST']      = (string) wp_parse_url( $url, PHP_URL_HOST ) . ( wp_parse_url( $url, PHP_URL_PORT ) ? ':' . wp_parse_url( $url, PHP_URL_PORT ) : '' );
+	$_SERVER['PATH_INFO']      = '';
+	$_SERVER['PHP_SELF']       = '/index.php';
+	$slug_request             = new WP();
+	$slug_request->parse_request();
+	$GLOBALS['wp_query'] = new WP_Query( $slug_request->query_vars );
+	$GLOBALS['wp_query']->set_404();
+	$hooked_plugin->prepare_slug_redirect( $slug_request );
+	if ( $old_slug === $slug_path ) {
+		ptid_studio_assert_same( $old_slug, get_query_var( 'name' ), 'Old slug must be supplied to core.' );
+		ptid_studio_assert_same( $created_post_id, (int) apply_filters( 'old_slug_redirect_post_id', _find_post_by_old_slug( 'post' ) ), 'Core old-slug lookup must resolve the post.' );
+	} elseif ( $new_slug === $slug_path ) {
+		ptid_studio_assert_same( get_permalink( $created_post_id ), apply_filters( 'redirect_canonical', redirect_guess_404_permalink() ), 'Core current-slug lookup must resolve the canonical URL.' );
+	} else {
+		ptid_studio_assert_same( false, redirect_guess_404_permalink(), 'Unrelated and nonmatching slugs must not be guessed.' );
+	}
+}
+$GLOBALS['wp_query'] = $original_query;
+$_SERVER             = $original_server;
+$hooked_plugin->prepare_slug_redirect( new WP() );
+wp_update_post( array( 'ID' => $created_post_id, 'post_name' => $old_slug ) );
+
 // Archive feed URLs must remain native, even when metadata uses a reserved segment.
 $GLOBALS['wp_rewrite']->set_permalink_structure( '/%postname%/' );
 $hooked_plugin->refresh_rewrite_rules_after_registration();
