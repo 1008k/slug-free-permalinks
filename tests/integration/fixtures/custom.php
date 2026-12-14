@@ -11,7 +11,7 @@ update_option(
 		'post_structures' => array( 'sfp_book' => '/%post_type%/%custom_field%' ),
 		'term_structures' => array(),
 		'custom_fields'   => array(
-			'post' => array(
+			'post'     => array(
 				'key'      => '_sfp_identifier',
 				'fallback' => 'id',
 			),

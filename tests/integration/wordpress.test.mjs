@@ -129,9 +129,11 @@ test('Custom field route in a fresh WordPress request', { timeout: 240_000 }, as
     await request('/books/archive/10001', 200, undefined, 'SFP custom route content');
     php("update_post_meta(10001, '_sfp_identifier', 'abc-10001'); add_post_meta(10001, '_sfp_identifier', 'duplicate');");
     await request('/books/archive/10001', 200, undefined, 'SFP custom route content');
+    wp('rewrite', 'structure', '/%postname%/');
     php("delete_post_meta(10001, '_sfp_identifier'); update_post_meta(10001, '_sfp_identifier', 'rss2');");
-    await request('/books/archive/10001', 200, undefined, 'SFP custom route content');
+    await request('/books/archive/10001/', 200, undefined, 'SFP custom route content');
     php("if (str_contains(get_permalink(10001), '/rss2')) { throw new RuntimeException('Reserved archive identifier used'); }");
+    await request('/books/archive/rss2/', 200, undefined, '<rss');
 
   });
 });
