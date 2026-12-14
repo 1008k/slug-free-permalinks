@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.0.1]
+
+- Always normalize matched ID routes with outdated secondary identifiers and remove the legacy redirect setting. Leave historical URL redirects to WordPress or dedicated redirect plugins.
+
 ## [2.0.0]
 
 Slug-Free Permalinks 2.0 shifts from providing ID-based URLs to extending the native WordPress permalink settings. By using WordPress mechanisms wherever possible and limiting custom routing to what is needed, the new design aims to offer more flexible and extensible URL configuration with safer, more predictable operation.

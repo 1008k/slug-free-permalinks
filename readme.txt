@@ -4,7 +4,7 @@ Tags: permalinks, slugs, custom post types, taxonomy, custom fields
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 2.0.0
+Stable tag: 2.0.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -38,7 +38,7 @@ Configure regular posts with the standard WordPress custom structure. Set indivi
 * Individual structures combining IDs, slugs and existing custom fields for public custom post types and taxonomies with UI support
 * Reuse existing custom field values without creating or editing fields
 * No custom database tables or arbitrary 404 slug guessing
-* Optional redirects for supported legacy URLs
+* Canonical redirects for matched ID routes with outdated secondary identifiers
 * Language paths exposed by Polylang for plugin-managed routes
 
 Use `%post_type%` or `%taxonomy%` to incorporate the content type into the URL structure independently of that identifier.
@@ -66,7 +66,7 @@ Missing, invalid or multiple values use the selected fallback (ID or slug); an u
 
 == A focused, predictable change ==
 
-Legacy redirects are optional. Content WordPress can already resolve can redirect to its current permalink without site-wide slug guessing.
+Matched ID routes with outdated secondary identifiers redirect to their canonical permalinks.
 
 On an existing site, leave the native post structure unchanged and configure only the custom post types or taxonomies you need.
 
@@ -92,7 +92,7 @@ Known limitations:
 5. Configure regular posts with the standard custom structure, for example `/%post_type%/%post_id%/` or `/%post_type%/%custom_field%/`.
 6. For custom fields, choose a suggested field name or enter it manually, then select a fallback.
 7. Enter an individual structure for each custom post type or taxonomy and check the live example URL. Leave the others blank to use their default URLs.
-8. Optionally enable legacy redirects, then save changes.
+8. Save changes.
 
 If you prefer manual installation, upload the plugin folder to `/wp-content/plugins/` and activate it from the `Plugins` screen.
 
@@ -104,7 +104,7 @@ No. Regular posts follow the native structure, and custom post types and taxonom
 
 = Does it redirect every old slug URL? =
 
-No. Optional redirects cover supported URLs WordPress can resolve. Matched ID routes may redirect outdated secondary identifiers on ordinary GET or HEAD requests in the same language path, excluding feeds, pagination and previews. Arbitrary 404 URLs and previous custom field values are not searched.
+No. WordPress handles old slug redirects where its standard rules apply. Matched ID routes may redirect outdated secondary identifiers on ordinary GET or HEAD requests in the same language path, excluding feeds, pagination and previews. The plugin does not infer or manage previous permalink structures or identifier histories. Use a dedicated redirect plugin for old URLs that WordPress cannot redirect.
 
 = Does it support pages? =
 
@@ -139,6 +139,11 @@ Regular posts using only native tags such as `%post_id%` do not need the plugin.
 
 == Changelog ==
 
+= 2.0.1 =
+
+* Always normalize matched ID routes with outdated secondary identifiers and remove the legacy redirect setting
+* Leave historical URL redirects to WordPress or dedicated redirect plugins
+
 = 2.0.0 =
 
 * Redesign Slug-Free Permalinks as an extension of native WordPress permalink settings, aiming for greater flexibility and more predictable operation
@@ -156,11 +161,6 @@ Regular posts using only native tags such as `%post_id%` do not need the plugin.
 = 1.8.0 =
 
 * Redirect unresolved URLs in the previous slash or hyphen ID format when legacy redirects are enabled
-
-= 1.7.0 =
-
-* Improve target selection and guidance on the settings screen
-* Refine Polylang language-path handling for more predictable ID URLs
 
 
 For the complete release history, see the [English changelog](https://github.com/1008k/slug-free-permalinks/blob/main/CHANGELOG.en.md).

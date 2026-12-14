@@ -3,7 +3,7 @@
  * Plugin Name: Slug-Free Permalinks
  * Plugin URI: https://happas.jp/en/slug-free-permalinks/
  * Description: Extend WordPress permalink settings with IDs, slugs and custom fields for posts, custom post types and taxonomies.
- * Version: 2.0.0
+ * Version: 2.0.1
  * Requires at least: 6.4
  * Requires PHP: 8.2
  * Author: Kodo
@@ -25,7 +25,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class PTID_Permalink_Plugin {
 
-	private const PLUGIN_VERSION                = '2.0.0';
+	private const PLUGIN_VERSION                = '2.0.1';
 	private const OPTION_NAME                   = 'ptid_permalink_settings';
 	private const REWRITE_MARKER                = 'ptid_route=1';
 	private const REWRITE_MARKER_VERSION        = '15';
@@ -44,6 +44,13 @@ final class PTID_Permalink_Plugin {
 	 * @var array
 	 */
 	private array $compiled_routes = array();
+
+	/**
+	 * Whether a matched ID route has an outdated secondary identifier.
+	 *
+	 * @var bool
+	 */
+	private bool $secondary_identifier_redirect = false;
 
 	/**
 	 * Whether rewrite rules need to be flushed after registration completes.
@@ -100,7 +107,7 @@ final class PTID_Permalink_Plugin {
 		add_filter( 'pre_handle_404', array( $instance, 'handle_custom_404' ), 10, 2 );
 		add_filter( 'post_rewrite_rules', array( $instance, 'add_custom_post_pagination_rules' ) );
 		add_filter( 'url_to_postid', array( $instance, 'filter_url_to_postid' ) );
-		add_action( 'template_redirect', array( $instance, 'redirect_legacy_permalink' ), 9 );
+		add_action( 'template_redirect', array( $instance, 'redirect_secondary_identifier' ), 11 );
 		add_filter( 'available_permalink_structure_tags', array( $instance, 'add_available_permalink_tag' ) );
 		add_action( 'admin_init', array( $instance, 'register_settings' ) );
 		add_action( 'admin_init', array( $instance, 'normalize_stored_settings' ) );
@@ -121,7 +128,6 @@ final class PTID_Permalink_Plugin {
 			add_option(
 				self::OPTION_NAME,
 				array(
-					'redirect_legacy' => false,
 					'custom_fields'   => array(),
 					'post_structures' => array(),
 					'term_structures' => array(),
@@ -639,7 +645,8 @@ final class PTID_Permalink_Plugin {
 	 * @param WP $wp Current WordPress request.
 	 */
 	public function resolve_custom_request( WP $wp ): void {
-		$matched = array();
+		$this->secondary_identifier_redirect = false;
+		$matched                             = array();
 		parse_str( (string) $wp->matched_query, $matched );
 		$native = isset( $matched['ptid_native_identifier'] );
 
@@ -824,10 +831,10 @@ final class PTID_Permalink_Plugin {
 	 * @param array      $vars Matched rewrite variables.
 	 * @param string     $request Requested relative path.
 	 * @param string     $canonical Canonical relative path.
-	 * @return bool Whether the existing legacy redirect can handle the request.
+	 * @return bool Whether the matched ID route can be normalized.
 	 */
 	private function allows_secondary_identifier_redirect( ?array $route, array $vars, string $request, string $canonical ): bool {
-		if ( null === $route || count( $route['tags'] ) < 2 || ! in_array( $route['tag'], array( '%post_id%', '%term_id%' ), true ) || ! $this->should_redirect_legacy_requests() ) {
+		if ( null === $route || count( $route['tags'] ) < 2 || ! in_array( $route['tag'], array( '%post_id%', '%term_id%' ), true ) ) {
 			return false;
 		}
 		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
@@ -844,6 +851,7 @@ final class PTID_Permalink_Plugin {
 		foreach ( $this->get_rewrite_path_prefixes() as $prefix ) {
 			$regex = '#^' . ( '' === $prefix ? '' : preg_quote( trim( $prefix, '/' ), '#' ) . '/' ) . $pattern . '$#D';
 			if ( preg_match( $regex, trim( $canonical, '/' ), $current ) && preg_match( $regex, trim( $request, '/' ), $incoming ) && $current[1] === $incoming[1] ) {
+				$this->secondary_identifier_redirect = true;
 				return true;
 			}
 		}
@@ -1416,20 +1424,6 @@ final class PTID_Permalink_Plugin {
 						</td>
 					</tr>
 				<?php endforeach; ?>
-				<tr>
-					<th scope="row"><?php echo esc_html__( 'Redirect legacy permalinks', 'slug-free-permalinks' ); ?></th>
-					<td>
-						<label>
-							<input
-								name="<?php echo esc_attr( self::OPTION_NAME ); ?>[redirect_legacy]"
-								type="checkbox"
-								value="1"
-							<?php checked( ! empty( $settings['redirect_legacy'] ) ); ?>
-							/>
-						<?php echo esc_html__( 'Redirect legacy permalinks', 'slug-free-permalinks' ); ?>
-						</label>
-					</td>
-				</tr>
 			</tbody>
 		</table>
 
@@ -1564,85 +1558,47 @@ final class PTID_Permalink_Plugin {
 	}
 
 	/**
-	 * Redirects a resolved legacy permalink to its canonical permalink.
+	 * Complements canonical redirects for matched ID routes with outdated secondary identifiers.
 	 */
-	public function redirect_legacy_permalink(): void {
-		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
-		if (
-		is_admin()
-		|| ! in_array( $method, array( 'get', 'head' ), true )
-		|| ! $this->should_redirect_legacy_requests()
-		|| is_feed()
-		|| is_preview()
-		|| is_embed()
-		|| is_trackback()
-		|| get_query_var( 'page' ) > 1
-		|| get_query_var( 'cpage' ) > 0
-		|| is_paged()
-		|| headers_sent()
-		) {
+	public function redirect_secondary_identifier(): void {
+		if ( ! $this->secondary_identifier_redirect || is_404() || ! $this->is_canonical_redirect_request() ) {
 			return;
 		}
 
-		$target_url = '';
-
-		if ( is_404() ) {
-			return;
-		}
-
-		if ( is_singular() ) {
-			$post = get_queried_object();
-
-			if ( ! ( $post instanceof WP_Post ) ) {
+		$object = get_queried_object();
+		if ( is_singular() && $object instanceof WP_Post ) {
+			if ( ! is_post_publicly_viewable( $object ) && ! ( 'private' === $object->post_status && current_user_can( 'read_post', $object->ID ) ) ) {
 				return;
 			}
-
-			$native_structure = (string) get_option( 'permalink_structure', '' );
-			$native_post      = 'post' === $post->post_type && ( str_contains( $native_structure, '%post_type%' ) || str_contains( $native_structure, '%custom_field%' ) );
-			if ( ! $native_post && ! in_array( $post->post_type, $this->get_enabled_post_types(), true ) ) {
-				return;
-			}
-
-			if ( ! in_array( $post->post_status, array( 'publish', 'private' ), true ) ) {
-				return;
-			}
-
-			$target_url = get_permalink( $post );
-		} elseif ( is_category() || is_tag() || is_tax() ) {
-			$term = get_queried_object();
-
-			if ( ! ( $term instanceof WP_Term ) ) {
-				return;
-			}
-
-			if ( ! in_array( $term->taxonomy, $this->get_enabled_taxonomies(), true ) ) {
-				return;
-			}
-
-			$term_link = get_term_link( $term );
-			if ( is_wp_error( $term_link ) ) {
-				return;
-			}
-
-			$target_url = $term_link;
+			$target = get_permalink( $object );
+		} elseif ( ( is_category() || is_tag() || is_tax() ) && $object instanceof WP_Term && in_array( $object->taxonomy, $this->get_enabled_taxonomies(), true ) ) {
+			$target = get_term_link( $object );
 		} else {
 			return;
 		}
 
-		if ( ! is_string( $target_url ) || '' === $target_url ) {
+		$current = $this->get_current_request_url();
+		if ( '' === $current || ! is_string( $target ) || '' === $target ) {
 			return;
 		}
-
-		$current_url  = $this->get_current_request_url();
-		$redirect_url = $this->append_current_query_args( $target_url, $current_url );
-
-		if ( '' === $current_url || ! $this->should_redirect_to_target( $current_url, $redirect_url ) ) {
+		$target = $this->append_current_query_args( $target, $current );
+		if ( ! $this->should_redirect_to_target( $current, $target ) ) {
 			return;
 		}
-
-		if ( wp_safe_redirect( $redirect_url, 301, 'Slug-Free Permalinks' ) ) {
+		$target = apply_filters( 'redirect_canonical', $target, $current );
+		if ( is_string( $target ) && '' !== $target && $this->should_redirect_to_target( $current, $target ) && wp_safe_redirect( $target, 301, 'Slug-Free Permalinks' ) ) {
 			exit;
 		}
+	}
+
+	/**
+	 * Checks whether a regular front-end request may be redirected.
+	 *
+	 * @return bool Whether the request is eligible.
+	 */
+	private function is_canonical_redirect_request(): bool {
+		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
+		return in_array( $method, array( 'get', 'head' ), true ) && ! is_admin() && ! is_search() && ! is_feed() && ! is_preview() && ! is_embed() && ! is_trackback() && ! is_paged() && get_query_var( 'page' ) <= 1 && get_query_var( 'cpage' ) <= 0 && ! headers_sent();
 	}
 
 	/**
@@ -1652,11 +1608,10 @@ final class PTID_Permalink_Plugin {
 	 */
 	private static function default_settings(): array {
 		return array(
-			'structure'       => 'slash',
-			'post_types'      => array(),
-			'taxonomies'      => array(),
-			'redirect_legacy' => false,
-			'custom_fields'   => array(),
+			'structure'     => 'slash',
+			'post_types'    => array(),
+			'taxonomies'    => array(),
+			'custom_fields' => array(),
 		);
 	}
 
@@ -2017,16 +1972,15 @@ final class PTID_Permalink_Plugin {
 		$taxonomies = array_keys( $this->get_available_taxonomies() );
 
 		$normalized = array(
-			'structure'       => $this->sanitize_structure( $settings['structure'] ?? $defaults['structure'] ),
-			'post_types'      => $this->sanitize_enabled_items(
+			'structure'  => $this->sanitize_structure( $settings['structure'] ?? $defaults['structure'] ),
+			'post_types' => $this->sanitize_enabled_items(
 				$settings['post_types'] ?? $defaults['post_types'],
 				$post_types
 			),
-			'taxonomies'      => $this->sanitize_enabled_items(
+			'taxonomies' => $this->sanitize_enabled_items(
 				$settings['taxonomies'] ?? $defaults['taxonomies'],
 				$taxonomies
 			),
-			'redirect_legacy' => ! empty( $settings['redirect_legacy'] ),
 		);
 		// Explicit structures determine enabled targets. Legacy lists are read only for migration.
 		if ( isset( $settings['post_structures'] ) && is_array( $settings['post_structures'] ) ) {
@@ -2204,30 +2158,19 @@ final class PTID_Permalink_Plugin {
 	}
 
 	/**
-	 * Determines whether legacy permalink redirects are enabled.
-	 *
-	 * @return bool Whether legacy redirects are enabled.
-	 */
-	private function should_redirect_legacy_requests(): bool {
-		$settings = $this->get_settings();
-
-		return ! empty( $settings['redirect_legacy'] );
-	}
-
-	/**
 	 * Returns the current request URL.
 	 *
 	 * @return string Current request URL, or an empty string.
 	 */
 	private function get_current_request_url(): string {
 		$request_uri = isset( $_SERVER['REQUEST_URI'] )
-			? sanitize_text_field( wp_unslash( (string) $_SERVER['REQUEST_URI'] ) )
+			? esc_url_raw( wp_unslash( (string) $_SERVER['REQUEST_URI'] ) )
 			: '';
 		$host        = isset( $_SERVER['HTTP_HOST'] )
 			? sanitize_text_field( wp_unslash( (string) $_SERVER['HTTP_HOST'] ) )
 			: '';
 
-		if ( '' === $request_uri || '' === $host ) {
+		if ( ! str_starts_with( $request_uri, '/' ) || str_starts_with( $request_uri, '//' ) || '' === $host ) {
 			return '';
 		}
 
@@ -2258,7 +2201,7 @@ final class PTID_Permalink_Plugin {
 			return untrailingslashit( $url );
 		}
 
-		$host  = strtolower( (string) ( $parts['host'] ?? '' ) );
+		$host  = strtolower( (string) ( $parts['host'] ?? '' ) ) . ( isset( $parts['port'] ) ? ':' . $parts['port'] : '' );
 		$path  = isset( $parts['path'] ) ? user_trailingslashit( ltrim( (string) $parts['path'], '/' ) ) : '';
 		$query = isset( $parts['query'] ) && '' !== $parts['query'] ? '?' . (string) $parts['query'] : '';
 

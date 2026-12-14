@@ -92,11 +92,10 @@ register_taxonomy(
 );
 
 $settings = array(
-	'structure'       => 'slash',
-	'post_types'      => array( 'post', 'studio_book' ),
-	'taxonomies'      => array( 'category', 'studio_genre' ),
-	'redirect_legacy' => true,
-	'custom_fields'   => array(),
+	'structure'     => 'slash',
+	'post_types'    => array( 'post', 'studio_book' ),
+	'taxonomies'    => array( 'category', 'studio_genre' ),
+	'custom_fields' => array(),
 );
 
 update_option( $settings_option, $settings );
@@ -116,10 +115,9 @@ ptid_studio_assert_same(
 	),
 	$smoke_plugin->sanitize_settings(
 		array(
-			'structure'       => 'slash',
-			'post_types'      => array( 'post' ),
-			'taxonomies'      => array( 'studio_post_route' ),
-			'redirect_legacy' => false,
+			'structure'  => 'slash',
+			'post_types' => array( 'post' ),
+			'taxonomies' => array( 'studio_post_route' ),
 		)
 	),
 	'Conflicting rewrite slugs must keep the previous settings.'
@@ -333,11 +331,10 @@ ptid_studio_assert_same( true, $hooked_plugin instanceof PTID_Permalink_Plugin, 
 $hooked_plugin->refresh_rewrite_rules_after_registration();
 
 $legacy_settings = array(
-	'structure'       => 'unexpected-format',
-	'post_types'      => 'not-an-array',
-	'taxonomies'      => array( 'category', 'category' ),
-	'redirect_legacy' => false,
-	'custom_fields'   => array(),
+	'structure'     => 'unexpected-format',
+	'post_types'    => 'not-an-array',
+	'taxonomies'    => array( 'category', 'category' ),
+	'custom_fields' => array(),
 );
 update_option( $settings_option, $legacy_settings );
 
@@ -356,7 +353,6 @@ $read_only_plugin->normalize_stored_settings();
 
 ptid_studio_assert_same(
 	array(
-		'redirect_legacy' => false,
 		'custom_fields'   => array(),
 		'post_structures' => array(),
 		'term_structures' => array( 'category' => '/category/%term_id%' ),
@@ -366,11 +362,10 @@ ptid_studio_assert_same(
 );
 
 $conflicting_settings = array(
-	'structure'       => 'slash',
-	'post_types'      => array( 'post' ),
-	'taxonomies'      => array( 'studio_post_route' ),
-	'redirect_legacy' => false,
-	'custom_fields'   => array(),
+	'structure'     => 'slash',
+	'post_types'    => array( 'post' ),
+	'taxonomies'    => array( 'studio_post_route' ),
+	'custom_fields' => array(),
 );
 update_option( $settings_option, $conflicting_settings );
 $GLOBALS['wp_rewrite']->extra_rules['legacy-plugin-post-rule'] = 'index.php?post_type=post&p=$matches[1]&ptid_route=1';
@@ -380,7 +375,6 @@ $read_only_plugin->normalize_stored_settings();
 
 ptid_studio_assert_same(
 	array(
-		'redirect_legacy' => false,
 		'custom_fields'   => array(),
 		'post_structures' => array(),
 		'term_structures' => array(),
@@ -405,11 +399,10 @@ ptid_studio_assert_same(
 );
 
 $invalid_settings = array(
-	'structure'       => 'slash',
-	'post_types'      => array( 'post', 'page', 'not_registered' ),
-	'taxonomies'      => array( 'category', 'post_format', 'not_registered' ),
-	'redirect_legacy' => false,
-	'custom_fields'   => array(),
+	'structure'     => 'slash',
+	'post_types'    => array( 'post', 'page', 'not_registered' ),
+	'taxonomies'    => array( 'category', 'post_format', 'not_registered' ),
+	'custom_fields' => array(),
 );
 update_option( $settings_option, $invalid_settings );
 
@@ -418,7 +411,6 @@ $read_only_plugin->normalize_stored_settings();
 
 ptid_studio_assert_same(
 	array(
-		'redirect_legacy' => false,
 		'custom_fields'   => array(),
 		'post_structures' => array( 'not_registered' => '/%post_type%/%post_id%' ),
 		'term_structures' => array(
@@ -437,7 +429,6 @@ ptid_studio_assert_same(
 
 // Unavailable content types retain their settings even when other settings are saved.
 $inactive_settings = array(
-	'redirect_legacy' => false,
 	'custom_fields'   => array(
 		'studio_book' => array(
 			'key'      => '_studio_identifier',
@@ -462,10 +453,8 @@ ptid_studio_assert_same( $inactive_settings, get_option( $settings_option ), 'Un
 $inactive_runtime = $get_settings->invoke( $inactive_plugin );
 ptid_studio_assert_same( array(), $inactive_runtime['post_types'], 'Unavailable post types must not be active.' );
 ptid_studio_assert_same( array(), $inactive_runtime['taxonomies'], 'Unavailable taxonomies must not be active.' );
-$store_settings                      = new ReflectionMethod( PTID_Permalink_Plugin::class, 'store_settings' );
-$inactive_runtime['redirect_legacy'] = true;
+$store_settings = new ReflectionMethod( PTID_Permalink_Plugin::class, 'store_settings' );
 ptid_studio_assert_same( true, $store_settings->invoke( $inactive_plugin, $inactive_runtime ), 'Saving other settings must succeed.' );
-$inactive_settings['redirect_legacy'] = true;
 ptid_studio_assert_same( $inactive_settings, get_option( $settings_option ), 'Saving other settings must retain unavailable targets and fields.' );
 register_post_type(
 	'studio_book',
@@ -566,12 +555,12 @@ foreach ( array(
 	'slash'  => '/%post_type%/%post_id%/',
 	'hyphen' => '/%post_type%-%post_id%/',
 ) as $format => $expected_structure ) {
-	$migration_settings = array(
-		'structure'       => $format,
-		'post_types'      => array( 'post', 'studio_book' ),
-		'taxonomies'      => array( 'category' ),
-		'redirect_legacy' => true,
+	$migration_settings                    = array(
+		'structure'  => $format,
+		'post_types' => array( 'post', 'studio_book' ),
+		'taxonomies' => array( 'category' ),
 	);
+	$migration_settings['redirect_legacy'] = true;
 	update_option( $settings_option, $migration_settings );
 	$GLOBALS['wp_rewrite']->set_permalink_structure( '/%postname%/' );
 	$hooked_plugin->refresh_rewrite_rules_after_registration();
@@ -591,7 +580,7 @@ foreach ( array(
 	$separator = 'hyphen' === $format ? '-' : '/';
 	ptid_studio_assert_same( '/books/archive' . $separator . '%post_id%', $migrated_settings['post_structures']['studio_book'], 'Migration must persist the equivalent CPT structure.' );
 	ptid_studio_assert_same( '/category' . $separator . '%term_id%', $migrated_settings['term_structures']['category'], 'Migration must persist the equivalent taxonomy structure.' );
-	ptid_studio_assert_same( true, $migrated_settings['redirect_legacy'], 'Migration must retain redirect settings.' );
+	ptid_studio_assert_same( false, isset( $migrated_settings['redirect_legacy'] ), 'Migration must remove obsolete redirect settings.' );
 	ptid_studio_assert_same( $old_url, get_permalink( $created_post_id ), 'Migration must preserve the existing post URL.' );
 	ptid_studio_assert_same( $created_post_id, url_to_postid( $old_url ), 'Migrated native URL must resolve to the same post.' );
 
@@ -755,7 +744,16 @@ $hooked_plugin->refresh_rewrite_rules_after_registration();
 flush_rewrite_rules( false );
 ptid_studio_assert_same( home_url( user_trailingslashit( 'catalog/' . $custom_post_id . '-' . $original_book_slug ) ), get_permalink( $custom_post_id ), 'Combined post structure must expand both identifiers.' );
 ptid_studio_assert_same( $custom_post_id, url_to_postid( get_permalink( $custom_post_id ) ), 'Combined post URL must resolve by ID.' );
-ptid_studio_assert_same( 0, url_to_postid( home_url( '/catalog/' . $custom_post_id . '-wrong-slug/' ) ), 'Noncanonical secondary identifier must be rejected when redirects are disabled.' );
+ptid_studio_assert_same( 0, url_to_postid( home_url( '/catalog/' . $custom_post_id . '-wrong-slug/' ) ), 'Noncanonical secondary identifier must remain invalid for strict URL lookup.' );
+$original_server           = $_SERVER;
+$_SERVER['REQUEST_METHOD'] = 'GET';
+$_SERVER['REQUEST_URI']    = (string) wp_parse_url( home_url( '/catalog/' . $custom_post_id . '-wrong-slug/' ), PHP_URL_PATH );
+$_SERVER['PATH_INFO']      = '';
+$_SERVER['PHP_SELF']       = '/index.php';
+$secondary_request         = new WP();
+$secondary_request->parse_request();
+ptid_studio_assert_same( $custom_post_id, (int) ( $secondary_request->query_vars['p'] ?? 0 ), 'A matched ID route must resolve outdated secondary identifiers for canonical redirects.' );
+$_SERVER = $original_server;
 ptid_studio_assert_same( home_url( user_trailingslashit( 'subjects/' . $original_genre_slug . '/' . $custom_term_id ) ), get_term_link( $custom_term_id, 'studio_genre' ), 'Combined term structure must expand both identifiers.' );
 $original_server        = $_SERVER;
 $_SERVER['REQUEST_URI'] = untrailingslashit( (string) wp_parse_url( get_term_link( $custom_term_id, 'studio_genre' ), PHP_URL_PATH ) ) . '/' . $GLOBALS['wp_rewrite']->pagination_base . '/2/';
@@ -792,7 +790,6 @@ delete_term_meta( $custom_term_id, $term_field['key'] );
 $v2_settings        = array(
 	'post_structures' => array( 'studio_book' => '/%post_type%/%custom_field%' ),
 	'term_structures' => array(),
-	'redirect_legacy' => true,
 	'custom_fields'   => array(
 		'studio_book' => array(
 			'key'      => '_studio_identifier',

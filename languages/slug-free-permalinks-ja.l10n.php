@@ -8,7 +8,7 @@ return array(
     'x-generator' => 'slug-free-permalinks',
     'translation-revision-date' => '2026-12-08 00:00+0000',
     'plural-forms' => 'nplurals=1; plural=0;',
-    'project-id-version' => 'Slug-Free Permalinks 2.0.0',
+    'project-id-version' => 'Slug-Free Permalinks 2.0.1',
     'language' => 'ja',
     'messages' => array(
         'Slug-Free Permalinks' => 'Slug-Free Permalinks',
@@ -29,7 +29,6 @@ return array(
         'Taxonomies' => 'タクソノミー',
         'Default' => '既定',
         'Custom field settings' => 'カスタムフィールド設定',
-        'Redirect legacy permalinks' => '旧パーマリンクをリダイレクト',
         'Custom post types and taxonomies are not controlled by the regular WordPress post permalink setting. Check their rewrite settings before deactivating the plugin.' => 'カスタム投稿タイプとタクソノミーはWordPress標準の投稿パーマリンク設定では管理されません。プラグインを無効化する前に、それぞれのリライト設定を確認してください。',
         'The rewrite slug "%1$s" is shared by selected content types: %2$s. The conflicting saved selections were disabled.' => '選択されたコンテンツタイプでリライトスラッグ「%1$s」が重複しています: %2$s。競合する保存済みの設定を無効化しました。',
         'The rewrite slug "%1$s" is shared by selected content types: %2$s. Choose unique rewrite slugs before saving.' => '選択されたコンテンツタイプでリライトスラッグ「%1$s」が重複しています: %2$s。保存する前に異なるリライトスラッグを設定してください。',

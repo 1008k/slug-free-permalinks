@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Slug-Free Permalinks 2.0.0\n"
+"Project-Id-Version: Slug-Free Permalinks 2.0.1\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-08 00:00+0000\n"
 "PO-Revision-Date: 2026-12-08 00:00+0000\n"
@@ -66,9 +66,6 @@ msgstr "既定"
 
 msgid "Custom field settings"
 msgstr "カスタムフィールド設定"
-
-msgid "Redirect legacy permalinks"
-msgstr "旧パーマリンクをリダイレクト"
 
 msgid "Custom post types and taxonomies are not controlled by the regular WordPress post permalink setting. Check their rewrite settings before deactivating the plugin."
 msgstr "カスタム投稿タイプとタクソノミーはWordPress標準の投稿パーマリンク設定では管理されません。プラグインを無効化する前に、それぞれのリライト設定を確認してください。"

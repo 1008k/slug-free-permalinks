@@ -12,7 +12,7 @@ v1の開発では、既存サイトとの互換性と予測可能なURL解決を
 
 v1.6.0では、通常投稿のID形式がWordPress標準のカスタム構造でも表現できることを利用し、無効化時のURL維持を案内する機能を追加した。
 
-## v2：WordPress標準機能への統合（開発中）
+## v2：WordPress標準機能への統合
 
 通常投稿のIDベースURLはWordPress標準機能で設定できるため、独自の構造編集UIやルーティングを新規利用者にも提供する必要性を見直した。
 
@@ -29,6 +29,12 @@ SKUやCMS移行時の識別子など、既存のPost Meta・Term Metaを `%custo
 - [Issue #20：WordPress標準パーマリンク設定への統合](https://github.com/1008k/slug-free-permalinks/issues/20)
 - [Issue #30：任意カスタムフィールドを使ったパーマリンク生成](https://github.com/1008k/slug-free-permalinks/issues/30)
 - [PR #33：v2の開発](https://github.com/1008k/slug-free-permalinks/pull/33)
+
+## リダイレクトの責務の明確化
+
+パーマリンク構造の拡張と、過去のURLの転送管理を分離する方針とした。旧URLの転送設定を廃止し、現在のID複合ルートで補助識別子が変わった場合の正規化のみを補完する。公開済み投稿の旧スラッグ転送はWordPress標準の仕組みに委ね、過去の構造や識別子から転送先を推測する独自機能は持たない。標準で転送できない旧URLはリダイレクト専用プラグインで管理する。
+
+- [PR #45：ID複合ルートの正規化と旧URL転送設定の廃止](https://github.com/1008k/slug-free-permalinks/pull/45)
 
 ## 記録の方針
 
