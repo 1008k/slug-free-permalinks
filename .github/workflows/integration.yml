@@ -29,8 +29,6 @@ jobs:
           --health-interval=5s
           --health-timeout=5s
           --health-retries=20
-    env:
-      WP_TEST_DB_HOST: 127.0.0.1:${{ job.services.mysql.ports[3306] }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -47,4 +45,6 @@ jobs:
       - name: Build distributable
         run: node scripts/build-dist.mjs --zip
       - name: Run WordPress integration tests
+        env:
+          WP_TEST_DB_HOST: 127.0.0.1:${{ job.services.mysql.ports[3306] }}
         run: node --test tests/integration/wordpress.test.mjs
