@@ -14,6 +14,23 @@ jobs:
     if: github.event_name != 'pull_request' || github.event.label.name == 'integration-test'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: integration
+          MYSQL_DATABASE: wordpress
+          MYSQL_USER: wordpress
+          MYSQL_PASSWORD: integration
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="mysqladmin ping --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      WP_TEST_DB_HOST: 127.0.0.1:${{ job.services.mysql.ports[3306] }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -21,9 +38,13 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mysqli, zip
+          tools: wp-cli
+          coverage: none
       - name: Build distributable
         run: node scripts/build-dist.mjs --zip
-      - name: Install Playground CLI
-        run: npm install --prefix tests/integration --no-save --no-package-lock @wp-playground/cli@3.1.67
       - name: Run WordPress integration tests
         run: node --test tests/integration/wordpress.test.mjs

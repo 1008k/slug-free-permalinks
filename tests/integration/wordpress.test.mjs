@@ -1,87 +1,102 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { execFileSync, spawn } from 'node:child_process';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { once } from 'node:events';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'node:test';
-import { runCLI } from '@wp-playground/cli';
+import { getPluginVersion } from '../../scripts/build-dist.mjs';
 
-const plugin = '/wordpress/wp-content/plugins/slug-free-permalinks';
-const mount = [
-  { hostPath: './dist/slug-free-permalinks', vfsPath: plugin },
-  { hostPath: './tests/studio', vfsPath: '/wordpress/sfp-smoke' },
-];
-const activate = { step: 'activatePlugin', pluginPath: plugin + '/slug-free-permalinks.php' };
-const php = code => ({ step: 'runPHP', code: '<?php require "/wordpress/wp-load.php"; ' + code });
-const script = path => php('require ' + JSON.stringify(path) + ';');
+const root = process.cwd();
+const archive = path.join(root, 'dist', 'slug-free-permalinks-' + getPluginVersion() + '.zip');
+const fixtures = path.join(root, 'tests/integration/fixtures');
+const baseUrl = 'http://127.0.0.1:9400';
+const dbHost = process.env.WP_TEST_DB_HOST;
+assert.ok(dbHost, 'Set WP_TEST_DB_HOST to an isolated MySQL test database server.');
 
-async function withSite(steps, check, mounts = mount) {
-  const server = await runCLI({
-    command: 'server',
-    php: '8.3',
-    wp: 'latest',
-    mount: mounts,
-    login: false,
-    internalCookieStore: true,
-    blueprint: { login: false, steps },
+async function withSite(prefix, check) {
+  const site = await mkdtemp(path.join(tmpdir(), 'sfp-wp-'));
+  let server;
+  const wp = (...args) => execFileSync('wp', ['--path=' + site, ...args], {
+    stdio: 'inherit', timeout: 120_000,
   });
+  const php = code => execFileSync('php', ['-r', 'require "wp-load.php"; require_once "wp-admin/includes/admin.php"; ' + code], {
+    cwd: site, stdio: 'inherit', timeout: 60_000,
+  });
+  const script = file => php('require ' + JSON.stringify(file) + ';');
   try {
-    // Establish the Playground session before measuring WordPress redirects.
-    const initial = await fetch(new URL('/', server.serverUrl), { redirect: 'manual', signal: AbortSignal.timeout(30_000) });
-    console.log('Playground initial response:', initial.status, initial.headers.get('location'), initial.headers.getSetCookie().map(value => value.split('=')[0]));
-    await initial.arrayBuffer();
-    await check(server);
+    wp('core', 'download');
+    wp('config', 'create', '--dbname=wordpress', '--dbuser=wordpress', '--dbpass=integration', '--dbhost=' + dbHost, '--dbprefix=' + prefix + '_');
+    wp('core', 'install', '--url=' + baseUrl, '--title=SFP integration', '--admin_user=integration', '--admin_password=integration-test-only', '--admin_email=integration@example.test', '--skip-email');
+    server = spawn('php', ['-S', '127.0.0.1:9400', '-t', site, path.join(root, 'tests/integration/router.php')], { cwd: site, stdio: 'inherit' });
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const response = await fetch(baseUrl, { signal: AbortSignal.timeout(1000) });
+        await response.arrayBuffer();
+        assert.equal(response.status, 200);
+        break;
+      } catch (error) {
+        if (attempt >= 30 || server.exitCode !== null) throw error;
+        await delay(250);
+      }
+    }
+    await check({ wp, php, script });
   } finally {
-    await server[Symbol.asyncDispose]();
+    if (server && server.exitCode === null && server.signalCode === null) {
+      const exited = once(server, 'exit');
+      server.kill();
+      await exited;
+    }
+    await rm(site, { recursive: true, force: true });
   }
 }
 
-async function request(server, path, status, location, marker) {
-  const url = new URL(path, server.serverUrl);
+async function request(route, status, location, marker) {
+  const url = new URL(route, baseUrl);
   const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(30_000) });
-  assert.equal(response.status, status, path + ': Location=' + (response.headers.get('location') ?? '(none)') + '; X-Redirect-By=' + (response.headers.get('x-redirect-by') ?? '(none)') + '; cookies=' + response.headers.getSetCookie().map(value => value.split('=')[0]).join(','));
+  assert.equal(response.status, status, route + ': Location=' + (response.headers.get('location') ?? '(none)'));
   if (location) {
     const actual = response.headers.get('location');
-    assert.ok(actual, path + ': Location header required');
-    assert.equal(new URL(actual, url).href, new URL(location, server.serverUrl).href, path);
+    assert.ok(actual, route + ': Location header required');
+    assert.equal(new URL(actual, url).href, new URL(location, baseUrl).href, route);
   }
   const html = await response.text();
-  if (marker) assert.ok(html.includes(marker), path + ': expected post content');
+  if (marker) assert.ok(html.includes(marker), route + ': expected post content');
 }
 
 test('Existing WordPress smoke suite', { timeout: 240_000 }, async () => {
-  await withSite([activate, php("require_once '/wordpress/wp-admin/includes/admin.php'; if (!defined('STDERR')) { define('STDERR', fopen('php://stderr', 'w')); } require '/wordpress/sfp-smoke/smoke.php';")], async () => {});
+  await withSite('smoke', ({ wp, script }) => {
+    wp('plugin', 'install', archive, '--activate');
+    script(path.join(root, 'tests/studio/smoke.php'));
+  });
 });
 
 test('Fresh installation and HTTP redirects', { timeout: 240_000 }, async () => {
-  await withSite([
-    activate,
-    php("$GLOBALS['wp_rewrite']->set_permalink_structure('/%post_type%-%post_id%/'); flush_rewrite_rules(false);"),
-    script('/wordpress/sfp-http/fixtures.php'),
-  ], async server => {
-    await request(server, '/post-10001/', 200, undefined, 'SFP public fixture');
-    await request(server, '/sfp-current/', 301, '/post-10001/');
-    await request(server, '/sfp-previous/', 301, '/post-10001/');
-    await request(server, '/post-999999/', 404);
-    await request(server, '/sfp-curren/', 404);
-    await request(server, '/sfp-page/', 200, undefined, 'SFP page fixture');
-    await request(server, '/sfp-private/', 404);
-    await server.playground.mkdir('/wordpress/wp-content/mu-plugins');
-    await server.playground.writeFile('/wordpress/wp-content/mu-plugins/sfp-disable-guess.php',
-      "<?php add_filter('do_redirect_guess_404_permalink', '__return_false');");
-    await request(server, '/sfp-current/', 404);
-  }, [...mount, { hostPath: './tests/integration/fixtures', vfsPath: '/wordpress/sfp-http' }]);
+  await withSite('fresh', async ({ wp, php, script }) => {
+    wp('plugin', 'install', archive, '--activate');
+    wp('rewrite', 'structure', '/%post_type%-%post_id%/');
+    script(path.join(fixtures, 'fixtures.php'));
+    await request('/post-10001/', 200, undefined, 'SFP public fixture');
+    await request('/sfp-current/', 301, '/post-10001/');
+    await request('/sfp-previous/', 301, '/post-10001/');
+    await request('/post-999999/', 404);
+    await request('/sfp-curren/', 404);
+    await request('/sfp-page/', 200, undefined, 'SFP page fixture');
+    await request('/sfp-private/', 404);
+    php("if (!is_dir(WPMU_PLUGIN_DIR)) { mkdir(WPMU_PLUGIN_DIR); } file_put_contents(WPMU_PLUGIN_DIR . '/sfp-disable-guess.php', \"<?php add_filter('do_redirect_guess_404_permalink', '__return_false');\");");
+    await request('/sfp-current/', 404);
+  });
 });
 
 test('Upgrade from the published v1 release', { timeout: 240_000 }, async () => {
-  const meta = JSON.parse(await readFile('plugin-meta.json', 'utf8'));
-  await withSite([
-    { step: 'installPlugin', pluginData: { resource: 'url', url: 'https://downloads.wordpress.org/plugin/slug-free-permalinks.1.8.0.zip' }, options: { activate: true } },
-    script('/wordpress/sfp-http/legacy.php'),
-    php("if (home_url('/post/10001/') !== get_permalink(10001)) { throw new RuntimeException('Legacy URL mismatch: ' . get_permalink(10001)); } flush_rewrite_rules(false);"),
-    { step: 'installPlugin', pluginData: { resource: 'vfs', path: '/sfp-dist/slug-free-permalinks-' + meta.version + '.zip' }, ifAlreadyInstalled: 'overwrite', options: { activate: true } },
-    php("require_once '/wordpress/wp-admin/includes/admin.php'; require '/wordpress/sfp-http/upgrade.php';"),
-  ], async server => {
-    await request(server, '/post/10001/', 200, undefined, 'SFP upgrade fixture');
-  }, [
-    { hostPath: './dist', vfsPath: '/sfp-dist' },
-    { hostPath: './tests/integration/fixtures', vfsPath: '/wordpress/sfp-http' },
-  ]);
+  await withSite('upgrade', async ({ wp, php, script }) => {
+    wp('plugin', 'install', 'slug-free-permalinks', '--version=1.8.0', '--activate');
+    script(path.join(fixtures, 'legacy.php'));
+    php("if (home_url('/post/10001/') !== get_permalink(10001)) { throw new RuntimeException('Legacy URL mismatch: ' . get_permalink(10001)); } flush_rewrite_rules(false);");
+    await request('/post/10001/', 200, undefined, 'SFP upgrade fixture');
+    wp('plugin', 'install', archive, '--force');
+    script(path.join(fixtures, 'upgrade.php'));
+    await request('/post/10001/', 200, undefined, 'SFP upgrade fixture');
+  });
 });

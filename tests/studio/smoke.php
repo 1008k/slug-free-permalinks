@@ -577,6 +577,7 @@ foreach ( array(
 	ptid_studio_assert_same( false, get_option( 'ptid_rewrite_signature' ), 'Migration must defer rewrite persistence until a fresh request.' );
 	$hooked_plugin->refresh_rewrite_rules_after_registration();
 	$hooked_plugin->flush_pending_rewrite_rules();
+	flush_rewrite_rules( false );
 	$migrated_settings = get_option( $settings_option );
 	ptid_studio_assert_same( $expected_structure, get_option( 'permalink_structure' ), 'Migration must save the equivalent native structure.' );
 	ptid_studio_assert_same( '/', $GLOBALS['wp_rewrite']->front, 'The post type tag must not add a global permalink prefix.' );
