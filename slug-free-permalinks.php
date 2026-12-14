@@ -1656,6 +1656,48 @@ final class PTID_Permalink_Plugin {
 			'own_filter'       => $target && (bool) $this->filter_slug_canonical_redirect( $target, $current ),
 			'all_filters'      => $target && (bool) apply_filters( 'redirect_canonical', $target, $current ),
 		);
+		global $wp_filter;
+		$data['guess_callbacks'] = array();
+		$hook = $wp_filter['do_redirect_guess_404_permalink'] ?? null;
+		if ( $hook instanceof WP_Hook ) {
+			foreach ( $hook->callbacks as $priority => $callbacks ) {
+				foreach ( $callbacks as $entry ) {
+					$callback = $entry['function'];
+					try {
+						if ( is_array( $callback ) ) {
+							$reflection = new ReflectionMethod( $callback[0], $callback[1] );
+						} elseif ( is_string( $callback ) && str_contains( $callback, '::' ) ) {
+							$reflection = new ReflectionMethod( $callback );
+						} elseif ( is_object( $callback ) && ! ( $callback instanceof Closure ) ) {
+							$reflection = new ReflectionMethod( $callback, '__invoke' );
+						} else {
+							$reflection = new ReflectionFunction( $callback );
+						}
+						$file = $reflection->getFileName();
+						$data['guess_callbacks'][] = array(
+							'priority' => $priority,
+							'callback' => $reflection instanceof ReflectionMethod ? $reflection->getDeclaringClass()->getName() . '::' . $reflection->getName() : $reflection->getName(),
+							'file' => $file ? str_replace( wp_normalize_path( ABSPATH ), '', wp_normalize_path( $file ) ) : null,
+							'line' => $reflection->getStartLine(),
+						);
+					} catch ( ReflectionException $e ) {
+						$data['guess_callbacks'][] = array( 'priority' => $priority, 'callback' => 'unresolved' );
+					}
+				}
+			}
+		}
+
+		// Only simulate core's redirect, without sending a Location header.
+		if ( '' !== $this->slug_redirect_home && is_404() && $this->is_canonical_redirect_request() ) {
+			add_filter( 'do_redirect_guess_404_permalink', '__return_true', PHP_INT_MAX );
+			try {
+				$data['forced_core_guess'] = redirect_guess_404_permalink();
+				$data['forced_core_canonical'] = redirect_canonical( $current, false );
+				$data['forced_core_matches_target'] = is_string( $data['forced_core_canonical'] ) && $target && url_to_postid( $data['forced_core_canonical'] ) === $id;
+			} finally {
+				remove_filter( 'do_redirect_guess_404_permalink', '__return_true', PHP_INT_MAX );
+			}
+		}
 		nocache_headers();
 		wp_send_json( $data );
 	}
