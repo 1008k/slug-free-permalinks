@@ -906,12 +906,16 @@ foreach ( array( $old_slug, $new_slug, $new_slug . '-missing', substr( $new_slug
 	$_SERVER['REQUEST_METHOD'] = 'GET';
 	$_SERVER['REQUEST_URI']    = (string) wp_parse_url( $url, PHP_URL_PATH );
 	$_SERVER['HTTP_HOST']      = (string) wp_parse_url( $url, PHP_URL_HOST ) . ( wp_parse_url( $url, PHP_URL_PORT ) ? ':' . wp_parse_url( $url, PHP_URL_PORT ) : '' );
+	$_SERVER['HTTPS']          = 'https' === wp_parse_url( $url, PHP_URL_SCHEME ) ? 'on' : 'off';
 	$_SERVER['PATH_INFO']      = '';
 	$_SERVER['PHP_SELF']       = '/index.php';
 	$slug_request              = new WP();
 	$slug_request->parse_request();
 	$GLOBALS['wp_query'] = new WP_Query( $slug_request->query_vars );
-	$GLOBALS['wp_query']->set_404();
+	if ( ! $GLOBALS['wp_query']->posts ) {
+		$GLOBALS['wp_query']->set_404();
+	}
+	ptid_studio_assert_same( true, is_404(), 'Unresolved slug paths must initially be 404.' );
 	$hooked_plugin->prepare_slug_redirect( $slug_request );
 	if ( $old_slug === $slug_path ) {
 		ptid_studio_assert_same( $old_slug, get_query_var( 'name' ), 'Old slug must be supplied to core.' );
