@@ -745,6 +745,15 @@ flush_rewrite_rules( false );
 ptid_studio_assert_same( home_url( user_trailingslashit( 'catalog/' . $custom_post_id . '-' . $original_book_slug ) ), get_permalink( $custom_post_id ), 'Combined post structure must expand both identifiers.' );
 ptid_studio_assert_same( $custom_post_id, url_to_postid( get_permalink( $custom_post_id ) ), 'Combined post URL must resolve by ID.' );
 ptid_studio_assert_same( 0, url_to_postid( home_url( '/catalog/' . $custom_post_id . '-wrong-slug/' ) ), 'Noncanonical secondary identifier must remain invalid for strict URL lookup.' );
+$original_server           = $_SERVER;
+$_SERVER['REQUEST_METHOD'] = 'GET';
+$_SERVER['REQUEST_URI']    = (string) wp_parse_url( home_url( '/catalog/' . $custom_post_id . '-wrong-slug/' ), PHP_URL_PATH );
+$_SERVER['PATH_INFO']      = '';
+$_SERVER['PHP_SELF']       = '/index.php';
+$secondary_request         = new WP();
+$secondary_request->parse_request();
+ptid_studio_assert_same( $custom_post_id, (int) ( $secondary_request->query_vars['p'] ?? 0 ), 'A matched ID route must resolve outdated secondary identifiers for canonical redirects.' );
+$_SERVER = $original_server;
 ptid_studio_assert_same( home_url( user_trailingslashit( 'subjects/' . $original_genre_slug . '/' . $custom_term_id ) ), get_term_link( $custom_term_id, 'studio_genre' ), 'Combined term structure must expand both identifiers.' );
 $original_server        = $_SERVER;
 $_SERVER['REQUEST_URI'] = untrailingslashit( (string) wp_parse_url( get_term_link( $custom_term_id, 'studio_genre' ), PHP_URL_PATH ) ) . '/' . $GLOBALS['wp_rewrite']->pagination_base . '/2/';
@@ -805,33 +814,6 @@ ptid_studio_assert_same( home_url( '/books/archive/' . $identifier ), untrailing
 ptid_studio_assert_same( home_url( '/entry/000' . $created_post_id . '.html' ), get_permalink( $created_post_id ), 'Native custom tag must preserve leading zeroes.' );
 ptid_studio_assert_same( $custom_post_id, url_to_postid( get_permalink( $custom_post_id ) ), 'CPT custom URL must resolve to its post ID.' );
 ptid_studio_assert_same( $created_post_id, url_to_postid( get_permalink( $created_post_id ) ), 'Native custom URL must resolve to its post ID.' );
-
-// Canonical redirect integration must honor existing short-circuits.
-ptid_studio_assert_same( false, $hooked_plugin->filter_legacy_post_slug_redirect( false ), 'Existing core redirect veto must be preserved.' );
-ptid_studio_assert_same( 'https://example.org/other/', $hooked_plugin->filter_legacy_post_slug_redirect( 'https://example.org/other/' ), 'Existing redirect destination must be preserved.' );
-
-// Exact old postname paths redirect independently of the removed setting.
-$legacy_target = new ReflectionMethod( PTID_Permalink_Plugin::class, 'get_legacy_post_slug_target' );
-$legacy_slug   = get_post_field( 'post_name', $created_post_id, 'raw' );
-ptid_studio_assert_same( get_permalink( $created_post_id ), $legacy_target->invoke( $hooked_plugin, home_url( '/' . $legacy_slug . '/' ) ), 'Exact legacy slug must resolve.' );
-ptid_studio_assert_same( get_permalink( $created_post_id ), $legacy_target->invoke( $hooked_plugin, home_url( '/' . $legacy_slug . '?utm_source=legacy' ) ), 'Legacy slug without trailing slash must resolve.' );
-ptid_studio_assert_same( '', $legacy_target->invoke( $hooked_plugin, home_url( '/unrelated/' . $legacy_slug . '/' ) ), 'Arbitrary prefixes must not be rescued.' );
-ptid_studio_assert_same( '', $legacy_target->invoke( $hooked_plugin, home_url( '/en/' . $legacy_slug . '/' ) ), 'Different language path must not be rescued.' );
-ptid_studio_assert_same( '', $legacy_target->invoke( $hooked_plugin, home_url( '/' . $legacy_slug . '/?p=1' ) ), 'Conflicting routing arguments must not be rescued.' );
-ptid_studio_assert_same( '', $legacy_target->invoke( $hooked_plugin, home_url( '/' . $legacy_slug . '-missing/' ) ), 'Nonmatching slugs must not be guessed.' );
-
-// A legacy slug must not redirect to an ambiguous current custom identifier.
-update_post_meta( $created_post_id, '_studio_identifier', 'duplicate-legacy-target' );
-$duplicate_post_id = wp_insert_post(
-	array(
-		'post_title'  => 'Duplicate legacy redirect target',
-		'post_status' => 'publish',
-	)
-);
-update_post_meta( $duplicate_post_id, '_studio_identifier', 'duplicate-legacy-target' );
-ptid_studio_assert_same( '', $legacy_target->invoke( $hooked_plugin, home_url( '/' . $legacy_slug . '/' ) ), 'Ambiguous canonical target must not redirect.' );
-wp_delete_post( $duplicate_post_id, true );
-update_post_meta( $created_post_id, '_studio_identifier', '000' . $created_post_id );
 
 // The post type tag also works with the custom field identifier.
 $GLOBALS['wp_rewrite']->set_permalink_structure( '/%post_type%/%custom_field%/' );

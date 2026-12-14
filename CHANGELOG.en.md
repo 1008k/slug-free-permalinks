@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Improve legacy URL redirects to canonical permalinks and remove the redirect setting.
+- Always normalize matched ID routes with outdated secondary identifiers and remove the legacy redirect setting. Leave historical URL redirects to WordPress or dedicated redirect plugins.
 
 ## [2.0.0]
 

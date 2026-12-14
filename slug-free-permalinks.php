@@ -46,6 +46,13 @@ final class PTID_Permalink_Plugin {
 	private array $compiled_routes = array();
 
 	/**
+	 * Whether a matched ID route has an outdated secondary identifier.
+	 *
+	 * @var bool
+	 */
+	private bool $secondary_identifier_redirect = false;
+
+	/**
 	 * Whether rewrite rules need to be flushed after registration completes.
 	 *
 	 * @var bool
@@ -100,8 +107,7 @@ final class PTID_Permalink_Plugin {
 		add_filter( 'pre_handle_404', array( $instance, 'handle_custom_404' ), 10, 2 );
 		add_filter( 'post_rewrite_rules', array( $instance, 'add_custom_post_pagination_rules' ) );
 		add_filter( 'url_to_postid', array( $instance, 'filter_url_to_postid' ) );
-		add_filter( 'pre_redirect_guess_404_permalink', array( $instance, 'filter_legacy_post_slug_redirect' ) );
-		add_action( 'template_redirect', array( $instance, 'redirect_legacy_permalink' ), 11 );
+		add_action( 'template_redirect', array( $instance, 'redirect_secondary_identifier' ), 11 );
 		add_filter( 'available_permalink_structure_tags', array( $instance, 'add_available_permalink_tag' ) );
 		add_action( 'admin_init', array( $instance, 'register_settings' ) );
 		add_action( 'admin_init', array( $instance, 'normalize_stored_settings' ) );
@@ -844,6 +850,7 @@ final class PTID_Permalink_Plugin {
 		foreach ( $this->get_rewrite_path_prefixes() as $prefix ) {
 			$regex = '#^' . ( '' === $prefix ? '' : preg_quote( trim( $prefix, '/' ), '#' ) . '/' ) . $pattern . '$#D';
 			if ( preg_match( $regex, trim( $canonical, '/' ), $current ) && preg_match( $regex, trim( $request, '/' ), $incoming ) && $current[1] === $incoming[1] ) {
+				$this->secondary_identifier_redirect = true;
 				return true;
 			}
 		}
@@ -1550,18 +1557,15 @@ final class PTID_Permalink_Plugin {
 	}
 
 	/**
-	 * Complements canonical redirects for resolved custom routes not redirected by core.
+	 * Complements canonical redirects for matched ID routes with outdated secondary identifiers.
 	 */
-	public function redirect_legacy_permalink(): void {
-		if ( is_404() || ! $this->is_legacy_redirect_request() ) {
+	public function redirect_secondary_identifier(): void {
+		if ( ! $this->secondary_identifier_redirect || is_404() || ! $this->is_canonical_redirect_request() ) {
 			return;
 		}
 
 		$object = get_queried_object();
 		if ( is_singular() && $object instanceof WP_Post ) {
-			if ( ! in_array( $object->post_type, $this->get_enabled_post_types(), true ) && ! ( 'post' === $object->post_type && $this->has_native_custom_structure() ) ) {
-				return;
-			}
 			if ( ! is_post_publicly_viewable( $object ) && ! ( 'private' === $object->post_status && current_user_can( 'read_post', $object->ID ) ) ) {
 				return;
 			}
@@ -1577,7 +1581,11 @@ final class PTID_Permalink_Plugin {
 			return;
 		}
 		$target = $this->append_current_query_args( $target, $current );
-		if ( $this->should_redirect_to_target( $current, $target ) && wp_safe_redirect( $target, 301, 'Slug-Free Permalinks' ) ) {
+		if ( ! $this->should_redirect_to_target( $current, $target ) ) {
+			return;
+		}
+		$target = apply_filters( 'redirect_canonical', $target, $current );
+		if ( is_string( $target ) && '' !== $target && $this->should_redirect_to_target( $current, $target ) && wp_safe_redirect( $target, 301, 'Slug-Free Permalinks' ) ) {
 			exit;
 		}
 	}
@@ -1587,83 +1595,9 @@ final class PTID_Permalink_Plugin {
 	 *
 	 * @return bool Whether the request is eligible.
 	 */
-	private function is_legacy_redirect_request(): bool {
+	private function is_canonical_redirect_request(): bool {
 		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
 		return in_array( $method, array( 'get', 'head' ), true ) && ! is_admin() && ! is_search() && ! is_feed() && ! is_preview() && ! is_embed() && ! is_trackback() && ! is_paged() && get_query_var( 'page' ) <= 1 && get_query_var( 'cpage' ) <= 0 && ! headers_sent();
-	}
-
-	/**
-	 * Checks whether native regular post permalinks use a plugin tag.
-	 *
-	 * @return bool Whether the plugin extends the native structure.
-	 */
-	private function has_native_custom_structure(): bool {
-		$structure = (string) get_option( 'permalink_structure', '' );
-		return str_contains( $structure, '%post_type%' ) || str_contains( $structure, '%custom_field%' );
-	}
-
-	/**
-	 * Supplies an exact old postname destination to WordPress canonical redirects.
-	 *
-	 * @param string|false|null $pre Existing short-circuit value.
-	 * @return string|false|null Canonical destination or the existing value.
-	 */
-	public function filter_legacy_post_slug_redirect( $pre ) {
-		if ( null !== $pre || ! is_404() || get_query_var( 'ptid_custom_not_found' ) || ! $this->is_legacy_redirect_request() ) {
-			return $pre;
-		}
-		$target = $this->get_legacy_post_slug_target( $this->get_current_request_url() );
-		return '' !== $target ? $target : $pre;
-	}
-
-	/**
-	 * Resolves an exact former postname URL on the object's language home.
-	 *
-	 * @param string $current_url Current request URL.
-	 * @return string Canonical post URL, or an empty string.
-	 */
-	private function get_legacy_post_slug_target( string $current_url ): string {
-		if ( ! $this->has_native_custom_structure() && ! in_array( 'post', $this->get_enabled_post_types(), true ) ) {
-			return '';
-		}
-		$parts = wp_parse_url( $current_url );
-		if ( ! is_array( $parts ) || empty( $parts['path'] ) ) {
-			return '';
-		}
-		parse_str( (string) ( $parts['query'] ?? '' ), $args );
-		global $wp;
-		if ( array_intersect( array_keys( $args ), array_diff( array_merge( $wp->public_query_vars, $wp->private_query_vars, array( 'rest_route' ) ), array( 'lang' ) ) ) {
-			return '';
-		}
-
-		$slug = rawurldecode( basename( trim( $parts['path'], '/' ) ) );
-		if ( '' === $slug || str_contains( $slug, '/' ) || str_contains( $slug, '\\' ) || '.' === $slug || '..' === $slug ) {
-			return '';
-		}
-		// Reject unrelated paths before looking up a post.
-		$home     = (string) get_option( 'home' );
-		$language = function_exists( 'pll_current_language' ) ? pll_current_language( 'slug' ) : false;
-		if ( $language && function_exists( 'pll_home_url' ) ) {
-			$home = (string) pll_home_url( $language );
-		}
-		$expected = $this->join_url_path( $home, rawurlencode( $slug ) );
-		$incoming = remove_query_arg( array_keys( array_diff_key( $args, array( 'lang' => true ) ) ), $current_url );
-		if ( $this->should_redirect_to_target( $incoming, $expected ) ) {
-			return '';
-		}
-
-		$id   = $this->lookup_post_slug( $slug, 'post' );
-		$post = $id ? get_post( $id ) : null;
-		if ( ! ( $post instanceof WP_Post ) || 'publish' !== $post->post_status || ! is_post_publicly_viewable( $post ) || rawurldecode( $post->post_name ) !== $slug ) {
-			return '';
-		}
-		$post_home = $this->get_polylang_home_url_for_post( $id );
-		if ( ( $language && function_exists( 'pll_get_post_language' ) && $language !== pll_get_post_language( $id, 'slug' ) ) || $this->should_redirect_to_target( $home, '' !== $post_home ? $post_home : (string) get_option( 'home' ) ) ) {
-			return '';
-		}
-
-		$target = get_permalink( $post );
-		return is_string( $target ) && $id === url_to_postid( $target ) ? $target : '';
 	}
 
 	/**
@@ -2267,7 +2201,7 @@ final class PTID_Permalink_Plugin {
 		}
 
 		$host  = strtolower( (string) ( $parts['host'] ?? '' ) ) . ( isset( $parts['port'] ) ? ':' . $parts['port'] : '' );
-		$path  = isset( $parts['path'] ) ? user_trailingslashit( ltrim( rawurldecode( (string) $parts['path'] ), '/' ) ) : '';
+		$path  = isset( $parts['path'] ) ? user_trailingslashit( ltrim( (string) $parts['path'], '/' ) ) : '';
 		$query = isset( $parts['query'] ) && '' !== $parts['query'] ? '?' . (string) $parts['query'] : '';
 
 		return $host . '|' . $path . $query;

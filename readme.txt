@@ -38,7 +38,7 @@ Configure regular posts with the standard WordPress custom structure. Set indivi
 * Individual structures combining IDs, slugs and existing custom fields for public custom post types and taxonomies with UI support
 * Reuse existing custom field values without creating or editing fields
 * No custom database tables or arbitrary 404 slug guessing
-* Automatic redirects for supported legacy URLs
+* Canonical redirects for matched ID routes with outdated secondary identifiers
 * Language paths exposed by Polylang for plugin-managed routes
 
 Use `%post_type%` or `%taxonomy%` to incorporate the content type into the URL structure independently of that identifier.
@@ -66,7 +66,7 @@ Missing, invalid or multiple values use the selected fallback (ID or slug); an u
 
 == A focused, predictable change ==
 
-Supported legacy URLs redirect automatically to their canonical permalinks without site-wide slug guessing.
+Matched ID routes with outdated secondary identifiers redirect to their canonical permalinks.
 
 On an existing site, leave the native post structure unchanged and configure only the custom post types or taxonomies you need.
 
@@ -104,7 +104,7 @@ No. Regular posts follow the native structure, and custom post types and taxonom
 
 = Does it redirect every old slug URL? =
 
-No. Supported URLs redirect automatically. Matched ID routes may redirect outdated secondary identifiers on ordinary GET or HEAD requests in the same language path, excluding feeds, pagination and previews. For regular posts using the plugin's custom tags, exact former postname URLs directly under the site or language home can redirect when the canonical destination resolves uniquely. Arbitrary paths and previous custom field values are not searched.
+No. WordPress handles old slug redirects where its standard rules apply. Matched ID routes may redirect outdated secondary identifiers on ordinary GET or HEAD requests in the same language path, excluding feeds, pagination and previews. The plugin does not infer or manage previous permalink structures or identifier histories. Use a dedicated redirect plugin for old URLs that WordPress cannot redirect.
 
 = Does it support pages? =
 

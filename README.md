@@ -45,7 +45,7 @@ The comparison covers identifiers in human-readable permalink paths using the st
 - Insert or remove structure tags using buttons next to each input
 - Reuse existing field values without creating or editing custom fields
 - No custom database tables or arbitrary 404 slug guessing
-- Redirect supported legacy URLs to their canonical permalinks
+- Canonical redirects for matched ID routes with outdated secondary identifiers
 - Preserve language paths exposed by Polylang for plugin-managed routes
 
 ## Use cases
@@ -153,7 +153,7 @@ The plugin focuses on regular posts, custom post types, and taxonomies.
 
 **Does it redirect every old slug URL?**
 
-No. Supported URLs redirect automatically, including outdated secondary identifiers on matched ID routes. For regular posts using the plugin's custom permalink tags, an otherwise unresolved former postname URL directly under the site or language home can redirect if the slug and canonical destination resolve uniquely. Arbitrary paths and previous custom field values are not searched.
+No. WordPress handles old slug redirects where its standard rules apply. The plugin complements canonical redirects for matched ID routes with outdated secondary identifiers. It does not infer or manage previous permalink structures or identifier histories. Use a dedicated redirect plugin for old URLs that WordPress cannot redirect.
 
 ---
 
