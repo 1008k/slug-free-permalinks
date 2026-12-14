@@ -899,8 +899,8 @@ wp_update_post(
 	)
 );
 ptid_studio_assert_same( true, in_array( $old_slug, get_post_meta( $created_post_id, '_wp_old_slug', false ), true ), 'Core must retain the old slug.' );
-$original_server = $_SERVER;
-$original_query  = $GLOBALS['wp_query'];
+$original_server     = $_SERVER;
+$original_query      = $GLOBALS['wp_query'];
 $current_slug_target = new ReflectionMethod( PTID_Permalink_Plugin::class, 'get_current_slug_redirect_target' );
 foreach ( array( $old_slug, $new_slug, $new_slug . '-missing', substr( $new_slug, 0, -1 ), 'unrelated/' . $new_slug ) as $slug_path ) {
 	$url                       = home_url( '/' . $slug_path . '/' );
