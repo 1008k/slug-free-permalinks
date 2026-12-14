@@ -88,4 +88,3 @@ $term_lookup->setAccessible( true );
 ptid_smoke_assert_same( $custom_term_id, $term_lookup->invoke( $hooked_plugin, 'CAT-000', 'smoke_genre', $term_field ), 'Term meta identifier must resolve in its own taxonomy.' );
 ptid_smoke_assert_same( 0, $term_lookup->invoke( $hooked_plugin, 'CAT-000', 'category', $term_field ), 'Term meta lookup must not cross taxonomy boundaries.' );
 delete_term_meta( $custom_term_id, $term_field['key'] );
-
