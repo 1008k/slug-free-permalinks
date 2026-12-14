@@ -16,7 +16,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  integration:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/integration.yml
+
   release:
+    needs: integration
     runs-on: ubuntu-latest
     permissions:
       contents: write

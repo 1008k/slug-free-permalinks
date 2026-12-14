@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+import { runCLI } from '@wp-playground/cli';
+
+const plugin = '/wordpress/wp-content/plugins/slug-free-permalinks';
+const mount = [
+  { hostPath: './dist/slug-free-permalinks', vfsPath: plugin },
+  { hostPath: './tests/studio', vfsPath: '/wordpress/sfp-smoke' },
+];
+const activate = { step: 'activatePlugin', pluginPath: plugin + '/slug-free-permalinks.php' };
+const cli = command => ({ step: 'wp-cli', command });
+
+async function withSite(steps, check, mounts = mount) {
+  const server = await runCLI({
+    command: 'server',
+    php: '8.3',
+    wp: 'latest',
+    mount: mounts,
+    blueprint: { steps },
+  });
+  try {
+    await check(server);
+  } finally {
+    await server[Symbol.asyncDispose]();
+  }
+}
+
+async function request(server, path, status, location, marker) {
+  const url = new URL(path, server.serverUrl);
+  const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(30_000) });
+  assert.equal(response.status, status, path);
+  if (location) {
+    const actual = response.headers.get('location');
+    assert.ok(actual, path + ': Location header required');
+    assert.equal(new URL(actual, url).href, new URL(location, server.serverUrl).href, path);
+  }
+  const html = await response.text();
+  if (marker) assert.ok(html.includes(marker), path + ': expected post content');
+}
+
+test('Existing WordPress smoke suite', { timeout: 240_000 }, async () => {
+  await withSite([activate, cli('wp eval-file /wordpress/sfp-smoke/smoke.php')], async () => {});
+});
+
+test('Fresh installation and HTTP redirects', { timeout: 240_000 }, async () => {
+  await withSite([
+    activate,
+    cli('wp rewrite structure /%post_type%-%post_id%/'),
+    cli('wp eval-file /wordpress/sfp-http/fixtures.php'),
+  ], async server => {
+    await request(server, '/post-10001/', 200, undefined, 'SFP public fixture');
+    await request(server, '/sfp-current/', 301, '/post-10001/');
+    await request(server, '/sfp-previous/', 301, '/post-10001/');
+    await request(server, '/post-999999/', 404);
+    await request(server, '/sfp-curren/', 404);
+    await request(server, '/sfp-page/', 200, undefined, 'SFP page fixture');
+    await request(server, '/sfp-private/', 404);
+    await server.playground.writeFile('/wordpress/wp-content/mu-plugins/sfp-disable-guess.php',
+      "<?php add_filter('do_redirect_guess_404_permalink', '__return_false');");
+    await request(server, '/sfp-current/', 404);
+  }, [...mount, { hostPath: './tests/integration/fixtures', vfsPath: '/wordpress/sfp-http' }]);
+});
+
+test('Upgrade from the published v1 release', { timeout: 240_000 }, async () => {
+  const meta = JSON.parse(await readFile('plugin-meta.json', 'utf8'));
+  await withSite([
+    { step: 'installPlugin', pluginData: { resource: 'url', url: 'https://downloads.wordpress.org/plugin/slug-free-permalinks.1.8.0.zip' }, options: { activate: true } },
+    cli('wp eval-file /wordpress/sfp-http/legacy.php'),
+    cli('wp plugin install /sfp-dist/slug-free-permalinks-' + meta.version + '.zip --force'),
+    cli('wp eval-file /wordpress/sfp-http/upgrade.php'),
+  ], async server => {
+    await request(server, '/post/10001/', 200, undefined, 'SFP upgrade fixture');
+  }, [
+    { hostPath: './dist', vfsPath: '/sfp-dist' },
+    { hostPath: './tests/integration/fixtures', vfsPath: '/wordpress/sfp-http' },
+  ]);
+});
