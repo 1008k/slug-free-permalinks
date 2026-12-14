@@ -90,14 +90,21 @@ test('Fresh installation and HTTP redirects', { timeout: 240_000 }, async () => 
   });
 });
 
-test('Upgrade from the published v1 release', { timeout: 240_000 }, async () => {
-  await withSite('upgrade', async ({ wp, php, script }) => {
+for (const [format, separator] of [['slash', '/'], ['hyphen', '-']]) {
+test('Upgrade from the published v1 release (' + format + ')', { timeout: 240_000 }, async () => {
+  await withSite('upgrade_' + format, async ({ wp, php, script }) => {
     wp('plugin', 'install', 'slug-free-permalinks', '--version=1.8.0', '--activate');
     script(path.join(fixtures, 'legacy.php'));
-    php("if (home_url('/post/10001/') !== get_permalink(10001)) { throw new RuntimeException('Legacy URL mismatch: ' . get_permalink(10001)); } flush_rewrite_rules(false);");
-    await request('/post/10001/', 200, undefined, 'SFP upgrade fixture');
+    if (format === 'hyphen') {
+      php("$settings = get_option('ptid_permalink_settings'); $settings['structure'] = 'hyphen'; update_option('ptid_permalink_settings', $settings);");
+    }
+    const route = '/post' + separator + '10001/';
+    php("if (home_url(" + JSON.stringify(route) + ") !== get_permalink(10001)) { throw new RuntimeException('Legacy URL mismatch: ' . get_permalink(10001)); } flush_rewrite_rules(false);");
+    await request(route, 200, undefined, 'SFP upgrade fixture');
     wp('plugin', 'install', archive, '--force');
-    script(path.join(fixtures, 'upgrade.php'));
-    await request('/post/10001/', 200, undefined, 'SFP upgrade fixture');
+    php("$expected_structure = " + JSON.stringify('/%post_type%' + separator + '%post_id%/') + "; $expected_route = " + JSON.stringify(route) + "; require " + JSON.stringify(path.join(fixtures, 'upgrade.php')) + ";");
+    php("if (10001 !== url_to_postid(home_url(" + JSON.stringify(route) + "))) { throw new RuntimeException('Migrated native URL must resolve to the same post.'); }");
+    await request(route, 200, undefined, 'SFP upgrade fixture');
   });
 });
+}
