@@ -19,9 +19,14 @@ async function withSite(steps, check, mounts = mount) {
     wp: 'latest',
     mount: mounts,
     login: false,
+    internalCookieStore: true,
     blueprint: { login: false, steps },
   });
   try {
+    // Establish the Playground session before measuring WordPress redirects.
+    const initial = await fetch(new URL('/', server.serverUrl), { redirect: 'manual', signal: AbortSignal.timeout(30_000) });
+    console.log('Playground initial response:', initial.status, initial.headers.get('location'), initial.headers.getSetCookie().map(value => value.split('=')[0]));
+    await initial.arrayBuffer();
     await check(server);
   } finally {
     await server[Symbol.asyncDispose]();
@@ -31,7 +36,7 @@ async function withSite(steps, check, mounts = mount) {
 async function request(server, path, status, location, marker) {
   const url = new URL(path, server.serverUrl);
   const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(30_000) });
-  assert.equal(response.status, status, path + ': Location=' + (response.headers.get('location') ?? '(none)'));
+  assert.equal(response.status, status, path + ': Location=' + (response.headers.get('location') ?? '(none)') + '; X-Redirect-By=' + (response.headers.get('x-redirect-by') ?? '(none)') + '; cookies=' + response.headers.getSetCookie().map(value => value.split('=')[0]).join(','));
   if (location) {
     const actual = response.headers.get('location');
     assert.ok(actual, path + ': Location header required');

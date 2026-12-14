@@ -18,6 +18,11 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @param string $message  Failure message.
  */
 function ptid_studio_assert_same( $expected, $actual, string $message ): void {
+	// Associative option maps have no ordering contract; lists remain order-sensitive.
+	if ( is_array( $expected ) && is_array( $actual ) && ! array_is_list( $expected ) && ! array_is_list( $actual ) ) {
+		ksort( $expected );
+		ksort( $actual );
+	}
 	if ( $expected === $actual ) {
 		return;
 	}
