@@ -1,6 +1,6 @@
 # プロジェクト概要
 
-Slug-Free Permalinksは、WordPress標準のパーマリンク設定を拡張し、IDや既存のカスタムフィールドをURLに利用するプラグイン。以下はv2.0.1の仕様とする。
+Slug-Free Permalinksは、WordPress標準のパーマリンク設定を拡張し、IDや既存のカスタムフィールドをURLに利用するプラグイン。
 
 ## 公開向けプロダクト情報
 

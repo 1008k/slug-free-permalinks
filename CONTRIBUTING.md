@@ -7,7 +7,7 @@ Thanks for contributing to Slug-Free Permalinks.
 ## Repository Layout
 
 - Source files live at the repository root.
-- Product behavior and constraints are documented in [docs/project-spec.md](docs/project-spec.md).
+- Product behavior and constraints are documented in [docs/project-spec.md](docs/project-spec.md). Keep it focused on the current specification, without a plugin release version; release metadata belongs in `plugin-meta.json` and release history in the changelogs.
 - Major design decisions and their rationale are recorded in [docs/project-history.md](docs/project-history.md). Routine changes remain in pull requests and changelogs.
 - The distributable plugin is built into `dist/slug-free-permalinks`.
 - `dist/` is local build output and is not tracked in Git.
