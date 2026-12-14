@@ -18,7 +18,7 @@ async function withSite(steps, check, mounts = mount) {
     php: '8.3',
     wp: 'latest',
     mount: mounts,
-    blueprint: { steps },
+    blueprint: { login: false, steps },
   });
   try {
     await check(server);
@@ -30,7 +30,7 @@ async function withSite(steps, check, mounts = mount) {
 async function request(server, path, status, location, marker) {
   const url = new URL(path, server.serverUrl);
   const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(30_000) });
-  assert.equal(response.status, status, path);
+  assert.equal(response.status, status, path + ': Location=' + (response.headers.get('location') ?? '(none)'));
   if (location) {
     const actual = response.headers.get('location');
     assert.ok(actual, path + ': Location header required');
@@ -41,7 +41,7 @@ async function request(server, path, status, location, marker) {
 }
 
 test('Existing WordPress smoke suite', { timeout: 240_000 }, async () => {
-  await withSite([activate, php("if (!defined('STDERR')) { define('STDERR', fopen('php://stderr', 'w')); } require '/wordpress/sfp-smoke/smoke.php';")], async () => {});
+  await withSite([activate, php("require_once '/wordpress/wp-admin/includes/admin.php'; if (!defined('STDERR')) { define('STDERR', fopen('php://stderr', 'w')); } require '/wordpress/sfp-smoke/smoke.php';")], async () => {});
 });
 
 test('Fresh installation and HTTP redirects', { timeout: 240_000 }, async () => {
@@ -57,6 +57,7 @@ test('Fresh installation and HTTP redirects', { timeout: 240_000 }, async () => 
     await request(server, '/sfp-curren/', 404);
     await request(server, '/sfp-page/', 200, undefined, 'SFP page fixture');
     await request(server, '/sfp-private/', 404);
+    await server.playground.mkdir('/wordpress/wp-content/mu-plugins');
     await server.playground.writeFile('/wordpress/wp-content/mu-plugins/sfp-disable-guess.php',
       "<?php add_filter('do_redirect_guess_404_permalink', '__return_false');");
     await request(server, '/sfp-current/', 404);
@@ -70,7 +71,7 @@ test('Upgrade from the published v1 release', { timeout: 240_000 }, async () => 
     script('/wordpress/sfp-http/legacy.php'),
     php("if (home_url('/post/10001/') !== get_permalink(10001)) { throw new RuntimeException('Legacy URL mismatch: ' . get_permalink(10001)); } flush_rewrite_rules(false);"),
     { step: 'installPlugin', pluginData: { resource: 'vfs', path: '/sfp-dist/slug-free-permalinks-' + meta.version + '.zip' }, ifAlreadyInstalled: 'overwrite', options: { activate: true } },
-    script('/wordpress/sfp-http/upgrade.php'),
+    php("require_once '/wordpress/wp-admin/includes/admin.php'; require '/wordpress/sfp-http/upgrade.php';"),
   ], async server => {
     await request(server, '/post/10001/', 200, undefined, 'SFP upgrade fixture');
   }, [

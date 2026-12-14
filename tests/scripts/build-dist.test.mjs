@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { buildDist, distDir } from '../../scripts/build-dist.mjs';
+import { buildDist, buildReleaseZip, distDir } from '../../scripts/build-dist.mjs';
 
 const expectedTopLevelEntries = [
   'LICENSE',
@@ -30,4 +30,14 @@ test('buildDist creates only the distributable plugin files', () => {
   }
 
   assert.equal(fs.statSync(path.join(distDir, 'languages')).isDirectory(), true);
+});
+
+test('buildReleaseZip creates an actual ZIP archive', () => {
+  buildDist();
+  const archive = buildReleaseZip();
+  try {
+    assert.deepEqual(fs.readFileSync(archive).subarray(0, 4), Buffer.from([0x50, 0x4b, 0x03, 0x04]));
+  } finally {
+    fs.rmSync(archive, { force: true });
+  }
 });
