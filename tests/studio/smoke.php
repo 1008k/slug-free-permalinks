@@ -892,7 +892,12 @@ $hooked_plugin->refresh_rewrite_rules_after_registration();
 flush_rewrite_rules( false );
 $old_slug = get_post_field( 'post_name', $created_post_id, 'raw' );
 $new_slug = $old_slug . '-redirect-test';
-wp_update_post( array( 'ID' => $created_post_id, 'post_name' => $new_slug ) );
+wp_update_post(
+	array(
+		'ID'        => $created_post_id,
+		'post_name' => $new_slug,
+	)
+);
 ptid_studio_assert_same( true, in_array( $old_slug, get_post_meta( $created_post_id, '_wp_old_slug', false ), true ), 'Core must retain the old slug.' );
 $original_server = $_SERVER;
 $original_query  = $GLOBALS['wp_query'];
@@ -903,7 +908,7 @@ foreach ( array( $old_slug, $new_slug, $new_slug . '-missing', 'unrelated/' . $n
 	$_SERVER['HTTP_HOST']      = (string) wp_parse_url( $url, PHP_URL_HOST ) . ( wp_parse_url( $url, PHP_URL_PORT ) ? ':' . wp_parse_url( $url, PHP_URL_PORT ) : '' );
 	$_SERVER['PATH_INFO']      = '';
 	$_SERVER['PHP_SELF']       = '/index.php';
-	$slug_request             = new WP();
+	$slug_request              = new WP();
 	$slug_request->parse_request();
 	$GLOBALS['wp_query'] = new WP_Query( $slug_request->query_vars );
 	$GLOBALS['wp_query']->set_404();
@@ -920,7 +925,12 @@ foreach ( array( $old_slug, $new_slug, $new_slug . '-missing', 'unrelated/' . $n
 $GLOBALS['wp_query'] = $original_query;
 $_SERVER             = $original_server;
 $hooked_plugin->prepare_slug_redirect( new WP() );
-wp_update_post( array( 'ID' => $created_post_id, 'post_name' => $old_slug ) );
+wp_update_post(
+	array(
+		'ID'        => $created_post_id,
+		'post_name' => $old_slug,
+	)
+);
 
 // Archive feed URLs must remain native, even when metadata uses a reserved segment.
 $GLOBALS['wp_rewrite']->set_permalink_structure( '/%postname%/' );
