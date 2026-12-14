@@ -24,7 +24,7 @@ $id = wp_insert_post(
 	),
 	true
 );
-if ( 10001 !== $id || home_url( '/post/10001/' ) !== get_permalink( $id ) ) {
-	throw new RuntimeException( 'Legacy fixture URL mismatch.' );
+if ( 10001 !== $id ) {
+	throw new RuntimeException( 'Could not create legacy fixture.' );
 }
 flush_rewrite_rules( false );

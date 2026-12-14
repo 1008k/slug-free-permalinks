@@ -9,7 +9,8 @@ const mount = [
   { hostPath: './tests/studio', vfsPath: '/wordpress/sfp-smoke' },
 ];
 const activate = { step: 'activatePlugin', pluginPath: plugin + '/slug-free-permalinks.php' };
-const cli = command => ({ step: 'wp-cli', command });
+const php = code => ({ step: 'runPHP', code: '<?php require "/wordpress/wp-load.php"; ' + code });
+const script = path => php('require ' + JSON.stringify(path) + ';');
 
 async function withSite(steps, check, mounts = mount) {
   const server = await runCLI({
@@ -40,14 +41,14 @@ async function request(server, path, status, location, marker) {
 }
 
 test('Existing WordPress smoke suite', { timeout: 240_000 }, async () => {
-  await withSite([activate, cli('wp eval-file /wordpress/sfp-smoke/smoke.php')], async () => {});
+  await withSite([activate, php("if (!defined('STDERR')) { define('STDERR', fopen('php://stderr', 'w')); } require '/wordpress/sfp-smoke/smoke.php';")], async () => {});
 });
 
 test('Fresh installation and HTTP redirects', { timeout: 240_000 }, async () => {
   await withSite([
     activate,
-    cli('wp rewrite structure /%post_type%-%post_id%/'),
-    cli('wp eval-file /wordpress/sfp-http/fixtures.php'),
+    php("$GLOBALS['wp_rewrite']->set_permalink_structure('/%post_type%-%post_id%/'); flush_rewrite_rules(false);"),
+    script('/wordpress/sfp-http/fixtures.php'),
   ], async server => {
     await request(server, '/post-10001/', 200, undefined, 'SFP public fixture');
     await request(server, '/sfp-current/', 301, '/post-10001/');
@@ -66,9 +67,10 @@ test('Upgrade from the published v1 release', { timeout: 240_000 }, async () => 
   const meta = JSON.parse(await readFile('plugin-meta.json', 'utf8'));
   await withSite([
     { step: 'installPlugin', pluginData: { resource: 'url', url: 'https://downloads.wordpress.org/plugin/slug-free-permalinks.1.8.0.zip' }, options: { activate: true } },
-    cli('wp eval-file /wordpress/sfp-http/legacy.php'),
-    cli('wp plugin install /sfp-dist/slug-free-permalinks-' + meta.version + '.zip --force'),
-    cli('wp eval-file /wordpress/sfp-http/upgrade.php'),
+    script('/wordpress/sfp-http/legacy.php'),
+    php("if (home_url('/post/10001/') !== get_permalink(10001)) { throw new RuntimeException('Legacy URL mismatch: ' . get_permalink(10001)); } flush_rewrite_rules(false);"),
+    { step: 'installPlugin', pluginData: { resource: 'vfs', path: '/sfp-dist/slug-free-permalinks-' + meta.version + '.zip' }, ifAlreadyInstalled: 'overwrite', options: { activate: true } },
+    script('/wordpress/sfp-http/upgrade.php'),
   ], async server => {
     await request(server, '/post/10001/', 200, undefined, 'SFP upgrade fixture');
   }, [

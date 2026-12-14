@@ -32,11 +32,14 @@ foreach ( array(
 		throw new RuntimeException( 'Could not create HTTP fixture.' );
 	}
 }
-wp_update_post(
+$updated_id = wp_update_post(
 	array(
 		'ID'        => 10001,
 		'post_name' => 'sfp-current',
 	),
 	true
 );
+if ( 10001 !== $updated_id ) {
+	throw new RuntimeException( 'Could not rename the HTTP fixture.' );
+}
 flush_rewrite_rules( false );

@@ -54,7 +54,7 @@ Thanks for contributing to Slug-Free Permalinks.
 ## WordPress Integration Tests
 
 - Run **WordPress Integration** from GitHub Actions on the desired branch before merging risky changes. It also runs automatically before a release can publish. Ordinary pull requests do not trigger it.
-- The workflow builds the distributable and uses isolated WordPress Playground instances with PHP 8.3 and the latest stable WordPress. The existing Studio smoke test is reused through WP-CLI; HTTP checks assert status codes, redirect destinations and content without following redirects automatically.
+- The workflow builds the distributable and uses isolated WordPress Playground instances with PHP 8.3 and the latest stable WordPress. The existing Studio smoke test is reused through Playground's direct PHP Blueprint step; HTTP checks assert status codes, redirect destinations and content without following redirects automatically.
 - The tests require no external test-site credentials. They download the pinned Playground CLI and WordPress packages. A failed integration test blocks publication. Verify the first manual run before merging changes to the release workflow.
 
 ## Release Workflow

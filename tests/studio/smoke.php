@@ -138,14 +138,15 @@ register_post_type(
 
 ptid_studio_assert_same(
 	true,
-	isset( $GLOBALS['wp_rewrite']->extra_rules_top['^late-books/([0-9]+)/?$'] ),
+	isset( $GLOBALS['wp_rewrite']->extra_rules_top['^late\-books/([0-9]+)/?$'] ),
 	'Rewrite rules must use the registered slug when a post type is registered after the plugin.'
 );
-$smoke_plugin->flush_pending_rewrite_rules();
+// Flush through the registered instance, which owns the pending rewrite state.
+do_action( 'wp_loaded' );
 $persisted_rewrite_rules = get_option( 'rewrite_rules', array() );
 ptid_studio_assert_same(
 	true,
-	isset( $persisted_rewrite_rules['^late-books/([0-9]+)/?$'] ),
+	isset( $persisted_rewrite_rules['^late\-books/([0-9]+)/?$'] ),
 	'Late-registered post type rewrite rules must be persisted after the deferred flush.'
 );
 
