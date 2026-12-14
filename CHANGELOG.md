@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [2.0.1]
 
 - ID複合ルートの正規化を常時有効にし、旧URLリダイレクト設定を廃止。過去のURLの転送はWordPress標準や専用プラグインに委ねる。
 

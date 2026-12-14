@@ -4,7 +4,7 @@ Tags: permalinks, slugs, custom post types, taxonomy, custom fields
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 2.0.0
+Stable tag: 2.0.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -139,6 +139,11 @@ Regular posts using only native tags such as `%post_id%` do not need the plugin.
 
 == Changelog ==
 
+= 2.0.1 =
+
+* Always normalize matched ID routes with outdated secondary identifiers and remove the legacy redirect setting
+* Leave historical URL redirects to WordPress or dedicated redirect plugins
+
 = 2.0.0 =
 
 * Redesign Slug-Free Permalinks as an extension of native WordPress permalink settings, aiming for greater flexibility and more predictable operation
@@ -156,11 +161,6 @@ Regular posts using only native tags such as `%post_id%` do not need the plugin.
 = 1.8.0 =
 
 * Redirect unresolved URLs in the previous slash or hyphen ID format when legacy redirects are enabled
-
-= 1.7.0 =
-
-* Improve target selection and guidance on the settings screen
-* Refine Polylang language-path handling for more predictable ID URLs
 
 
 For the complete release history, see the [English changelog](https://github.com/1008k/slug-free-permalinks/blob/main/CHANGELOG.en.md).

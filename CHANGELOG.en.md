@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [2.0.1]
 
 - Always normalize matched ID routes with outdated secondary identifiers and remove the legacy redirect setting. Leave historical URL redirects to WordPress or dedicated redirect plugins.
 

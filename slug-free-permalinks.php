@@ -3,7 +3,7 @@
  * Plugin Name: Slug-Free Permalinks
  * Plugin URI: https://happas.jp/en/slug-free-permalinks/
  * Description: Extend WordPress permalink settings with IDs, slugs and custom fields for posts, custom post types and taxonomies.
- * Version: 2.0.0
+ * Version: 2.0.1
  * Requires at least: 6.4
  * Requires PHP: 8.2
  * Author: Kodo
@@ -25,7 +25,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class PTID_Permalink_Plugin {
 
-	private const PLUGIN_VERSION                = '2.0.0';
+	private const PLUGIN_VERSION                = '2.0.1';
 	private const OPTION_NAME                   = 'ptid_permalink_settings';
 	private const REWRITE_MARKER                = 'ptid_route=1';
 	private const REWRITE_MARKER_VERSION        = '15';
@@ -645,6 +645,7 @@ final class PTID_Permalink_Plugin {
 	 * @param WP $wp Current WordPress request.
 	 */
 	public function resolve_custom_request( WP $wp ): void {
+		$this->secondary_identifier_redirect = false;
 		$matched = array();
 		parse_str( (string) $wp->matched_query, $matched );
 		$native = isset( $matched['ptid_native_identifier'] );
@@ -830,7 +831,7 @@ final class PTID_Permalink_Plugin {
 	 * @param array      $vars Matched rewrite variables.
 	 * @param string     $request Requested relative path.
 	 * @param string     $canonical Canonical relative path.
-	 * @return bool Whether the existing legacy redirect can handle the request.
+	 * @return bool Whether the matched ID route can be normalized.
 	 */
 	private function allows_secondary_identifier_redirect( ?array $route, array $vars, string $request, string $canonical ): bool {
 		if ( null === $route || count( $route['tags'] ) < 2 || ! in_array( $route['tag'], array( '%post_id%', '%term_id%' ), true ) ) {
