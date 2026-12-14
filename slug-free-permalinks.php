@@ -1648,7 +1648,7 @@ final class PTID_Permalink_Plugin {
 		}
 		$home   = $this->get_polylang_home_url_for_post( $id );
 		$target = get_permalink( $post );
-		return ! $this->should_redirect_to_target( $this->slug_redirect_home, '' !== $home ? $home : (string) get_option( 'home' ) ) && is_string( $target ) && $id === url_to_postid( $target );
+		return ! $this->should_redirect_to_target( $this->slug_redirect_home, '' !== $home ? $home : (string) get_option( 'home' ) ) && is_string( $target ) && url_to_postid( $target ) === $id;
 	}
 
 	/**

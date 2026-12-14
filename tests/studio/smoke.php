@@ -911,6 +911,7 @@ foreach ( array( $old_slug, $new_slug, $new_slug . '-missing', substr( $new_slug
 	$_SERVER['PHP_SELF']       = '/index.php';
 	$slug_request              = new WP();
 	$slug_request->parse_request();
+	// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Simulate the main query in this CLI smoke test.
 	$GLOBALS['wp_query'] = new WP_Query( $slug_request->query_vars );
 	if ( ! $GLOBALS['wp_query']->posts ) {
 		$GLOBALS['wp_query']->set_404();
@@ -935,6 +936,7 @@ foreach ( array( $old_slug, $new_slug, $new_slug . '-missing', substr( $new_slug
 		ptid_studio_assert_same( false, redirect_guess_404_permalink(), 'Unrelated and nonmatching slugs must not be guessed.' );
 	}
 }
+// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restore the original main query after the smoke test.
 $GLOBALS['wp_query'] = $original_query;
 $_SERVER             = $original_server;
 $hooked_plugin->prepare_slug_redirect( new WP() );
