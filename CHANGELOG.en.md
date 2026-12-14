@@ -2,8 +2,7 @@
 
 ## [Unreleased]
 
-- Automatically redirect supported legacy URLs and remove the redirect setting.
-- Recover exact former postname URLs for regular posts using the plugin's custom tags.
+- Improve legacy URL redirects to canonical permalinks and remove the redirect setting.
 
 ## [2.0.0]
 
