@@ -135,11 +135,11 @@ Literal prefixes in the plugin's individual CPT and taxonomy structures do not s
 
 The field name suggestions sample up to 100 recent objects of the selected content type and list up to 100 keys. You can enter a name manually if it is not listed. Use a field whose values may be public in URLs. The plugin reads existing values; it does not create or edit custom fields.
 
-Use a single, unique value per post or term within its post type or taxonomy, up to 200 ASCII characters using letters, digits, dots, underscores, tildes or hyphens. A lone dot or two dots are invalid. Missing, invalid or multiple values use the selected fallback; an unsuitable slug falls back to the object ID. Ambiguous identifiers may return 404. Changing a field value can change its URL; previous values are not tracked.
+Use a single, unique value per post or term within its post type or taxonomy, up to 200 ASCII characters using letters, digits, dots, underscores, tildes or hyphens. A lone dot or two dots are invalid. Missing, invalid or multiple values use the selected fallback; an unsuitable slug falls back to the object ID. Ambiguous identifiers may return 404. Changing a field value can change its URL; previous values are not tracked. For CPT routes that overlap native archive endpoints, reserved feed and pagination identifiers use the configured fallback.
 
 ### Upgrading from v1
 
-If v1 managed regular post URLs, the first administrative request after upgrading automatically sets the equivalent structure using `%post_type%` and `%post_id%`, and removes the legacy post route. Back up the site before upgrading: WordPress may change author archives and other URLs that inherit the permalink prefix. Check existing URLs after upgrading. Sites without v1 regular post routing keep their native structure. Existing custom post type and taxonomy selections are migrated to equivalent individual structures with literal URL bases. The v1 redirect for unresolved alternate slash or hyphen formats is no longer available.
+If v1 managed regular post URLs, the first administrative request after upgrading automatically sets the equivalent structure using `%post_type%` and `%post_id%`, and removes the legacy post route. Back up the site before upgrading: WordPress may change author archives and other URLs that inherit the permalink prefix. Check existing URLs after upgrading. Sites without v1 regular post routing keep their native structure. Existing custom post type and taxonomy selections are migrated to equivalent individual structures. The next request refreshes rewrite rules for the new native structure. The v1 redirect for unresolved alternate slash or hyphen formats is no longer available.
 
 ## FAQ
 
@@ -159,7 +159,7 @@ No. For regular posts using the plugin's custom permalink tags, unresolved singl
 
 **Can a post type and taxonomy share the same slug?**
 
-The settings screen rejects a selection where a post type and taxonomy share the same registered rewrite slug. Using distinct slugs keeps the ID-based routes unambiguous.
+The settings screen rejects selected content types with identical registered rewrite slugs and conflicting individual structures. Use distinct URL bases to avoid ambiguous routes.
 
 ---
 
@@ -181,12 +181,9 @@ Regular posts using only standard WordPress tags, such as `%post_id%`, do not re
 
 These are the supported minimum versions. Older WordPress and PHP releases are outside the support scope.
 
-## Notes
+## Contributing
 
-- The settings screen rejects selected post types or taxonomies with identical registered rewrite slugs.
-- For overlapping CPT archive feed routes, reserved feed identifiers fall back to the configured alternative.
-- Only path prefixes exposed by Polylang language home URLs are registered as prefixed ID routes; arbitrary prefixes are not accepted.
-- Contributor and release workflow notes are documented in [CONTRIBUTING.md](CONTRIBUTING.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development and release workflows.
 
 ## Support
 

@@ -38,17 +38,27 @@ Thanks for contributing to Slug-Free Permalinks.
 - Apply automatically fixable formatting changes with `composer fix`, then review the diff and run `composer check` again.
 - GitHub Actions runs read-only PHP checks for non-draft pull requests that change PHP, Composer, PHPCS configuration, plugin metadata, or the PHP-check workflow. Formatting fixes are manual: select **Apply PHP formatting fixes on the selected development branch** to commit tracked PHP changes and rerun PHP Checks. Manual runs are available on draft branches. Do not combine the formatting and dependency-update options. Jobs with repository write permissions use GitHub-hosted runners.
 
-## Release Tooling Tests
+## GitHub Actions
 
-- Run the release tooling tests with `node --test tests/scripts/*.test.mjs`.
-- WordPress Integration runs these tests before the integration suite; there is no separate automatic release-tooling workflow.
-- Metadata synchronization is checked before the build test so that the build cannot hide uncommitted metadata drift.
+| Workflow | Trigger | Purpose |
+| --- | --- | --- |
+| PHP Checks | Non-draft PRs with relevant changes; manual | PHP syntax, Composer validation and coding standards; optional manual formatting or dependency updates |
+| WordPress Integration | Manual, PR label `integration-test`, Release | Metadata consistency, release tooling and real WordPress routing |
+| Deploy Test Site | Manual on a trusted branch | Deploy the built plugin to the test site |
+| Release | Version tag or manual | Validate, test and publish the distributable |
+| Update WordPress.org Listing | Manual on main | Update the published listing without a new plugin version |
 
 ## WordPress Integration Tests
 
-- Run **WordPress Integration** from GitHub Actions on the desired branch before merging risky changes. It also runs automatically before a release can publish. Alternatively, add the `integration-test` label to a pull request to run it once on the PR merge ref. Remove and re-add the label to run again after changes. Ordinary PR updates do not trigger it.
-- The workflow builds the distributable and uses isolated WordPress installations with native PHP 8.3, MySQL and the latest stable WordPress. Independent PHP and HTTP cases cover settings normalization, URL routing, custom identifiers, endpoints and migration; HTTP checks assert status codes, redirect destinations and content without following redirects automatically.
-- The tests require no external test-site credentials. They use WP-CLI to install WordPress and the shipping ZIP and send HTTP requests to a local PHP server. A failed integration test blocks publication.
+Run **WordPress Integration** before merging changes that affect routing, settings, migration or packaging. Select the branch in Actions, or add the `integration-test` label to a PR to test its merge ref once. Remove and re-add the label after further changes to rerun it. Ordinary PR updates do not trigger this workflow.
+
+The workflow checks metadata synchronization before running `node --test tests/scripts/*.test.mjs`, builds the distributable ZIP, and tests it in isolated installations of the latest stable WordPress using native PHP 8.3, MySQL 8.4, WP-CLI and Node.js 24. It needs no external test-site credentials.
+
+Keep tests focused on observable plugin behavior and use synthetic fixtures. Use independent WordPress installations for distinct scenarios, and fresh PHP requests after configuration or version changes. Verify HTTP status, redirect destinations and content without automatically following redirects. For migration, install the published v1.8.0 package before replacing it with the ZIP under test. Avoid duplicating WordPress core tests or asserting private implementation details when the behavior can be verified directly.
+
+The automated suite covers settings normalization and validation, native slug redirects and redirect opt-out, v1 slash/hyphen migration, custom-field routes and fallback values, and post/taxonomy ID routes and endpoints. Polylang integration, combined identifiers, duplicate identifiers across objects, encoded slugs and settings-screen interactions are not comprehensively covered; verify affected behavior manually until relevant automated cases exist.
+
+A failed integration test blocks release publication. Manual deployment and inspection of the settings screen remain useful for changes not covered by the suite.
 
 ## Release Workflow
 
@@ -58,12 +68,10 @@ Thanks for contributing to Slug-Free Permalinks.
 - Update the `version` field in `plugin-meta.json` and run `node scripts/sync-meta.mjs` to synchronize the plugin header, readmes, and translation metadata.
 - Use lists instead of Markdown tables in `readme.txt` because the WordPress.org directory does not reliably display tables. Tables in GitHub READMEs and the official website are unaffected.
 - Keep the latest three release sections in `readme.txt`; move older history to `CHANGELOG.md` and `CHANGELOG.en.md` and keep the complete-history link current.
-- Run `node scripts/validate-release-metadata.mjs <version>` and `node --test tests/scripts/*.test.mjs`.
-- Run `composer check` and rebuild the distributable with `node scripts/build-dist.mjs` when the release changes affect PHP, metadata, or package contents.
-- Review `dist/slug-free-permalinks`, run `git diff --check`, and confirm that no unrelated or local-only files are included.
+- Review the changes and the relevant PHP Checks and WordPress Integration results. For changes to the packaging rules, inspect the built distributable. Check affected behavior not covered by CI, including the settings screen and Polylang, before publication.
 - Commit and merge the release changes to `main`.
 - Push the matching semantic version tag, such as `1.5.1`, to trigger the unified `Release` workflow.
-- The `Release` workflow validates release metadata and runs release tooling and WordPress integration tests before handing the tested ZIP to the separate publishing job. The publishing job validates the version, extracts the tested ZIP, runs Plugin Check, publishes or updates the GitHub Release, and deploys the extracted package to WordPress.org without rebuilding.
+- The `Release` workflow validates release metadata and runs release tooling and WordPress integration tests before handing the tested ZIP to the separate publishing job. The publishing job validates the version, extracts the tested ZIP, runs Plugin Check, publishes or updates the GitHub Release, and deploys the extracted package to WordPress.org without rebuilding. The tested ZIP is transferred as a workflow artifact with a one-day retention period.
 - After the tag push, confirm the `Release` workflow, GitHub Release, and WordPress.org deployment result.
 - If a release must be retried for an existing version, run the `Release` workflow manually with that semantic version; the workflow validates the requested version before publishing or deploying.
 
@@ -97,4 +105,3 @@ The plugin header version still comes from `plugin-meta.json`, so multiple test 
 
 - Deployment uses the built artifact in `dist/slug-free-permalinks`, not the repository root.
 - If a post type slug and taxonomy slug are identical, their ID-based rewrite rules can conflict.
-
