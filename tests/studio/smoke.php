@@ -92,10 +92,10 @@ register_taxonomy(
 );
 
 $settings = array(
-	'structure'       => 'slash',
-	'post_types'      => array( 'post', 'studio_book' ),
-	'taxonomies'      => array( 'category', 'studio_genre' ),
-	'custom_fields'   => array(),
+	'structure'     => 'slash',
+	'post_types'    => array( 'post', 'studio_book' ),
+	'taxonomies'    => array( 'category', 'studio_genre' ),
+	'custom_fields' => array(),
 );
 
 update_option( $settings_option, $settings );
@@ -115,9 +115,9 @@ ptid_studio_assert_same(
 	),
 	$smoke_plugin->sanitize_settings(
 		array(
-			'structure'       => 'slash',
-			'post_types'      => array( 'post' ),
-			'taxonomies'      => array( 'studio_post_route' ),
+			'structure'  => 'slash',
+			'post_types' => array( 'post' ),
+			'taxonomies' => array( 'studio_post_route' ),
 		)
 	),
 	'Conflicting rewrite slugs must keep the previous settings.'
@@ -331,10 +331,10 @@ ptid_studio_assert_same( true, $hooked_plugin instanceof PTID_Permalink_Plugin, 
 $hooked_plugin->refresh_rewrite_rules_after_registration();
 
 $legacy_settings = array(
-	'structure'       => 'unexpected-format',
-	'post_types'      => 'not-an-array',
-	'taxonomies'      => array( 'category', 'category' ),
-	'custom_fields'   => array(),
+	'structure'     => 'unexpected-format',
+	'post_types'    => 'not-an-array',
+	'taxonomies'    => array( 'category', 'category' ),
+	'custom_fields' => array(),
 );
 update_option( $settings_option, $legacy_settings );
 
@@ -362,10 +362,10 @@ ptid_studio_assert_same(
 );
 
 $conflicting_settings = array(
-	'structure'       => 'slash',
-	'post_types'      => array( 'post' ),
-	'taxonomies'      => array( 'studio_post_route' ),
-	'custom_fields'   => array(),
+	'structure'     => 'slash',
+	'post_types'    => array( 'post' ),
+	'taxonomies'    => array( 'studio_post_route' ),
+	'custom_fields' => array(),
 );
 update_option( $settings_option, $conflicting_settings );
 $GLOBALS['wp_rewrite']->extra_rules['legacy-plugin-post-rule'] = 'index.php?post_type=post&p=$matches[1]&ptid_route=1';
@@ -399,10 +399,10 @@ ptid_studio_assert_same(
 );
 
 $invalid_settings = array(
-	'structure'       => 'slash',
-	'post_types'      => array( 'post', 'page', 'not_registered' ),
-	'taxonomies'      => array( 'category', 'post_format', 'not_registered' ),
-	'custom_fields'   => array(),
+	'structure'     => 'slash',
+	'post_types'    => array( 'post', 'page', 'not_registered' ),
+	'taxonomies'    => array( 'category', 'post_format', 'not_registered' ),
+	'custom_fields' => array(),
 );
 update_option( $settings_option, $invalid_settings );
 
@@ -555,10 +555,10 @@ foreach ( array(
 	'slash'  => '/%post_type%/%post_id%/',
 	'hyphen' => '/%post_type%-%post_id%/',
 ) as $format => $expected_structure ) {
-	$migration_settings = array(
-		'structure'       => $format,
-		'post_types'      => array( 'post', 'studio_book' ),
-		'taxonomies'      => array( 'category' ),
+	$migration_settings                    = array(
+		'structure'  => $format,
+		'post_types' => array( 'post', 'studio_book' ),
+		'taxonomies' => array( 'category' ),
 	);
 	$migration_settings['redirect_legacy'] = true;
 	update_option( $settings_option, $migration_settings );

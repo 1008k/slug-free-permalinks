@@ -646,7 +646,7 @@ final class PTID_Permalink_Plugin {
 	 */
 	public function resolve_custom_request( WP $wp ): void {
 		$this->secondary_identifier_redirect = false;
-		$matched = array();
+		$matched                             = array();
 		parse_str( (string) $wp->matched_query, $matched );
 		$native = isset( $matched['ptid_native_identifier'] );
 
@@ -1608,10 +1608,10 @@ final class PTID_Permalink_Plugin {
 	 */
 	private static function default_settings(): array {
 		return array(
-			'structure'       => 'slash',
-			'post_types'      => array(),
-			'taxonomies'      => array(),
-			'custom_fields'   => array(),
+			'structure'     => 'slash',
+			'post_types'    => array(),
+			'taxonomies'    => array(),
+			'custom_fields' => array(),
 		);
 	}
 
@@ -1972,12 +1972,12 @@ final class PTID_Permalink_Plugin {
 		$taxonomies = array_keys( $this->get_available_taxonomies() );
 
 		$normalized = array(
-			'structure'       => $this->sanitize_structure( $settings['structure'] ?? $defaults['structure'] ),
-			'post_types'      => $this->sanitize_enabled_items(
+			'structure'  => $this->sanitize_structure( $settings['structure'] ?? $defaults['structure'] ),
+			'post_types' => $this->sanitize_enabled_items(
 				$settings['post_types'] ?? $defaults['post_types'],
 				$post_types
 			),
-			'taxonomies'      => $this->sanitize_enabled_items(
+			'taxonomies' => $this->sanitize_enabled_items(
 				$settings['taxonomies'] ?? $defaults['taxonomies'],
 				$taxonomies
 			),
