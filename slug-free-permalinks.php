@@ -115,11 +115,10 @@ final class PTID_Permalink_Plugin {
 		add_filter( 'post_rewrite_rules', array( $instance, 'add_custom_post_pagination_rules' ) );
 		add_filter( 'url_to_postid', array( $instance, 'filter_url_to_postid' ) );
 		add_action( 'wp', array( $instance, 'prepare_slug_redirect' ) );
-		add_action( 'wp', array( $instance, 'debug_slug_redirect' ), 99 );
 		add_filter( 'strict_redirect_guess_404_permalink', array( $instance, 'filter_strict_slug_redirect' ) );
 		add_filter( 'redirect_canonical', array( $instance, 'filter_slug_canonical_redirect' ), 10, 2 );
 		add_filter( 'old_slug_redirect_post_id', array( $instance, 'filter_old_slug_redirect_post_id' ) );
-		add_action( 'template_redirect', array( $instance, 'redirect_canonical_fallback' ), 11 );
+		add_action( 'template_redirect', array( $instance, 'redirect_secondary_identifier' ), 11 );
 		add_filter( 'available_permalink_structure_tags', array( $instance, 'add_available_permalink_tag' ) );
 		add_action( 'admin_init', array( $instance, 'register_settings' ) );
 		add_action( 'admin_init', array( $instance, 'normalize_stored_settings' ) );
@@ -1627,85 +1626,6 @@ final class PTID_Permalink_Plugin {
 	}
 
 	/**
-	 * Temporary administrator-only diagnostics for the test site.
-	 */
-	public function debug_slug_redirect(): void {
-		if ( ! isset( $_GET['sfp_debug'] ) || ! current_user_can( 'manage_options' ) || 'xs956904.xsrv.jp' !== wp_parse_url( (string) get_option( 'home' ), PHP_URL_HOST ) ) {
-			return;
-		}
-
-		$slug    = (string) get_query_var( 'name' );
-		$id      = $this->lookup_post_slug( $slug, 'post' );
-		$target  = $id ? get_permalink( $id ) : false;
-		$current = $this->get_current_request_url();
-		$pre     = apply_filters( 'pre_redirect_guess_404_permalink', null );
-		$data    = array(
-			'404'              => is_404(),
-			'eligible'         => $this->is_canonical_redirect_request(),
-			'prepared'         => '' !== $this->slug_redirect_home,
-			'name'             => '' !== $slug,
-			'custom_404'       => (bool) get_query_var( 'ptid_custom_not_found' ),
-			'lookup'           => $id > 0,
-			'public_same_home' => $id > 0 && $this->is_slug_redirect_post( $id ),
-			'exact'            => $id > 0 && get_post_field( 'post_name', $id, 'raw' ) === $slug,
-			'guess_enabled'    => false !== apply_filters( 'do_redirect_guess_404_permalink', true ),
-			'guess_override'   => null === $pre ? 'none' : ( false === $pre ? 'false' : gettype( $pre ) ),
-			'core_hook'        => false !== has_action( 'template_redirect', 'redirect_canonical' ),
-			'core_guess'       => (bool) redirect_guess_404_permalink(),
-			'fallback_target'  => (bool) $this->get_current_slug_redirect_target(),
-			'own_filter'       => $target && (bool) $this->filter_slug_canonical_redirect( $target, $current ),
-			'all_filters'      => $target && (bool) apply_filters( 'redirect_canonical', $target, $current ),
-		);
-		global $wp_filter;
-		$data['guess_callbacks'] = array();
-		$hook                    = $wp_filter['do_redirect_guess_404_permalink'] ?? null;
-		if ( $hook instanceof WP_Hook ) {
-			foreach ( $hook->callbacks as $priority => $callbacks ) {
-				foreach ( $callbacks as $entry ) {
-					$callback = $entry['function'];
-					try {
-						if ( is_array( $callback ) ) {
-							$reflection = new ReflectionMethod( $callback[0], $callback[1] );
-						} elseif ( is_string( $callback ) && str_contains( $callback, '::' ) ) {
-							$reflection = new ReflectionMethod( $callback );
-						} elseif ( is_object( $callback ) && ! ( $callback instanceof Closure ) ) {
-							$reflection = new ReflectionMethod( $callback, '__invoke' );
-						} else {
-							$reflection = new ReflectionFunction( $callback );
-						}
-						$file                      = $reflection->getFileName();
-						$data['guess_callbacks'][] = array(
-							'priority' => $priority,
-							'callback' => $reflection instanceof ReflectionMethod ? $reflection->getDeclaringClass()->getName() . '::' . $reflection->getName() : $reflection->getName(),
-							'file'     => $file ? str_replace( wp_normalize_path( ABSPATH ), '', wp_normalize_path( $file ) ) : null,
-							'line'     => $reflection->getStartLine(),
-						);
-					} catch ( ReflectionException $e ) {
-						$data['guess_callbacks'][] = array(
-							'priority' => $priority,
-							'callback' => 'unresolved',
-						);
-					}
-				}
-			}
-		}
-
-		// Only simulate core's redirect, without sending a Location header.
-		if ( '' !== $this->slug_redirect_home && is_404() && $this->is_canonical_redirect_request() ) {
-			add_filter( 'do_redirect_guess_404_permalink', '__return_true', PHP_INT_MAX );
-			try {
-				$data['forced_core_guess']          = redirect_guess_404_permalink();
-				$data['forced_core_canonical']      = redirect_canonical( $current, false );
-				$data['forced_core_matches_target'] = is_string( $data['forced_core_canonical'] ) && $target && url_to_postid( $data['forced_core_canonical'] ) === $id;
-			} finally {
-				remove_filter( 'do_redirect_guess_404_permalink', '__return_true', PHP_INT_MAX );
-			}
-		}
-		nocache_headers();
-		wp_send_json( $data );
-	}
-
-	/**
 	 * Restricts the additional core slug lookup to exact matches.
 	 *
 	 * @param bool $strict Existing strict-match setting.
@@ -1760,43 +1680,10 @@ final class PTID_Permalink_Plugin {
 	}
 
 	/**
-	 * Returns an exact current-slug destination when core did not redirect.
-	 *
-	 * @return string|false Canonical post URL or false.
+	 * Complements canonical redirects for matched ID routes with outdated secondary identifiers.
 	 */
-	private function get_current_slug_redirect_target() {
-		if ( '' === $this->slug_redirect_home || ! is_404() || false === apply_filters( 'do_redirect_guess_404_permalink', true ) ) {
-			return false;
-		}
-
-		// Respect explicit overrides of the core guess before attempting an exact lookup.
-		$pre = apply_filters( 'pre_redirect_guess_404_permalink', null );
-		if ( null !== $pre ) {
-			return is_string( $pre ) && '' !== $pre ? $pre : false;
-		}
-
-		$slug = (string) get_query_var( 'name' );
-		$id   = $this->lookup_post_slug( $slug, 'post' );
-		return $id && $this->is_slug_redirect_post( $id ) && get_post_field( 'post_name', $id, 'raw' ) === $slug ? get_permalink( $id ) : false;
-	}
-
-	/**
-	 * Complements core canonical redirects for exact current slugs and matched ID routes.
-	 */
-	public function redirect_canonical_fallback(): void {
-		if ( ! $this->is_canonical_redirect_request() ) {
-			return;
-		}
-
-		if ( is_404() ) {
-			$target = $this->get_current_slug_redirect_target();
-			if ( is_string( $target ) && '' !== $target ) {
-				$this->send_canonical_redirect( $target );
-			}
-			return;
-		}
-
-		if ( ! $this->secondary_identifier_redirect ) {
+	public function redirect_secondary_identifier(): void {
+		if ( ! $this->secondary_identifier_redirect || is_404() || ! $this->is_canonical_redirect_request() ) {
 			return;
 		}
 
@@ -1812,19 +1699,8 @@ final class PTID_Permalink_Plugin {
 			return;
 		}
 
-		if ( is_string( $target ) && '' !== $target ) {
-			$this->send_canonical_redirect( $target );
-		}
-	}
-
-	/**
-	 * Sends a canonical fallback redirect while respecting core's redirect filter.
-	 *
-	 * @param string $target Canonical destination URL.
-	 */
-	private function send_canonical_redirect( string $target ): void {
 		$current = $this->get_current_request_url();
-		if ( '' === $current ) {
+		if ( '' === $current || ! is_string( $target ) || '' === $target ) {
 			return;
 		}
 		$target = $this->append_current_query_args( $target, $current );
