@@ -1634,27 +1634,27 @@ final class PTID_Permalink_Plugin {
 			return;
 		}
 
-		$slug = (string) get_query_var( 'name' );
-		$id = $this->lookup_post_slug( $slug, 'post' );
-		$target = $id ? get_permalink( $id ) : false;
+		$slug    = (string) get_query_var( 'name' );
+		$id      = $this->lookup_post_slug( $slug, 'post' );
+		$target  = $id ? get_permalink( $id ) : false;
 		$current = $this->get_current_request_url();
-		$pre = apply_filters( 'pre_redirect_guess_404_permalink', null );
-		$data = array(
-			'404' => is_404(),
-			'eligible' => $this->is_canonical_redirect_request(),
-			'prepared' => '' !== $this->slug_redirect_home,
-			'name' => '' !== $slug,
-			'custom_404' => (bool) get_query_var( 'ptid_custom_not_found' ),
-			'lookup' => $id > 0,
+		$pre     = apply_filters( 'pre_redirect_guess_404_permalink', null );
+		$data    = array(
+			'404'              => is_404(),
+			'eligible'         => $this->is_canonical_redirect_request(),
+			'prepared'         => '' !== $this->slug_redirect_home,
+			'name'             => '' !== $slug,
+			'custom_404'       => (bool) get_query_var( 'ptid_custom_not_found' ),
+			'lookup'           => $id > 0,
 			'public_same_home' => $id > 0 && $this->is_slug_redirect_post( $id ),
-			'exact' => $id > 0 && get_post_field( 'post_name', $id, 'raw' ) === $slug,
-			'guess_enabled' => false !== apply_filters( 'do_redirect_guess_404_permalink', true ),
-			'guess_override' => null === $pre ? 'none' : ( false === $pre ? 'false' : gettype( $pre ) ),
-			'core_hook' => false !== has_action( 'template_redirect', 'redirect_canonical' ),
-			'core_guess' => (bool) redirect_guess_404_permalink(),
-			'fallback_target' => (bool) $this->get_current_slug_redirect_target(),
-			'own_filter' => $target && (bool) $this->filter_slug_canonical_redirect( $target, $current ),
-			'all_filters' => $target && (bool) apply_filters( 'redirect_canonical', $target, $current ),
+			'exact'            => $id > 0 && get_post_field( 'post_name', $id, 'raw' ) === $slug,
+			'guess_enabled'    => false !== apply_filters( 'do_redirect_guess_404_permalink', true ),
+			'guess_override'   => null === $pre ? 'none' : ( false === $pre ? 'false' : gettype( $pre ) ),
+			'core_hook'        => false !== has_action( 'template_redirect', 'redirect_canonical' ),
+			'core_guess'       => (bool) redirect_guess_404_permalink(),
+			'fallback_target'  => (bool) $this->get_current_slug_redirect_target(),
+			'own_filter'       => $target && (bool) $this->filter_slug_canonical_redirect( $target, $current ),
+			'all_filters'      => $target && (bool) apply_filters( 'redirect_canonical', $target, $current ),
 		);
 		nocache_headers();
 		wp_send_json( $data );
