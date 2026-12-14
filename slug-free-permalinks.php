@@ -53,6 +53,13 @@ final class PTID_Permalink_Plugin {
 	private bool $secondary_identifier_redirect = false;
 
 	/**
+	 * Language or site home of a 404 eligible for core slug redirects.
+	 *
+	 * @var string
+	 */
+	private string $slug_redirect_home = '';
+
+	/**
 	 * Whether rewrite rules need to be flushed after registration completes.
 	 *
 	 * @var bool
@@ -107,6 +114,10 @@ final class PTID_Permalink_Plugin {
 		add_filter( 'pre_handle_404', array( $instance, 'handle_custom_404' ), 10, 2 );
 		add_filter( 'post_rewrite_rules', array( $instance, 'add_custom_post_pagination_rules' ) );
 		add_filter( 'url_to_postid', array( $instance, 'filter_url_to_postid' ) );
+		add_action( 'wp', array( $instance, 'prepare_slug_redirect' ) );
+		add_filter( 'strict_redirect_guess_404_permalink', array( $instance, 'filter_strict_slug_redirect' ) );
+		add_filter( 'redirect_canonical', array( $instance, 'filter_slug_canonical_redirect' ), 10, 2 );
+		add_filter( 'old_slug_redirect_post_id', array( $instance, 'filter_old_slug_redirect_post_id' ) );
 		add_action( 'template_redirect', array( $instance, 'redirect_secondary_identifier' ), 11 );
 		add_filter( 'available_permalink_structure_tags', array( $instance, 'add_available_permalink_tag' ) );
 		add_action( 'admin_init', array( $instance, 'register_settings' ) );
@@ -1555,6 +1566,117 @@ final class PTID_Permalink_Plugin {
 	private function get_legacy_post_structure( string $structure ): string {
 		$separator = 'hyphen' === $structure ? '-' : '/';
 		return '/' . user_trailingslashit( '%post_type%' . $separator . '%post_id%', 'single' );
+	}
+
+	/**
+	 * Supplies a missing post name after core has resolved the request to a 404.
+	 *
+	 * @param WP $wp Current WordPress request.
+	 */
+	public function prepare_slug_redirect( WP $wp ): void {
+		$this->slug_redirect_home = '';
+		if ( ! is_404() || get_query_var( 'name' ) || get_query_var( 'ptid_custom_not_found' ) || ! $this->is_canonical_redirect_request() ) {
+			return;
+		}
+
+		$structure = (string) get_option( 'permalink_structure' );
+		if ( ! str_contains( $structure, '%post_type%' ) && ! str_contains( $structure, '%custom_field%' ) ) {
+			return;
+		}
+
+		// A missing page or unmatched path may be a post slug; other routes retain their 404.
+		$matched = array();
+		parse_str( (string) $wp->matched_query, $matched );
+		if ( array_diff( array_keys( array_filter( $matched ) ), array( 'pagename', 'lang' ) ) || array_diff( array_keys( array_filter( $wp->query_vars ) ), array( 'error', 'pagename', 'lang' ) ) ) {
+			return;
+		}
+
+		$current = wp_parse_url( $this->get_current_request_url() );
+		if ( ! is_array( $current ) || empty( $current['path'] ) ) {
+			return;
+		}
+		parse_str( (string) ( $current['query'] ?? '' ), $args );
+		if ( array_intersect( array_keys( $args ), array_merge( $wp->public_query_vars, $wp->private_query_vars, array( 'rest_route' ) ) ) ) {
+			return;
+		}
+
+		$home     = (string) get_option( 'home' );
+		$language = function_exists( 'pll_current_language' ) ? pll_current_language( 'slug' ) : false;
+		if ( $language && function_exists( 'pll_home_url' ) ) {
+			$home = (string) pll_home_url( $language );
+		}
+		$base = wp_parse_url( $home );
+		if ( ! is_array( $base ) || strtolower( $current['host'] ?? '' ) !== strtolower( $base['host'] ?? '' ) || ( $current['port'] ?? null ) !== ( $base['port'] ?? null ) ) {
+			return;
+		}
+		$prefix = rtrim( (string) ( $base['path'] ?? '' ), '/' ) . '/';
+		$path   = (string) $current['path'];
+		if ( ! str_starts_with( $path, $prefix ) ) {
+			return;
+		}
+		$segment = rawurldecode( untrailingslashit( substr( $path, strlen( $prefix ) ) ) );
+		$slug    = sanitize_title( $segment );
+		if ( '' === $slug || '.' === $segment || '..' === $segment || str_contains( $segment, '/' ) || str_contains( $segment, '\\' ) || rawurldecode( $slug ) !== $segment || get_page_by_path( $slug, OBJECT, 'page' ) ) {
+			return;
+		}
+
+		$this->slug_redirect_home = $home;
+		set_query_var( 'name', $slug );
+		set_query_var( 'post_type', 'post' );
+	}
+
+	/**
+	 * Restricts the additional core slug lookup to exact matches.
+	 *
+	 * @param bool $strict Existing strict-match setting.
+	 * @return bool Whether core should require an exact slug.
+	 */
+	public function filter_strict_slug_redirect( $strict ) {
+		return '' !== $this->slug_redirect_home ? true : $strict;
+	}
+
+	/**
+	 * Checks that a core redirect candidate is public and in the same language home.
+	 *
+	 * @param int $id Candidate post ID.
+	 * @return bool Whether the candidate is safe to redirect to.
+	 */
+	private function is_slug_redirect_post( int $id ): bool {
+		$post = get_post( $id );
+		if ( ! ( $post instanceof WP_Post ) || 'post' !== $post->post_type || 'publish' !== $post->post_status || ! is_post_publicly_viewable( $post ) ) {
+			return false;
+		}
+		$home   = $this->get_polylang_home_url_for_post( $id );
+		$target = get_permalink( $post );
+		return ! $this->should_redirect_to_target( $this->slug_redirect_home, '' !== $home ? $home : (string) get_option( 'home' ) ) && is_string( $target ) && url_to_postid( $target ) === $id;
+	}
+
+	/**
+	 * Validates the current-slug destination returned by core.
+	 *
+	 * @param string|false $target Canonical redirect URL.
+	 * @param string       $requested_url URL being checked by core.
+	 * @return string|false Canonical redirect URL or veto.
+	 */
+	public function filter_slug_canonical_redirect( $target, string $requested_url ) {
+		if ( '' === $this->slug_redirect_home || ! $target ) {
+			return $target;
+		}
+		if ( $this->should_redirect_to_target( $this->get_current_request_url(), $requested_url ) ) {
+			return false;
+		}
+		$id = url_to_postid( $target );
+		return $id && $this->is_slug_redirect_post( $id ) && get_post_field( 'post_name', $id, 'raw' ) === get_query_var( 'name' ) ? $target : false;
+	}
+
+	/**
+	 * Validates the old-slug destination selected by core.
+	 *
+	 * @param int $id Candidate post ID.
+	 * @return int Post ID or zero to veto.
+	 */
+	public function filter_old_slug_redirect_post_id( $id ) {
+		return '' === $this->slug_redirect_home || ( $id && $this->is_slug_redirect_post( (int) $id ) ) ? $id : 0;
 	}
 
 	/**

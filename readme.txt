@@ -104,7 +104,7 @@ No. Regular posts follow the native structure, and custom post types and taxonom
 
 = Does it redirect every old slug URL? =
 
-No. WordPress handles old slug redirects where its standard rules apply. Matched ID routes may redirect outdated secondary identifiers on ordinary GET or HEAD requests in the same language path, excluding feeds, pagination and previews. The plugin does not infer or manage previous permalink structures or identifier histories. Use a dedicated redirect plugin for old URLs that WordPress cannot redirect.
+No. For regular posts using the plugin's custom permalink tags, unresolved single-segment slug URLs directly under the site or current language home are passed to WordPress's standard current-slug and old-slug redirect mechanisms. Current slugs must match exactly. If another plugin disables WordPress's standard slug guessing or redirects, that restriction is respected. Matched ID routes may redirect outdated secondary identifiers on ordinary GET or HEAD requests in the same language path, excluding feeds, pagination and previews. The plugin does not infer or manage previous permalink structures or identifier histories. Use a dedicated redirect plugin for old URLs that WordPress cannot redirect.
 
 = Does it support pages? =
 
@@ -142,6 +142,7 @@ Regular posts using only native tags such as `%post_id%` do not need the plugin.
 = 2.0.1 =
 
 * Always normalize matched ID routes with outdated secondary identifiers and remove the legacy redirect setting
+* Restore WordPress standard slug redirects for unresolved regular post slug URLs when using plugin tags
 * Leave historical URL redirects to WordPress or dedicated redirect plugins
 
 = 2.0.0 =

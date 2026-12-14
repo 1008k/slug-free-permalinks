@@ -54,7 +54,7 @@ Thanks for contributing to Slug-Free Permalinks.
 ## Release Workflow
 
 - GitHub is the source of truth for development and review history.
-- Decide whether the user-visible change is a patch, minor, or major release and choose a semantic version.
+- Decide whether the user-visible change is a patch, minor, or major release and choose a semantic version. Use the planned version with a `-beta` suffix during development; remove the suffix and synchronize metadata before a formal release. The release validator intentionally rejects prerelease versions.
 - Add the user-facing change to both `CHANGELOG.md` and `CHANGELOG.en.md`. Keep entries concise; implementation rationale belongs in the Pull Request when it does not affect the long-term product specification.
 - Update the `version` field in `plugin-meta.json` and run `node scripts/sync-meta.mjs` to synchronize the plugin header, readmes, and translation metadata.
 - Use lists instead of Markdown tables in `readme.txt` because the WordPress.org directory does not reliably display tables. Tables in GitHub READMEs and the official website are unaffected.

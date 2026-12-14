@@ -2,6 +2,7 @@
 
 ## [2.0.1]
 
+- Restore WordPress standard slug redirects for unresolved regular post slug URLs when using plugin tags.
 - Always normalize matched ID routes with outdated secondary identifiers and remove the legacy redirect setting. Leave historical URL redirects to WordPress or dedicated redirect plugins.
 
 ## [2.0.0]

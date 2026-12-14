@@ -886,6 +886,67 @@ update_post_meta( $duplicate_id, '_studio_identifier', $identifier );
 ptid_studio_assert_same( 0, url_to_postid( get_permalink( $custom_post_id ) ), 'Ambiguous URL must not resolve through core.' );
 wp_delete_post( $duplicate_id, true );
 
+// Exercise core current and historical slug lookup without taking over redirects.
+$GLOBALS['wp_rewrite']->set_permalink_structure( '/%post_type%-%post_id%/' );
+$hooked_plugin->refresh_rewrite_rules_after_registration();
+flush_rewrite_rules( false );
+$old_slug = get_post_field( 'post_name', $created_post_id, 'raw' );
+$new_slug = $old_slug . '-redirect-test';
+wp_update_post(
+	array(
+		'ID'        => $created_post_id,
+		'post_name' => $new_slug,
+	)
+);
+ptid_studio_assert_same( true, in_array( $old_slug, get_post_meta( $created_post_id, '_wp_old_slug', false ), true ), 'Core must retain the old slug.' );
+$original_server = $_SERVER;
+$original_query  = $GLOBALS['wp_query'];
+foreach ( array( $old_slug, $new_slug, $new_slug . '-missing', substr( $new_slug, 0, -1 ), 'unrelated/' . $new_slug ) as $slug_path ) {
+	$url                       = home_url( '/' . $slug_path . '/' );
+	$_SERVER['REQUEST_METHOD'] = 'GET';
+	$_SERVER['REQUEST_URI']    = (string) wp_parse_url( $url, PHP_URL_PATH );
+	$_SERVER['HTTP_HOST']      = (string) wp_parse_url( $url, PHP_URL_HOST ) . ( wp_parse_url( $url, PHP_URL_PORT ) ? ':' . wp_parse_url( $url, PHP_URL_PORT ) : '' );
+	$_SERVER['HTTPS']          = 'https' === wp_parse_url( $url, PHP_URL_SCHEME ) ? 'on' : 'off';
+	$_SERVER['PATH_INFO']      = '';
+	$_SERVER['PHP_SELF']       = '/index.php';
+	$slug_request              = new WP();
+	$slug_request->parse_request();
+	// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Simulate the main query in this CLI smoke test.
+	$GLOBALS['wp_query'] = new WP_Query( $slug_request->query_vars );
+	if ( ! $GLOBALS['wp_query']->posts ) {
+		$GLOBALS['wp_query']->set_404();
+	}
+	ptid_studio_assert_same( true, is_404(), 'Unresolved slug paths must initially be 404.' );
+	$hooked_plugin->prepare_slug_redirect( $slug_request );
+	if ( $old_slug === $slug_path ) {
+		ptid_studio_assert_same( $old_slug, get_query_var( 'name' ), 'Old slug must be supplied to core.' );
+		ptid_studio_assert_same( $created_post_id, (int) apply_filters( 'old_slug_redirect_post_id', _find_post_by_old_slug( 'post' ) ), 'Core old-slug lookup must resolve the post.' );
+	} elseif ( $new_slug === $slug_path ) {
+		ptid_studio_assert_same( get_permalink( $created_post_id ), redirect_guess_404_permalink(), 'Core exact slug lookup must resolve the canonical URL.' );
+		ptid_studio_assert_same( get_permalink( $created_post_id ), redirect_canonical( $url, false ), 'Core canonical redirect must resolve the current slug.' );
+		$disable_guess = static function () {
+			return false;
+		};
+		add_filter( 'do_redirect_guess_404_permalink', $disable_guess );
+		ptid_studio_assert_same( false, redirect_guess_404_permalink(), 'An explicit core guess veto must be respected.' );
+		ptid_studio_assert_same( null, redirect_canonical( $url, false ), 'A disabled core guess must not redirect the current slug.' );
+		remove_filter( 'do_redirect_guess_404_permalink', $disable_guess );
+		ptid_studio_assert_same( get_permalink( $created_post_id ), apply_filters( 'redirect_canonical', get_permalink( $created_post_id ), $url ), 'Canonical filter must accept the exact slug destination.' );
+	} else {
+		ptid_studio_assert_same( false, redirect_guess_404_permalink(), 'Unrelated and nonmatching slugs must not be guessed.' );
+	}
+}
+// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restore the original main query after the smoke test.
+$GLOBALS['wp_query'] = $original_query;
+$_SERVER             = $original_server;
+$hooked_plugin->prepare_slug_redirect( new WP() );
+wp_update_post(
+	array(
+		'ID'        => $created_post_id,
+		'post_name' => $old_slug,
+	)
+);
+
 // Archive feed URLs must remain native, even when metadata uses a reserved segment.
 $GLOBALS['wp_rewrite']->set_permalink_structure( '/%postname%/' );
 $hooked_plugin->refresh_rewrite_rules_after_registration();
