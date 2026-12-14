@@ -1,0 +1,26 @@
+name: WordPress Integration
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Build distributable
+        run: node scripts/build-dist.mjs --zip
+      - name: Install Playground CLI
+        run: npm install --prefix tests/integration --no-save --no-package-lock @wp-playground/cli@3.1.67
+      - name: Run WordPress integration tests
+        run: node --test tests/integration/wordpress.test.mjs

@@ -51,6 +51,12 @@ Thanks for contributing to Slug-Free Permalinks.
 - Run `powershell -ExecutionPolicy Bypass -File scripts/run-studio-smoke.ps1 -SitePath <Studio site path>`.
 - If the WordPress Studio CLI is not the `studio` command on your PATH, also pass `-StudioCommand <path to studio.bat>`.
 
+## WordPress Integration Tests
+
+- Run **WordPress Integration** from GitHub Actions on the desired branch before merging risky changes. It also runs automatically before a release can publish. Ordinary pull requests do not trigger it.
+- The workflow builds the distributable and uses isolated WordPress Playground instances with PHP 8.3 and the latest stable WordPress. The existing Studio smoke test is reused through WP-CLI; HTTP checks assert status codes, redirect destinations and content without following redirects automatically.
+- The tests require no external test-site credentials. They download the pinned Playground CLI and WordPress packages. A failed integration test blocks publication. Verify the first manual run before merging changes to the release workflow.
+
 ## Release Workflow
 
 - GitHub is the source of truth for development and review history.
@@ -64,7 +70,7 @@ Thanks for contributing to Slug-Free Permalinks.
 - Review `dist/slug-free-permalinks`, run `git diff --check`, and confirm that no unrelated or local-only files are included.
 - Commit and merge the release changes to `main`.
 - Push the matching semantic version tag, such as `1.5.1`, to trigger the unified `Release` workflow.
-- The `Release` workflow validates release metadata, builds the distributable, runs Plugin Check, publishes or updates the GitHub Release, and deploys the same artifact to WordPress.org in that order.
+- The `Release` workflow requires the WordPress integration tests to pass, validates release metadata, builds the distributable, runs Plugin Check, publishes or updates the GitHub Release, and deploys the same artifact to WordPress.org in that order.
 - After the tag push, confirm the `Release` workflow, GitHub Release, and WordPress.org deployment result.
 - If a release must be retried for an existing version, run the `Release` workflow manually with that semantic version; the workflow validates the requested version before publishing or deploying.
 
