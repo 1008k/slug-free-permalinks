@@ -68,7 +68,8 @@ async function request(route, status, location, marker) {
 test('Existing WordPress smoke suite', { timeout: 240_000 }, async () => {
   await withSite('smoke', ({ wp, script }) => {
     wp('plugin', 'install', archive, '--activate');
-    script(path.join(root, 'tests/studio/smoke.php'));
+    wp('rewrite', 'structure', '/%postname%/');
+    script(path.join(root, 'tests/integration/smoke.php'));
   });
 });
 

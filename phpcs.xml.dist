@@ -22,11 +22,11 @@
         <exclude-pattern>slug-free-permalinks.php</exclude-pattern>
     </rule>
 
-    <!-- The CLI-only Studio smoke test writes diagnostics directly to STDERR. -->
+    <!-- The CLI-only integration smoke test writes diagnostics directly to STDERR. -->
     <rule ref="WordPress.WP.AlternativeFunctions.file_system_operations_fwrite">
-        <exclude-pattern>tests/studio/smoke.php</exclude-pattern>
+        <exclude-pattern>tests/integration/smoke.php</exclude-pattern>
     </rule>
     <rule ref="WordPress.PHP.DevelopmentFunctions.error_log_var_export">
-        <exclude-pattern>tests/studio/smoke.php</exclude-pattern>
+        <exclude-pattern>tests/integration/smoke.php</exclude-pattern>
     </rule>
 </ruleset>

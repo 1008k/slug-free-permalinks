@@ -44,18 +44,11 @@ Thanks for contributing to Slug-Free Permalinks.
 - GitHub Actions runs these tests when release metadata, distributable files, Node.js release scripts, their tests, or release workflows change. Draft pull requests are skipped.
 - Metadata synchronization is checked before the build test so that the build cannot hide uncommitted metadata drift.
 
-## Studio Smoke Test
-
-- The Studio smoke test builds the shipping artifact, installs it into an isolated Studio site, and checks ID-based links, custom field identifiers and fallbacks, rewrite rules, page precedence, pagination, archive feeds, settings normalization, and one-time v1 migration. It exercises WordPress request parsing but does not replace HTTP-level or Polylang integration testing.
-- Create a dedicated Studio site before running it. Studio 1.15 supports PHP 8.2 or newer; the test does not replace verification against the declared PHP minimum.
-- Run `powershell -ExecutionPolicy Bypass -File scripts/run-studio-smoke.ps1 -SitePath <Studio site path>`.
-- If the WordPress Studio CLI is not the `studio` command on your PATH, also pass `-StudioCommand <path to studio.bat>`.
-
 ## WordPress Integration Tests
 
 - Run **WordPress Integration** from GitHub Actions on the desired branch before merging risky changes. It also runs automatically before a release can publish. Alternatively, add the `integration-test` label to a pull request to run it once on the PR merge ref. Remove and re-add the label to run again after changes. Ordinary PR updates do not trigger it.
-- The workflow builds the distributable and uses isolated WordPress installations with native PHP 8.3, MySQL and the latest stable WordPress. The existing Studio smoke test is reused through native PHP; HTTP checks assert status codes, redirect destinations and content without following redirects automatically.
-- The tests require no external test-site credentials. They use WP-CLI to install WordPress and the shipping ZIP and send HTTP requests to a local PHP server. A failed integration test blocks publication. Verify the first manual run before merging changes to the release workflow.
+- The workflow builds the distributable and uses isolated WordPress installations with native PHP 8.3, MySQL and the latest stable WordPress. PHP smoke tests cover rewrite rules, settings normalization, custom identifiers, archive feeds and migration; HTTP checks assert status codes, redirect destinations and content without following redirects automatically.
+- The tests require no external test-site credentials. They use WP-CLI to install WordPress and the shipping ZIP and send HTTP requests to a local PHP server. A failed integration test blocks publication.
 
 ## Release Workflow
 
