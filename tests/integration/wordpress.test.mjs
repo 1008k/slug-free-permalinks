@@ -18,6 +18,7 @@ async function withSite(steps, check, mounts = mount) {
     php: '8.3',
     wp: 'latest',
     mount: mounts,
+    login: false,
     blueprint: { login: false, steps },
   });
   try {

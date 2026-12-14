@@ -311,7 +311,7 @@ ptid_studio_assert_same(
 );
 ptid_studio_assert_same(
 	true,
-	isset( $rewrite_rules['^books/archive/([0-9]+)/?$'] ),
+	in_array( 'index.php?post_type=studio_book&p=$matches[1]&ptid_route=1', array_filter( $rewrite_rules, static fn( $pattern ) => 1 === preg_match( '#' . $pattern . '#', 'books/archive/123' ), ARRAY_FILTER_USE_KEY ), true ),
 	'Custom post type rewrite rule must use the configured rewrite slug.'
 );
 ptid_studio_assert_same(

@@ -4,6 +4,7 @@
  *
  * @package Slug_Free_Permalinks
  */
+
 foreach ( array(
 	array(
 		'import_id'    => 10001,
@@ -27,8 +28,8 @@ foreach ( array(
 		'post_status' => 'private',
 	),
 ) as $fixture ) {
-	$id = wp_insert_post( $fixture, true );
-	if ( $fixture['import_id'] !== $id ) {
+	$fixture_id = wp_insert_post( $fixture, true );
+	if ( $fixture['import_id'] !== $fixture_id ) {
 		throw new RuntimeException( 'Could not create HTTP fixture.' );
 	}
 }
