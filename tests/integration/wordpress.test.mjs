@@ -65,11 +65,11 @@ async function request(route, status, location, marker) {
   if (marker) assert.ok(html.includes(marker), route + ': expected post content');
 }
 
-test('Existing WordPress smoke suite', { timeout: 240_000 }, async () => {
+test('Settings normalization and validation', { timeout: 240_000 }, async () => {
   await withSite('smoke', ({ wp, script }) => {
     wp('plugin', 'install', archive, '--activate');
     wp('rewrite', 'structure', '/%postname%/');
-    script(path.join(root, 'tests/integration/smoke.php'));
+    script(path.join(root, 'tests/integration/settings.php'));
   });
 });
 
@@ -83,6 +83,9 @@ test('Fresh installation and HTTP redirects', { timeout: 240_000 }, async () => 
     await request('/sfp-previous/', 301, '/post-10001/');
     await request('/post-999999/', 404);
     await request('/sfp-curren/', 404);
+    await request('/unrelated/sfp-current/', 404);
+    await request('/sfp-current/?utm_source=fixture', 301, '/post-10001/?utm_source=fixture');
+    await request('/post-10001/?utm_source=fixture', 200, undefined, 'SFP public fixture');
     await request('/sfp-page/', 200, undefined, 'SFP page fixture');
     await request('/sfp-private/', 404);
     php("if (!is_dir(WPMU_PLUGIN_DIR)) { mkdir(WPMU_PLUGIN_DIR); } file_put_contents(WPMU_PLUGIN_DIR . '/sfp-disable-guess.php', \"<?php add_filter('do_redirect_guess_404_permalink', '__return_false');\");");
@@ -120,5 +123,31 @@ test('Custom field route in a fresh WordPress request', { timeout: 240_000 }, as
     wp('rewrite', 'flush');
     php("if (10001 !== url_to_postid(get_permalink(10001))) { throw new RuntimeException('Fresh CPT lookup failed: ' . get_permalink(10001)); }");
     await request('/books/archive/abc-10001', 200, undefined, 'SFP custom route content');
+    await request('/entry/00010002.html', 200, undefined, 'SFP native route content');
+    php("if (10002 !== url_to_postid(get_permalink(10002))) { throw new RuntimeException('Native custom lookup failed'); }");
+    php("update_post_meta(10001, '_sfp_identifier', 'unsafe/value');");
+    await request('/books/archive/10001', 200, undefined, 'SFP custom route content');
+    php("update_post_meta(10001, '_sfp_identifier', 'abc-10001'); add_post_meta(10001, '_sfp_identifier', 'duplicate');");
+    await request('/books/archive/10001', 200, undefined, 'SFP custom route content');
+    php("delete_post_meta(10001, '_sfp_identifier'); update_post_meta(10001, '_sfp_identifier', 'rss2');");
+    await request('/books/archive/10001', 200, undefined, 'SFP custom route content');
+    php("if (str_contains(get_permalink(10001), '/rss2')) { throw new RuntimeException('Reserved archive identifier used'); }");
+
+  });
+});
+
+test('Post and taxonomy ID routes and endpoints', { timeout: 240_000 }, async () => {
+  await withSite('routes', async ({ wp, php, script, site }) => {
+    wp('plugin', 'install', archive, '--activate');
+    const mu = path.join(site, 'wp-content/mu-plugins');
+    await mkdir(mu, { recursive: true });
+    await copyFile(path.join(fixtures, 'content-types.php'), path.join(mu, 'sfp-content-types.php'));
+    wp('rewrite', 'structure', '/%postname%/');
+    script(path.join(fixtures, 'routes.php'));
+    php("update_option('ptid_permalink_settings', ['post_structures' => ['smoke_book' => '/catalog/%post_id%.html'], 'term_structures' => ['smoke_genre' => '/subjects/%term_id%']]);");
+    wp('rewrite', 'flush');
+    script(path.join(root, 'tests/integration/routes.php'));
+    await request('/catalog/10002.html/', 200, undefined, 'SFP book content');
+    await request('/catalog/10001.html/', 404);
   });
 });

@@ -47,7 +47,7 @@ Thanks for contributing to Slug-Free Permalinks.
 ## WordPress Integration Tests
 
 - Run **WordPress Integration** from GitHub Actions on the desired branch before merging risky changes. It also runs automatically before a release can publish. Alternatively, add the `integration-test` label to a pull request to run it once on the PR merge ref. Remove and re-add the label to run again after changes. Ordinary PR updates do not trigger it.
-- The workflow builds the distributable and uses isolated WordPress installations with native PHP 8.3, MySQL and the latest stable WordPress. PHP smoke tests cover rewrite rules, settings normalization, custom identifiers, archive feeds and migration; HTTP checks assert status codes, redirect destinations and content without following redirects automatically.
+- The workflow builds the distributable and uses isolated WordPress installations with native PHP 8.3, MySQL and the latest stable WordPress. Independent PHP and HTTP cases cover settings normalization, URL routing, custom identifiers, endpoints and migration; HTTP checks assert status codes, redirect destinations and content without following redirects automatically.
 - The tests require no external test-site credentials. They use WP-CLI to install WordPress and the shipping ZIP and send HTTP requests to a local PHP server. A failed integration test blocks publication.
 
 ## Release Workflow
@@ -69,7 +69,7 @@ Thanks for contributing to Slug-Free Permalinks.
 
 ## Manual test-site deployment
 
-The **Deploy Test Site** workflow manually deploys the selected branch's distributable to the WordPress test site (https://xs956904.xsrv.jp/wp-admin/). Merging and releasing do not trigger it. Only deploy trusted branches: the workflow uses test-site SSH credentials and the deployed PHP executes on the test server.
+The **Deploy Test Site** workflow manually deploys the selected branch's distributable to the WordPress test site. Merging and releasing do not trigger it. Only deploy trusted branches: the workflow uses test-site SSH credentials and the deployed PHP executes on the test server.
 
 Configure repository-level settings under **Settings → Secrets and variables → Actions**:
 
