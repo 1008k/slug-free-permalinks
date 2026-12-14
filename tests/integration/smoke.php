@@ -820,7 +820,19 @@ update_post_meta( $custom_post_id, '_smoke_identifier', $identifier );
 update_post_meta( $created_post_id, '_smoke_identifier', '000' . $created_post_id );
 ptid_smoke_assert_same( home_url( '/books/archive/' . $identifier ), untrailingslashit( get_permalink( $custom_post_id ) ), 'CPT must use the configured custom field.' );
 ptid_smoke_assert_same( home_url( '/entry/000' . $created_post_id . '.html' ), get_permalink( $created_post_id ), 'Native custom tag must preserve leading zeroes.' );
-ptid_smoke_assert_same( $custom_post_id, url_to_postid( get_permalink( $custom_post_id ) ), 'CPT custom URL must resolve to its post ID.' );
+$custom_lookup_url = get_permalink( $custom_post_id );
+$custom_lookup_id  = url_to_postid( $custom_lookup_url );
+if ( $custom_post_id !== $custom_lookup_id ) {
+	$custom_lookup_path = trim( (string) wp_parse_url( $custom_lookup_url, PHP_URL_PATH ), '/' );
+	fwrite( STDERR, 'Custom lookup URL: ' . $custom_lookup_url . "\n" );
+	foreach ( $GLOBALS['wp_rewrite']->wp_rewrite_rules() as $lookup_regex => $lookup_query ) {
+		if ( preg_match( '#^' . str_replace( '#', '\\#', $lookup_regex ) . '#', $custom_lookup_path ) ) {
+			fwrite( STDERR, 'Matching rewrite: ' . $lookup_regex . ' => ' . $lookup_query . "\n" );
+		}
+	}
+	fwrite( STDERR, 'Filtered URL: ' . $hooked_plugin->filter_url_to_postid( $custom_lookup_url ) . "\n" );
+}
+ptid_smoke_assert_same( $custom_post_id, $custom_lookup_id, 'CPT custom URL must resolve to its post ID.' );
 ptid_smoke_assert_same( $created_post_id, url_to_postid( get_permalink( $created_post_id ) ), 'Native custom URL must resolve to its post ID.' );
 
 // The post type tag also works with the custom field identifier.

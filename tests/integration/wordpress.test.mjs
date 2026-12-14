@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, copyFile, rm } from 'node:fs/promises';
 import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -41,7 +41,7 @@ async function withSite(prefix, check) {
         await delay(250);
       }
     }
-    await check({ wp, php, script });
+    await check({ wp, php, script, site });
   } finally {
     if (server && server.exitCode === null && server.signalCode === null) {
       const exited = once(server, 'exit');
@@ -108,3 +108,17 @@ test('Upgrade from the published v1 release (' + format + ')', { timeout: 240_00
   });
 });
 }
+
+test('Custom field route in a fresh WordPress request', { timeout: 240_000 }, async () => {
+  await withSite('custom', async ({ wp, php, script, site }) => {
+    wp('plugin', 'install', archive, '--activate');
+    const mu = path.join(site, 'wp-content/mu-plugins');
+    await mkdir(mu, { recursive: true });
+    await copyFile(path.join(fixtures, 'custom-post-type.php'), path.join(mu, 'sfp-custom-post-type.php'));
+    wp('rewrite', 'structure', '/entry/%custom_field%.html');
+    script(path.join(fixtures, 'custom.php'));
+    wp('rewrite', 'flush');
+    php("if (10001 !== url_to_postid(get_permalink(10001))) { throw new RuntimeException('Fresh CPT lookup failed: ' . get_permalink(10001)); }");
+    await request('/books/archive/abc-10001', 200, undefined, 'SFP custom route content');
+  });
+});
