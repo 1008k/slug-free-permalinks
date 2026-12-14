@@ -917,7 +917,7 @@ foreach ( array( $old_slug, $new_slug, $new_slug . '-missing', 'unrelated/' . $n
 		ptid_studio_assert_same( $old_slug, get_query_var( 'name' ), 'Old slug must be supplied to core.' );
 		ptid_studio_assert_same( $created_post_id, (int) apply_filters( 'old_slug_redirect_post_id', _find_post_by_old_slug( 'post' ) ), 'Core old-slug lookup must resolve the post.' );
 	} elseif ( $new_slug === $slug_path ) {
-		ptid_studio_assert_same( get_permalink( $created_post_id ), apply_filters( 'redirect_canonical', redirect_guess_404_permalink() ), 'Core current-slug lookup must resolve the canonical URL.' );
+		ptid_studio_assert_same( get_permalink( $created_post_id ), redirect_canonical( $url, false ), 'Core current-slug lookup must resolve the canonical URL.' );
 	} else {
 		ptid_studio_assert_same( false, redirect_guess_404_permalink(), 'Unrelated and nonmatching slugs must not be guessed.' );
 	}

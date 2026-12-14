@@ -3,7 +3,7 @@
  * Plugin Name: Slug-Free Permalinks
  * Plugin URI: https://happas.jp/en/slug-free-permalinks/
  * Description: Extend WordPress permalink settings with IDs, slugs and custom fields for posts, custom post types and taxonomies.
- * Version: 2.0.1
+ * Version: 2.0.1-beta
  * Requires at least: 6.4
  * Requires PHP: 8.2
  * Author: Kodo
@@ -25,7 +25,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class PTID_Permalink_Plugin {
 
-	private const PLUGIN_VERSION                = '2.0.1';
+	private const PLUGIN_VERSION                = '2.0.1-beta';
 	private const OPTION_NAME                   = 'ptid_permalink_settings';
 	private const REWRITE_MARKER                = 'ptid_route=1';
 	private const REWRITE_MARKER_VERSION        = '15';
@@ -116,7 +116,7 @@ final class PTID_Permalink_Plugin {
 		add_filter( 'url_to_postid', array( $instance, 'filter_url_to_postid' ) );
 		add_action( 'wp', array( $instance, 'prepare_slug_redirect' ) );
 		add_filter( 'strict_redirect_guess_404_permalink', array( $instance, 'filter_strict_slug_redirect' ) );
-		add_filter( 'redirect_canonical', array( $instance, 'filter_slug_canonical_redirect' ) );
+		add_filter( 'redirect_canonical', array( $instance, 'filter_slug_canonical_redirect' ), 10, 2 );
 		add_filter( 'old_slug_redirect_post_id', array( $instance, 'filter_old_slug_redirect_post_id' ) );
 		add_action( 'template_redirect', array( $instance, 'redirect_secondary_identifier' ), 11 );
 		add_filter( 'available_permalink_structure_tags', array( $instance, 'add_available_permalink_tag' ) );
@@ -1614,9 +1614,9 @@ final class PTID_Permalink_Plugin {
 		if ( ! str_starts_with( $path, $prefix ) ) {
 			return;
 		}
-		$segment = rawurldecode( rtrim( substr( $path, strlen( $prefix ) ), '/' ) );
+		$segment = rawurldecode( untrailingslashit( substr( $path, strlen( $prefix ) ) ) );
 		$slug    = sanitize_title( $segment );
-		if ( '' === $slug || str_contains( $segment, '/' ) || str_contains( $segment, '\\' ) || rawurldecode( $slug ) !== $segment || get_page_by_path( $slug, OBJECT, 'page' ) ) {
+		if ( '' === $slug || '.' === $segment || '..' === $segment || str_contains( $segment, '/' ) || str_contains( $segment, '\\' ) || rawurldecode( $slug ) !== $segment || get_page_by_path( $slug, OBJECT, 'page' ) ) {
 			return;
 		}
 
@@ -1631,8 +1631,8 @@ final class PTID_Permalink_Plugin {
 	 * @param bool $strict Existing strict-match setting.
 	 * @return bool Whether core should require an exact slug.
 	 */
-	public function filter_strict_slug_redirect( $strict ): bool {
-		return '' !== $this->slug_redirect_home || (bool) $strict;
+	public function filter_strict_slug_redirect( $strict ) {
+		return '' !== $this->slug_redirect_home ? true : $strict;
 	}
 
 	/**
@@ -1655,11 +1655,15 @@ final class PTID_Permalink_Plugin {
 	 * Validates the current-slug destination returned by core.
 	 *
 	 * @param string|false $target Canonical redirect URL.
+	 * @param string       $requested_url URL being checked by core.
 	 * @return string|false Canonical redirect URL or veto.
 	 */
-	public function filter_slug_canonical_redirect( $target ) {
+	public function filter_slug_canonical_redirect( $target, string $requested_url ) {
 		if ( '' === $this->slug_redirect_home || ! $target ) {
 			return $target;
+		}
+		if ( $this->should_redirect_to_target( $this->get_current_request_url(), $requested_url ) ) {
+			return false;
 		}
 		$id = url_to_postid( $target );
 		return $id && $this->is_slug_redirect_post( $id ) && get_post_field( 'post_name', $id, 'raw' ) === get_query_var( 'name' ) ? $target : false;
