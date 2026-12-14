@@ -7,7 +7,7 @@
 
 wp_set_current_user( 1 );
 do_action( 'admin_init' );
-if ( $expected_structure !== get_option( 'permalink_structure' ) || home_url( $expected_route ) !== get_permalink( 10001 ) ) {
+if ( array( $expected_structure, home_url( $expected_route ) ) !== array( get_option( 'permalink_structure' ), get_permalink( 10001 ) ) ) {
 	throw new RuntimeException( 'Legacy URL was not preserved by migration.' );
 }
 flush_rewrite_rules( false );
