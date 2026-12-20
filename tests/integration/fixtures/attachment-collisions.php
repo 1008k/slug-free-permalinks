@@ -53,7 +53,7 @@ foreach ( array(
 		clean_post_cache( $fixture_id );
 	}
 	if ( get_post_field( 'post_name', $fixture_id ) !== $slug ) {
-		throw new RuntimeException( 'Unexpected fixture slug: ' . $slug );
+		throw new RuntimeException( 'Unexpected fixture slug: ' . esc_html( $slug ) );
 	}
 }
 update_option( 'wp_attachment_pages_enabled', 0 );
