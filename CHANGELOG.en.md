@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.0.2-beta.2]
+## [2.0.2]
 
 - Restore regular post slug redirects when a matching unattached attachment has its attachment page disabled.
 

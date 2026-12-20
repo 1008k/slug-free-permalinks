@@ -8,7 +8,7 @@ return array(
     'x-generator' => 'slug-free-permalinks',
     'translation-revision-date' => '2026-12-08 00:00+0000',
     'plural-forms' => 'nplurals=1; plural=0;',
-    'project-id-version' => 'Slug-Free Permalinks 2.0.2-beta.2',
+    'project-id-version' => 'Slug-Free Permalinks 2.0.2',
     'language' => 'ja',
     'messages' => array(
         'Slug-Free Permalinks' => 'Slug-Free Permalinks',
