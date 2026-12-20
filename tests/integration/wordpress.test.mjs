@@ -100,6 +100,8 @@ test('Fresh installation and HTTP redirects', { timeout: 240_000 }, async () => 
 
     php("if (!is_dir(WPMU_PLUGIN_DIR)) { mkdir(WPMU_PLUGIN_DIR); } file_put_contents(WPMU_PLUGIN_DIR . '/sfp-disable-guess.php', \"<?php add_filter('do_redirect_guess_404_permalink', '__return_false');\");");
     await request('/sfp-current/', 404);
+    php("file_put_contents(WPMU_PLUGIN_DIR . '/sfp-disable-guess.php', \"<?php remove_action('template_redirect', 'redirect_canonical');\");");
+    await request('/sfp-collision/', 200);
   });
 });
 

@@ -44,7 +44,7 @@ foreach ( array(
 		true
 	);
 	if ( $fixture_id !== $created ) {
-		throw new RuntimeException( 'Post collision fixture failed: ' . $slug );
+		throw new RuntimeException( 'Post collision fixture failed: ' . esc_html( $slug ) );
 	}
 	// Pages normally receive a unique slug; create the collision explicitly for the routing test.
 	if ( 'page' === $fixture_type ) {
