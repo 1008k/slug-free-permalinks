@@ -100,8 +100,12 @@ test('Fresh installation and HTTP redirects', { timeout: 240_000 }, async () => 
 
     php("if (!is_dir(WPMU_PLUGIN_DIR)) { mkdir(WPMU_PLUGIN_DIR); } file_put_contents(WPMU_PLUGIN_DIR . '/sfp-disable-guess.php', \"<?php add_filter('do_redirect_guess_404_permalink', '__return_false');\");");
     await request('/sfp-current/', 404);
+    await request('/sfp-collision/', 301, '/wp-content/uploads/sfp-collision.png');
     php("file_put_contents(WPMU_PLUGIN_DIR . '/sfp-disable-guess.php', \"<?php remove_action('template_redirect', 'redirect_canonical');\");");
     await request('/sfp-collision/', 200);
+    php("file_put_contents(WPMU_PLUGIN_DIR . '/sfp-disable-guess.php', \"<?php add_action('template_redirect', function () { if (is_attachment()) { wp_redirect(home_url('/'), 302); exit; } }, 1);\");");
+    await request('/sfp-collision/', 301, '/post-10105/');
+    await request('/sfp-attachment-only/', 302, '/');
   });
 });
 
