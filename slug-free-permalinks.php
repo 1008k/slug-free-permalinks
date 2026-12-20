@@ -125,7 +125,6 @@ final class PTID_Permalink_Plugin {
 		add_filter( 'strict_redirect_guess_404_permalink', array( $instance, 'filter_strict_slug_redirect' ) );
 		add_filter( 'redirect_canonical', array( $instance, 'filter_slug_canonical_redirect' ), 10, 2 );
 		add_filter( 'old_slug_redirect_post_id', array( $instance, 'filter_old_slug_redirect_post_id' ) );
-		add_action( 'template_redirect', array( $instance, 'redirect_attachment_collision' ), 0 );
 		add_action( 'template_redirect', array( $instance, 'redirect_secondary_identifier' ), 11 );
 		add_filter( 'available_permalink_structure_tags', array( $instance, 'add_available_permalink_tag' ) );
 		add_action( 'admin_init', array( $instance, 'register_settings' ) );
@@ -1641,6 +1640,7 @@ final class PTID_Permalink_Plugin {
 			$post = $attachment->post_name === $slug ? get_page_by_path( $slug, OBJECT, array( 'post' ) ) : null;
 			if ( $post instanceof WP_Post && $this->is_slug_redirect_post( $post->ID ) ) {
 				$this->attachment_slug_target = add_query_arg( $args, get_permalink( $post ) );
+				add_action( 'template_redirect', array( $this, 'redirect_attachment_collision' ), 0 );
 			}
 			$this->slug_redirect_home = '';
 			return;
