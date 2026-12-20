@@ -1581,10 +1581,10 @@ final class PTID_Permalink_Plugin {
 	 * @param WP $wp Current WordPress request.
 	 */
 	public function prepare_slug_redirect( WP $wp ): void {
-		$this->slug_redirect_home = '';
+		$this->slug_redirect_home     = '';
 		$this->attachment_slug_target = '';
-		$attachment = is_attachment() && ! get_option( 'wp_attachment_pages_enabled' ) ? get_queried_object() : null;
-		$collision  = $attachment instanceof WP_Post && 0 === (int) $attachment->post_parent;
+		$attachment                   = is_attachment() && ! get_option( 'wp_attachment_pages_enabled' ) ? get_queried_object() : null;
+		$collision                    = $attachment instanceof WP_Post && 0 === (int) $attachment->post_parent;
 		if ( ( ! $collision && ( ! is_404() || get_query_var( 'name' ) ) ) || get_query_var( 'ptid_custom_not_found' ) || ! $this->is_canonical_redirect_request() ) {
 			return;
 		}
@@ -1677,8 +1677,13 @@ final class PTID_Permalink_Plugin {
 	 * @return string|false Canonical redirect URL or veto.
 	 */
 	public function filter_slug_canonical_redirect( $target, string $requested_url ) {
-		if ( $target && '' !== $this->attachment_slug_target && ! $this->should_redirect_to_target( $this->get_current_request_url(), $requested_url ) ) {
-			return $this->attachment_slug_target;
+		if ( $target && '' !== $this->attachment_slug_target ) {
+			if ( ! $this->should_redirect_to_target( $this->attachment_slug_target, $requested_url ) ) {
+				return false;
+			}
+			if ( ! $this->should_redirect_to_target( $this->get_current_request_url(), $requested_url ) ) {
+				return $this->attachment_slug_target;
+			}
 		}
 		if ( '' === $this->slug_redirect_home || ! $target ) {
 			return $target;
