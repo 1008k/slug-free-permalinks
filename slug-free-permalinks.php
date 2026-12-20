@@ -3,7 +3,7 @@
  * Plugin Name: Slug-Free Permalinks
  * Plugin URI: https://happas.jp/en/slug-free-permalinks/
  * Description: Extend WordPress permalink settings with IDs, slugs and custom fields for posts, custom post types and taxonomies.
- * Version: 2.0.1
+ * Version: 2.0.2-beta
  * Requires at least: 6.4
  * Requires PHP: 8.2
  * Author: Kodo
@@ -25,7 +25,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class PTID_Permalink_Plugin {
 
-	private const PLUGIN_VERSION                = '2.0.1';
+	private const PLUGIN_VERSION                = '2.0.2-beta';
 	private const OPTION_NAME                   = 'ptid_permalink_settings';
 	private const REWRITE_MARKER                = 'ptid_route=1';
 	private const REWRITE_MARKER_VERSION        = '15';

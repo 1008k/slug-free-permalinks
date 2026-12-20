@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.0.2-beta]
+
+- Restore regular post slug redirects when a matching unattached attachment has its attachment page disabled.
+
 ## [2.0.1]
 
 - Restore WordPress standard slug redirects for unresolved regular post slug URLs when using plugin tags.
