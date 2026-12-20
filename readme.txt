@@ -4,7 +4,7 @@ Tags: permalinks, slugs, custom post types, taxonomy, custom fields
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 2.0.1
+Stable tag: 2.0.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -139,6 +139,10 @@ Regular posts using only native tags such as `%post_id%` do not need the plugin.
 
 == Changelog ==
 
+= 2.0.2 =
+
+* Restore regular post slug redirects when a matching unattached attachment has its attachment page disabled
+
 = 2.0.1 =
 
 * Always normalize matched ID routes with outdated secondary identifiers and remove the legacy redirect setting
@@ -158,10 +162,5 @@ Regular posts using only native tags such as `%post_id%` do not need the plugin.
 * Preserve saved structures and custom field settings when a content type is temporarily unavailable
 * Tested with WordPress 7.2
 * Limit optional legacy redirects to supported URLs WordPress can resolve and outdated secondary identifiers on matched ID routes; remove alternate slash or hyphen format lookup for unresolved URLs
-
-= 1.8.0 =
-
-* Redirect unresolved URLs in the previous slash or hyphen ID format when legacy redirects are enabled
-
 
 For the complete release history, see the [English changelog](https://github.com/1008k/slug-free-permalinks/blob/main/CHANGELOG.en.md).

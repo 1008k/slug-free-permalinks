@@ -74,7 +74,7 @@ test('Settings normalization and validation', { timeout: 240_000 }, async () => 
 });
 
 test('Fresh installation and HTTP redirects', { timeout: 240_000 }, async () => {
-  await withSite('fresh', async ({ wp, php, script }) => {
+  await withSite('fresh', async ({ wp, php, script, site }) => {
     wp('plugin', 'install', archive, '--activate');
     wp('rewrite', 'structure', '/%post_type%-%post_id%/');
     script(path.join(fixtures, 'fixtures.php'));
@@ -88,8 +88,28 @@ test('Fresh installation and HTTP redirects', { timeout: 240_000 }, async () => 
     await request('/post-10001/?utm_source=fixture', 200, undefined, 'SFP public fixture');
     await request('/sfp-page/', 200, undefined, 'SFP page fixture');
     await request('/sfp-private/', 404);
+    script(path.join(fixtures, 'attachment-collisions.php'));
+    const attachmentId = execFileSync('wp', ['--path=' + site, 'post', 'list', '--post_type=attachment', '--name=sfp-collision', '--post_status=inherit', '--field=ID'], { encoding: 'utf8', timeout: 60_000 }).trim();
+    assert.match(attachmentId, /^\d+$/);
+    await request('/?attachment_id=' + attachmentId, 301, '/wp-content/uploads/sfp-collision.png');
+    php("if (10105 !== url_to_postid(get_permalink(10105))) { throw new RuntimeException('Collision post reverse lookup failed.'); }");
+    await request('/sfp-collision/', 301, '/post-10105/');
+    await request('/sfp-collision/?utm_source=fixture', 301, '/post-10105/?utm_source=fixture');
+    await request('/sfp-attachment-only/', 301, '/wp-content/uploads/sfp-attachment-only.png');
+    await request('/sfp-private-collision/', 301, '/wp-content/uploads/sfp-private-collision.png');
+    await request('/sfp-page-collision/', 200, undefined, 'SFP collision page');
+    php("update_option('wp_attachment_pages_enabled', 1);");
+    await request('/sfp-collision/', 200);
+    php("update_option('wp_attachment_pages_enabled', 0);");
+
     php("if (!is_dir(WPMU_PLUGIN_DIR)) { mkdir(WPMU_PLUGIN_DIR); } file_put_contents(WPMU_PLUGIN_DIR . '/sfp-disable-guess.php', \"<?php add_filter('do_redirect_guess_404_permalink', '__return_false');\");");
     await request('/sfp-current/', 404);
+    await request('/sfp-collision/', 301, '/post-10105/');
+    php("file_put_contents(WPMU_PLUGIN_DIR . '/sfp-disable-guess.php', \"<?php remove_action('template_redirect', 'redirect_canonical');\");");
+    await request('/sfp-collision/', 200);
+    php("file_put_contents(WPMU_PLUGIN_DIR . '/sfp-disable-guess.php', \"<?php add_action('template_redirect', function () { if (is_attachment()) { wp_redirect(home_url('/'), 302); exit; } }, 1);\");");
+    await request('/sfp-collision/', 301, '/post-10105/');
+    await request('/sfp-attachment-only/', 302, '/');
   });
 });
 

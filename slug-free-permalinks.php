@@ -3,7 +3,7 @@
  * Plugin Name: Slug-Free Permalinks
  * Plugin URI: https://happas.jp/en/slug-free-permalinks/
  * Description: Extend WordPress permalink settings with IDs, slugs and custom fields for posts, custom post types and taxonomies.
- * Version: 2.0.1
+ * Version: 2.0.2
  * Requires at least: 6.4
  * Requires PHP: 8.2
  * Author: Kodo
@@ -25,7 +25,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class PTID_Permalink_Plugin {
 
-	private const PLUGIN_VERSION                = '2.0.1';
+	private const PLUGIN_VERSION                = '2.0.2';
 	private const OPTION_NAME                   = 'ptid_permalink_settings';
 	private const REWRITE_MARKER                = 'ptid_route=1';
 	private const REWRITE_MARKER_VERSION        = '15';
@@ -58,6 +58,13 @@ final class PTID_Permalink_Plugin {
 	 * @var string
 	 */
 	private string $slug_redirect_home = '';
+
+	/**
+	 * Exact post destination for a disabled, unattached attachment page.
+	 *
+	 * @var string
+	 */
+	private string $attachment_slug_target = '';
 
 	/**
 	 * Whether rewrite rules need to be flushed after registration completes.
@@ -1569,13 +1576,16 @@ final class PTID_Permalink_Plugin {
 	}
 
 	/**
-	 * Supplies a missing post name after core has resolved the request to a 404.
+	 * Prepares core slug redirects for missing pages or disabled attachment pages.
 	 *
 	 * @param WP $wp Current WordPress request.
 	 */
 	public function prepare_slug_redirect( WP $wp ): void {
-		$this->slug_redirect_home = '';
-		if ( ! is_404() || get_query_var( 'name' ) || get_query_var( 'ptid_custom_not_found' ) || ! $this->is_canonical_redirect_request() ) {
+		$this->slug_redirect_home     = '';
+		$this->attachment_slug_target = '';
+		$attachment                   = is_attachment() && ! get_option( 'wp_attachment_pages_enabled' ) ? get_queried_object() : null;
+		$collision                    = $attachment instanceof WP_Post && 0 === (int) $attachment->post_parent;
+		if ( ( ! $collision && ( ! is_404() || get_query_var( 'name' ) ) ) || get_query_var( 'ptid_custom_not_found' ) || ! $this->is_canonical_redirect_request() ) {
 			return;
 		}
 
@@ -1616,11 +1626,20 @@ final class PTID_Permalink_Plugin {
 		}
 		$segment = rawurldecode( untrailingslashit( substr( $path, strlen( $prefix ) ) ) );
 		$slug    = sanitize_title( $segment );
-		if ( '' === $slug || '.' === $segment || '..' === $segment || str_contains( $segment, '/' ) || str_contains( $segment, '\\' ) || rawurldecode( $slug ) !== $segment || get_page_by_path( $slug, OBJECT, 'page' ) ) {
+		if ( '' === $slug || '.' === $segment || '..' === $segment || str_contains( $segment, '/' ) || str_contains( $segment, '\\' ) || rawurldecode( $slug ) !== $segment || get_page_by_path( $slug, OBJECT, array( 'page' ) ) ) {
 			return;
 		}
 
 		$this->slug_redirect_home = $home;
+		if ( $collision ) {
+			$post = $attachment->post_name === $slug ? get_page_by_path( $slug, OBJECT, array( 'post' ) ) : null;
+			if ( $post instanceof WP_Post && $this->is_slug_redirect_post( $post->ID ) ) {
+				$this->attachment_slug_target = add_query_arg( $args, get_permalink( $post ) );
+				add_action( 'template_redirect', array( $this, 'redirect_attachment_collision' ), 0 );
+			}
+			$this->slug_redirect_home = '';
+			return;
+		}
 		set_query_var( 'name', $slug );
 		set_query_var( 'post_type', 'post' );
 	}
@@ -1659,6 +1678,14 @@ final class PTID_Permalink_Plugin {
 	 * @return string|false Canonical redirect URL or veto.
 	 */
 	public function filter_slug_canonical_redirect( $target, string $requested_url ) {
+		if ( $target && '' !== $this->attachment_slug_target ) {
+			if ( ! $this->should_redirect_to_target( $this->attachment_slug_target, $requested_url ) ) {
+				return false;
+			}
+			if ( ! $this->should_redirect_to_target( $this->get_current_request_url(), $requested_url ) ) {
+				return $this->attachment_slug_target;
+			}
+		}
 		if ( '' === $this->slug_redirect_home || ! $target ) {
 			return $target;
 		}
@@ -1677,6 +1704,15 @@ final class PTID_Permalink_Plugin {
 	 */
 	public function filter_old_slug_redirect_post_id( $id ) {
 		return '' === $this->slug_redirect_home || ( $id && $this->is_slug_redirect_post( (int) $id ) ) ? $id : 0;
+	}
+
+	/**
+	 * Runs core canonical handling before competing attachment redirects, only for a validated collision.
+	 */
+	public function redirect_attachment_collision(): void {
+		if ( '' !== $this->attachment_slug_target && false !== has_action( 'template_redirect', 'redirect_canonical' ) ) {
+			redirect_canonical();
+		}
 	}
 
 	/**
