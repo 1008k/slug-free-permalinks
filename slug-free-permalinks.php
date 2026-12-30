@@ -9,6 +9,7 @@
  * Author: Kodo
  * Author URI: https://happas.jp/en/
  * License: GPL-2.0-or-later
+ * Copyright (c) happas
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: slug-free-permalinks
  * Domain Path: /languages
