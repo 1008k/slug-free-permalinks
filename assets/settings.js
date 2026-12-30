@@ -62,7 +62,7 @@
         ? { '%taxonomy%': base, '%term_id%': '123', '%term_slug%': 'news', '%custom_field%': 'ABC-123' }
         : { '%post_type%': input.dataset.ptidPreview, '%post_id%': '123', '%postname%': 'sample-post', '%custom_field%': 'ABC-123' };
       const structure = getNativeStructure();
-      const path = expand(value, tags).replace(/^\/+|\/+$/g, '');
+      const path = expand(value, tags).replace(/\/+/g, '/').replace(/^\/+|\/+$/g, '');
       preview.querySelector('span').textContent = ptidPreview.home + path + (path && structure.endsWith('/') ? '/' : '');
     }
     preview.hidden = false;

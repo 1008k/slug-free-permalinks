@@ -137,6 +137,8 @@ The field name suggestions sample up to 100 recent objects of the selected conte
 
 Use a single, unique value per post or term within its post type or taxonomy, up to 200 ASCII characters using letters, digits, dots, underscores, tildes or hyphens. A lone dot or two dots are invalid. Missing, invalid or multiple values use the selected fallback; an unsuitable slug falls back to the object ID. Ambiguous identifiers may return 404. Changing a field value can change its URL; previous values are not tracked. For CPT routes that overlap native archive endpoints, reserved feed and pagination identifiers use the configured fallback.
 
+Custom field lookups query post or term metadata directly without custom database tables, so large sites with high-traffic `%custom_field%` routes should consider persistent object caching or database indexing.
+
 ### Upgrading from v1
 
 If v1 managed regular post URLs, the first administrative request after upgrading automatically sets the equivalent structure using `%post_type%` and `%post_id%`, and removes the legacy post route. Back up the site before upgrading: WordPress may change author archives and other URLs that inherit the permalink prefix. Check existing URLs after upgrading. Sites without v1 regular post routing keep their native structure. Existing custom post type and taxonomy selections are migrated to equivalent individual structures. The next request refreshes rewrite rules for the new native structure. The v1 redirect for unresolved alternate slash or hyphen formats is no longer available.

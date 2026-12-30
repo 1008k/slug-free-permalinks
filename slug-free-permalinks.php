@@ -826,7 +826,7 @@ final class PTID_Permalink_Plugin {
 					continue;
 				}
 				$status = get_post_status_object( $page->post_status );
-				if ( ! $status->public && ! $status->protected && ! $status->private && $status->exclude_from_search ) {
+				if ( $status && ! $status->public && ! $status->protected && ! $status->private && $status->exclude_from_search ) {
 					continue;
 				}
 			}
@@ -1634,7 +1634,7 @@ final class PTID_Permalink_Plugin {
 		if ( $collision ) {
 			$post = $attachment->post_name === $slug ? get_page_by_path( $slug, OBJECT, array( 'post' ) ) : null;
 			if ( $post instanceof WP_Post && $this->is_slug_redirect_post( $post->ID ) ) {
-				$this->attachment_slug_target = add_query_arg( $args, get_permalink( $post ) );
+				$this->attachment_slug_target = add_query_arg( rawurlencode_deep( $args ), get_permalink( $post ) );
 				add_action( 'template_redirect', array( $this, 'redirect_attachment_collision' ), 0 );
 			}
 			$this->slug_redirect_home = '';
@@ -2394,7 +2394,7 @@ final class PTID_Permalink_Plugin {
 			return $target_url;
 		}
 
-		return add_query_arg( $query_args, $target_url );
+		return add_query_arg( rawurlencode_deep( $query_args ), $target_url );
 	}
 
 	/**
