@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.3]
+
+- Preserve encoded query arguments when redirecting to canonical URLs.
+- Normalize live permalink previews for custom post types and taxonomies.
+- Improve documentation and uninstall rewrite handling.
+
 ## [2.0.2]
 
 - Restore regular post slug redirects when a matching unattached attachment has its attachment page disabled.

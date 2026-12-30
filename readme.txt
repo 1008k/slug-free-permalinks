@@ -4,7 +4,7 @@ Tags: permalinks, slugs, custom post types, taxonomy, custom fields
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 2.0.2
+Stable tag: 2.0.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -123,6 +123,12 @@ If v1 managed regular posts, the first admin request after upgrading automatical
 
 == Changelog ==
 
+= 2.0.3 =
+
+* Preserve encoded query arguments when redirecting to canonical URLs.
+* Normalize live permalink previews for custom post types and taxonomies.
+* Improve documentation and uninstall rewrite handling.
+
 = 2.0.2 =
 
 * Restore regular post slug redirects when a matching unattached attachment has its attachment page disabled
@@ -132,16 +138,5 @@ If v1 managed regular posts, the first admin request after upgrading automatical
 * Always normalize matched ID routes with outdated secondary identifiers and remove the legacy redirect setting
 * Restore WordPress standard slug redirects for unresolved regular post slug URLs when using plugin tags
 * Leave historical URL redirects to WordPress or dedicated redirect plugins
-
-= 2.0.0 =
-
-* Redesign as an extension of native WordPress permalink settings integrated into `Settings > Permalinks`
-* Add `%post_type%` and `%custom_field%` tags for regular posts (required while active; switch to native tags before deactivation)
-* Breaking change: auto-migrate v1 regular post ID settings to an equivalent custom structure; back up and verify URLs afterward
-* Replace the shared format selector with individual CPT and taxonomy structures (IDs, slugs, existing custom fields)
-* Add live URL previews, tag buttons, field name suggestions, and fallback tags
-* Preserve saved settings for temporarily unavailable content types
-* Tested with WordPress 7.2
-* Remove unresolved alternate slash/hyphen redirects from v1
 
 For the complete release history, see the [English changelog](https://github.com/1008k/slug-free-permalinks/blob/main/CHANGELOG.en.md).
