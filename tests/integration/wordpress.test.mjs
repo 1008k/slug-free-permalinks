@@ -95,6 +95,8 @@ test('Fresh installation and HTTP redirects', { timeout: 240_000 }, async () => 
     php("if (10105 !== url_to_postid(get_permalink(10105))) { throw new RuntimeException('Collision post reverse lookup failed.'); }");
     await request('/sfp-collision/', 301, '/post-10105/');
     await request('/sfp-collision/?utm_source=fixture', 301, '/post-10105/?utm_source=fixture');
+    await request('/sfp-collision/?utm_campaign=spring%20sale&ref=a%26b', 301, '/post-10105/?utm_campaign=spring%20sale&ref=a%26b');
+    await request('/sfp-collision/?ref=a%2Bb&label=%E6%97%A5%E6%9C%AC', 301, '/post-10105/?ref=a%2Bb&label=%E6%97%A5%E6%9C%AC');
     await request('/sfp-attachment-only/', 301, '/wp-content/uploads/sfp-attachment-only.png');
     await request('/sfp-private-collision/', 301, '/wp-content/uploads/sfp-private-collision.png');
     await request('/sfp-page-collision/', 200, undefined, 'SFP collision page');
@@ -176,5 +178,32 @@ test('Post and taxonomy ID routes and endpoints', { timeout: 240_000 }, async ()
     script(path.join(root, 'tests/integration/routes.php'));
     await request('/catalog/10002.html/', 200, undefined, 'SFP book content');
     await request('/catalog/10001.html/', 404);
+    php("update_option('ptid_permalink_settings', ['post_structures' => ['smoke_book' => '/catalog/%post_id%-%postname%'], 'term_structures' => ['smoke_genre' => '/subjects/%term_id%-%term_slug%']]);");
+    wp('rewrite', 'flush');
+    const termId = execFileSync('wp', ['--path=' + site, 'option', 'get', 'sfp_test_term_id'], { encoding: 'utf8', timeout: 60_000 }).trim();
+    assert.match(termId, /^\d+$/);
+    await request('/catalog/10002-sfp-book/', 200, undefined, 'SFP book content');
+    await request('/catalog/10002-old-slug/?utm_campaign=spring%20sale&ref=a%26b', 301, '/catalog/10002-sfp-book/?utm_campaign=spring%20sale&ref=a%26b');
+    await request('/subjects/' + termId + '-old-genre/?utm_campaign=spring%20sale&ref=a%26b', 301, '/subjects/' + termId + '-sfp-genre/?utm_campaign=spring%20sale&ref=a%26b');
+  });
+});
+
+test('Language prefix routing and redirects with Polylang API stubs', { timeout: 240_000 }, async () => {
+  await withSite('polylang', async ({ wp, php, script, site }) => {
+    wp('plugin', 'install', archive, '--activate');
+    const mu = path.join(site, 'wp-content/mu-plugins');
+    await mkdir(mu, { recursive: true });
+    await copyFile(path.join(fixtures, 'content-types.php'), path.join(mu, 'sfp-content-types.php'));
+    await copyFile(path.join(fixtures, 'polylang-stub.php'), path.join(mu, 'sfp-polylang-stub.php'));
+    wp('rewrite', 'structure', '/%postname%/');
+    script(path.join(fixtures, 'routes.php'));
+    php("update_option('ptid_permalink_settings', ['post_structures' => ['smoke_book' => '/catalog/%post_id%-%postname%'], 'term_structures' => ['smoke_genre' => '/subjects/%term_id%-%term_slug%']]);");
+    wp('rewrite', 'flush');
+    const termId = execFileSync('wp', ['--path=' + site, 'option', 'get', 'sfp_test_term_id'], { encoding: 'utf8', timeout: 60_000 }).trim();
+    assert.match(termId, /^\d+$/);
+    await request('/en/catalog/10002-sfp-book/', 200, undefined, 'SFP book content');
+    await request('/en/catalog/10002-old-slug/?ref=a%26b', 301, '/en/catalog/10002-sfp-book/?ref=a%26b');
+    await request('/catalog/10002-old-slug/', 404);
+    await request('/en/subjects/' + termId + '-old-genre/', 301, '/en/subjects/' + termId + '-sfp-genre/');
   });
 });
