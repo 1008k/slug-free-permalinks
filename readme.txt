@@ -12,7 +12,7 @@ Extend WordPress permalink settings with IDs, slugs and custom fields for posts,
 
 == Description ==
 
-Standard WordPress settings limit custom post types (CPTs) and taxonomies to slugs and do not support custom fields in permalink paths. Slug-Free Permalinks lets you move beyond slug-only URLs—without giving up slugs when you want them—right inside `Settings > Permalinks`. No separate settings page is needed. Free and open source.
+The built-in WordPress settings screen limits custom post types (CPTs) and taxonomies to slugs and do not support custom fields in permalink paths. Slug-Free Permalinks lets you move beyond slug-only URLs—without giving up slugs when you want them—right inside `Settings > Permalinks`. No separate settings page is needed. Free and open source.
 
 **WordPress (standard settings)**
 
@@ -34,7 +34,7 @@ Use it to reduce slug management with post IDs, reuse product or legacy CMS migr
 
 * Native `Settings > Permalinks` integration with live example URLs
 * `%post_type%` and `%custom_field%` tags for regular posts
-* Individual URL structures for public CPTs and taxonomies (ID, slug or existing custom field)
+* Individual URL structures for public CPTs and taxonomies with UI support (ID, slug or existing custom field)
 * Reads existing field values without creating or editing fields
 * No custom database tables or arbitrary 404 slug guessing
 * Canonical 301 redirects for matched ID routes with outdated secondary identifiers
@@ -77,7 +77,8 @@ Known limitations:
 2. Open `Settings > Permalinks` and locate the Slug-Free Permalinks section.
 3. For regular posts, set the custom structure (for example `/%post_type%/%post_id%/` or `/%post_type%/%custom_field%/`).
 4. Enter structures for any CPTs or taxonomies you want to change and check the live example URL. Leave others blank for default URLs.
-5. For `%custom_field%`, pick a suggested field name or enter one manually, choose a fallback, and save.
+5. For `%custom_field%`, pick a suggested field name or enter one manually, choose a fallback.
+6. Save changes.
 
 For manual installation, upload the plugin folder to `/wp-content/plugins/` and activate it.
 
@@ -113,7 +114,7 @@ If v1 managed regular posts, the first admin request after upgrading automatical
 
 = How can I deactivate without changing regular post URLs? =
 
-`%post_type%` and `%custom_field%` require the plugin. Replace `%post_type%` with `post` or switch to native tags (such as `%post_id%`) before deactivating. Check CPT and taxonomy URLs separately.
+`%post_type%` and `%custom_field%` require the plugin. Replace `%post_type%` with `post` or switch to native tags (such as `%post_id%`) before deactivating. A literal prefix may affect other URLs. Check CPT and taxonomy URLs separately.
 
 == Screenshots ==
 

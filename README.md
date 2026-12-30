@@ -12,7 +12,7 @@ Changelog: [English](CHANGELOG.en.md) | [Japanese](CHANGELOG.md)
 
 **More flexibility for WordPress permalinks.**
 
-Standard WordPress settings limit custom post types (CPTs) and taxonomies to slugs and do not allow custom field values in permalink paths. Slug-Free Permalinks lets you move beyond slug-only URLs—without giving up slugs when you want them—by choosing supported IDs, slugs and existing custom field values right from the familiar `Settings > Permalinks` screen. No separate settings page is needed. Free and open source.
+The built-in WordPress settings screen limits custom post types (CPTs) and taxonomies to slugs and do not allow custom field values in permalink paths. Slug-Free Permalinks lets you move beyond slug-only URLs—without giving up slugs when you want them—by choosing supported IDs, slugs and existing custom field values right from the familiar `Settings > Permalinks` screen. No separate settings page is needed. Free and open source.
 
 ## Permalink identifiers at a glance
 
