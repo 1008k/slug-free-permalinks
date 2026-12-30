@@ -12,7 +12,7 @@ Changelog: [English](CHANGELOG.en.md) | [Japanese](CHANGELOG.md)
 
 **More flexibility for WordPress permalinks.**
 
-Slug-Free Permalinks extends WordPress's built-in permalink settings for regular posts, custom post types (CPTs) and taxonomies. Choose supported IDs, slugs and existing custom field values to design URL structures from the familiar `Settings > Permalinks` screen. No separate settings page is needed. Free and open source.
+The built-in WordPress settings screen limits custom post types (CPTs) and taxonomies to slugs and do not allow custom field values in permalink paths. Slug-Free Permalinks lets you move beyond slug-only URLs—without giving up slugs when you want them—by choosing supported IDs, slugs and existing custom field values right from the familiar `Settings > Permalinks` screen. No separate settings page is needed. Free and open source.
 
 ## Permalink identifiers at a glance
 
@@ -50,11 +50,12 @@ The comparison covers identifiers in human-readable permalink paths using the st
 
 ## Use cases
 
-- Blogs: use post IDs to reduce editorial slug management (`/post/123/`)
-- Product catalogs: reuse existing product codes (`/product/ABC-123/`)
-- Taxonomy archives: identify categories or tags by ID (`/category/45/`)
-- Content catalogs: combine an ID with a readable slug (`/books/123-my-book/`)
-- Multilingual sites: use IDs independently of language-specific slugs (`/en/category/45/` with Polylang)
+- Blogs: use post IDs to reduce editorial slug management (`/%post_type%/%post_id%/` → `/post/123/`)
+- Product catalogs: reuse existing product codes (`/%post_type%/%custom_field%/` → `/product/ABC-123/`)
+- CMS migration: preserve legacy source IDs stored in an existing custom field (`/%post_type%/%custom_field%/` → `/article/OLD-1042/`)
+- Taxonomy archives: identify categories or tags by ID (`/%taxonomy%/%term_id%/` → `/category/45/`)
+- Content catalogs: combine an ID with a readable slug (`/%post_type%/%post_id%-%postname%/` → `/books/123-my-book/`)
+- Multilingual sites: use IDs independently of language-specific slugs with Polylang (`/%taxonomy%/%term_id%/` → `/en/category/45/`)
 
 Design URLs independently of titles and language-specific slugs. On an existing site, you can leave the native post structure unchanged and configure only the custom post types or taxonomies you need.
 
@@ -123,7 +124,10 @@ Copy a structure into the corresponding settings field and adapt it to your site
 | ID and slug | `/%taxonomy%/%term_slug%/%term_id%/` | `/category/news/45/` |
 | Term code | `/%taxonomy%/%custom_field%/` | `/product-category/SHIRTS/` |
 
-For individual CPT and taxonomy structures, use a URL namespace before the identifier (a base tag or literal prefix), and include one or more distinct identifier tags, each at most once. ID takes precedence over a custom field, then slug. Separate identifiers with slashes, except ID and slug may share a segment in the exact form `%post_id%-%postname%`, `%postname%-%post_id%`, `%term_id%-%term_slug%` or `%term_slug%-%term_id%`. A matched ID route can redirect outdated secondary identifiers to the canonical URL on ordinary GET or HEAD requests in the same language path. Feeds, pagination and previews are excluded. `url_to_postid()` requires the canonical path. A missing leading `/` is added when saving. The maximum structure length is 200 bytes. Trailing slashes follow the native WordPress setting; the examples assume matching settings. The live examples use illustrative values and do not validate the structure. Slug tags use the leaf slug rather than its parent path; ambiguous slugs may return 404. Check existing pages and archives for collisions.
+- **Syntax and limits:** For individual CPT and taxonomy structures, use a URL namespace before the identifier (a base tag or literal prefix) and include one or more distinct identifier tags, each at most once. Separate identifiers with slashes, except ID and slug may share a segment in the exact form `%post_id%-%postname%`, `%postname%-%post_id%`, `%term_id%-%term_slug%` or `%term_slug%-%term_id%`. A missing leading `/` is added when saving. Maximum length is 200 bytes.
+- **Precedence and redirects:** ID takes precedence over a custom field, then slug. A matched ID route can redirect outdated secondary identifiers to the canonical URL on ordinary GET or HEAD requests in the same language path (feeds, pagination and previews are excluded). `url_to_postid()` requires the canonical path.
+- **Slugs and trailing slashes:** Slug tags use the leaf slug rather than its parent path; ambiguous slugs may return 404. Trailing slashes follow the native WordPress setting; the examples assume matching settings.
+- **Live preview and collisions:** Live examples use illustrative values and do not validate the structure. Check existing pages and archives for collisions.
 
 ### Avoid unintended changes to other URLs
 
@@ -168,6 +172,8 @@ The settings screen rejects selected content types with identical registered rew
 Plugin-managed routes use the language home URL returned by Polylang instead of accepting arbitrary path prefixes.
 
 For example, when Polylang exposes `/en/` as a language path, Slug-Free Permalinks registers `/en/products/123/` and `/en/category/45/` alongside the base routes. Domain-based or query-based language modes continue to use the URL returned by Polylang without inventing an extra path prefix.
+
+---
 
 **How can I deactivate the plugin without changing regular post URLs?**
 
