@@ -67,7 +67,7 @@ A failed Plugin Check or integration test blocks release publication. Manual dep
 - Add the user-facing change to both `CHANGELOG.md` and `CHANGELOG.en.md`. Keep entries concise; implementation rationale belongs in the Pull Request when it does not affect the long-term product specification.
 - Update the `version` field in `plugin-meta.json` and run `node scripts/sync-meta.mjs` to synchronize the plugin header, readmes, and translation metadata.
 - Use lists instead of Markdown tables in `readme.txt` because the WordPress.org directory does not reliably display tables. Tables in GitHub READMEs and the official website are unaffected.
-- Keep the latest three release sections in `readme.txt`; move older history to `CHANGELOG.md` and `CHANGELOG.en.md` and keep the complete-history link current.
+- Aim to keep `readme.txt` under 10 KB. Prioritize current features, installation instructions, FAQs and important limitations or migration notices. Normally retain the latest three release sections, but reduce them to two or one if needed to meet the size target. Keep the full history in `CHANGELOG.md` and `CHANGELOG.en.md` and retain the complete-history link.
 - Review the changes and the relevant PHP Checks and WordPress Integration results. For changes to the packaging rules, inspect the built distributable. Check affected behavior not covered by CI, including the settings screen and Polylang, before publication.
 - Commit and merge the release changes to `main`.
 - Push the matching semantic version tag, such as `1.5.1`, to trigger the unified `Release` workflow.
