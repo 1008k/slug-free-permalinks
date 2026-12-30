@@ -2363,7 +2363,8 @@ final class PTID_Permalink_Plugin {
 		$path  = isset( $parts['path'] ) ? user_trailingslashit( ltrim( (string) $parts['path'], '/' ) ) : '';
 		$query = isset( $parts['query'] ) && '' !== $parts['query'] ? '?' . (string) $parts['query'] : '';
 
-		return $host . '|' . $path . $query;
+		// Match core canonical handling: percent-encoded octets are case-insensitive.
+		return $host . '|' . preg_replace_callback( '/%[a-fA-F0-9]{2}/', static fn( array $matches ): string => strtolower( $matches[0] ), $path . $query );
 	}
 
 	/**
