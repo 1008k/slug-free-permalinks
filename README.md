@@ -137,7 +137,7 @@ The field name suggestions sample up to 100 recent objects of the selected conte
 
 Use a single, unique value per post or term within its post type or taxonomy, up to 200 ASCII characters using letters, digits, dots, underscores, tildes or hyphens. A lone dot or two dots are invalid. Missing, invalid or multiple values use the selected fallback; an unsuitable slug falls back to the object ID. Ambiguous identifiers may return 404. Changing a field value can change its URL; previous values are not tracked. For CPT routes that overlap native archive endpoints, reserved feed and pagination identifiers use the configured fallback.
 
-Custom field lookups query post or term metadata directly without custom database tables, so large sites with high-traffic `%custom_field%` routes should consider persistent object caching or database indexing.
+Custom field lookups query post or term metadata directly without custom database tables, so large sites with high-traffic `%custom_field%` routes should measure database query performance before considering optimizations.
 
 ### Upgrading from v1
 
